@@ -1,0 +1,45 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Resume {
+  id             String   @id @default(cuid())
+  userId         String
+  title          String
+  isMaster       Boolean  @default(false)
+  parentResumeId String?
+  parentResume   Resume?  @relation("ResumeVariants", fields: [parentResumeId], references: [id], onDelete: SetNull)
+  variants       Resume[] @relation("ResumeVariants")
+  slug           String?  @unique
+  isPublic       Boolean  @default(false)
+  templateId     String   @default("modern-minimal")
+  themeConfig    Json?
+  targetRole     String?
+  companyName    String?
+  jobDescription String?  @db.Text
+  atsScore       Int?
+  atsFeedback    Json?
+  content        Json
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId])
+  @@index([parentResumeId])
+  @@index([userId, isMaster])
+}
+
+model AiUsageLog {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String
+  tokens    Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}

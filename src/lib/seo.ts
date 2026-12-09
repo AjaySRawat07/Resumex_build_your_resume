@@ -1,0 +1,48 @@
+import type { Metadata } from "next";
+
+const DEFAULT_APP_URL = "https://resumix.app";
+
+export function getAppBaseUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (!configured) return DEFAULT_APP_URL;
+
+  try {
+    const parsed = new URL(configured);
+    return parsed.origin;
+  } catch {
+    return DEFAULT_APP_URL;
+  }
+}
+
+export function buildResumixMetadata({
+  title,
+  description,
+  path,
+}: {
+  title: string;
+  description: string;
+  path: string;
+}): Metadata {
+  const baseUrl = getAppBaseUrl();
+  const canonicalUrl = `${baseUrl}${path === "/" ? "" : path}`;
+
+  return {
+    title,
+    description,
+    alternates: {
+      canonical: canonicalUrl,
+    },
+    openGraph: {
+      type: "website",
+      siteName: "Resumix",
+      url: canonicalUrl,
+      title,
+      description,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+    },
+  };
+}

@@ -1,0 +1,57 @@
+"use client";
+
+import React from "react";
+import type { DocumentProps } from "@react-pdf/renderer";
+import type { ResumeData } from "@/types/resume";
+
+export function buildResumixPdfFilename(fullName?: string): string {
+  const safeBase = (fullName ?? "")
+    .trim()
+    .replace(/[^a-zA-Z0-9\s_-]/g, "")
+    .replace(/\s+/g, "_")
+    .replace(/^_+|_+$/g, "");
+
+  return `${safeBase || "Candidate"}_Resumix.pdf`;
+}
+
+export async function downloadResumePdf({
+  data,
+  templateId = "harvard-ats",
+  accentColor = "#4F46E5",
+  fileName,
+}: {
+  data: ResumeData;
+  templateId?: string;
+  accentColor?: string;
+  fileName?: string;
+}): Promise<string> {
+  const [{ pdf }, { ResumePdfDocument }] = await Promise.all([
+    import("@react-pdf/renderer"),
+    import("./ResumePdfDocument"),
+  ]);
+
+  const docElement = React.createElement(ResumePdfDocument, {
+    data,
+    templateId,
+    accentColor,
+  }) as unknown as React.ReactElement<DocumentProps>;
+
+  const blob = await pdf(docElement).toBlob();
+  const resolvedName =
+    fileName ?? buildResumixPdfFilename(data.personalInfo.fullName);
+
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = resolvedName;
+  link.rel = "noopener";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  window.setTimeout(() => {
+    URL.revokeObjectURL(objectUrl);
+  }, 1500);
+
+  return resolvedName;
+}
