@@ -1,27 +1,29 @@
 import Link from "next/link";
 import { SignIn } from "@clerk/nextjs";
-import { ArrowLeft, Sparkles } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { ResumixLogoMark } from "@/components/layout/Navbar";
+import { Card, CardContent } from "@/components/ui/card";
 import { shouldMountClerkProvider } from "@/lib/clerk-config";
 
 export default function SignInPage() {
   const clerkActive = shouldMountClerkProvider();
 
   return (
-    <main className="relative flex min-h-screen flex-col items-center justify-center bg-background px-4 py-12">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-canvas px-4 py-12 text-ink">
       <div className="mb-8 flex w-full max-w-md items-center justify-between">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted transition-colors hover:text-ink"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back to Resumix
         </Link>
-        <div className="inline-flex items-center gap-2 font-semibold tracking-tight text-foreground">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
-            <Sparkles className="h-4 w-4" />
+        <Link href="/" className="inline-flex items-center gap-2">
+          <ResumixLogoMark />
+          <span className="font-display text-lg font-semibold tracking-tight text-ink">
+            Resumix
           </span>
-          <span>Resumix</span>
-        </div>
+        </Link>
       </div>
 
       {clerkActive ? (
@@ -32,23 +34,25 @@ export default function SignInPage() {
           forceRedirectUrl="/dashboard"
         />
       ) : (
-        <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 text-center shadow-sm">
-          <h1 className="text-lg font-semibold text-card-foreground">
-            Sign in to Resumix
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Add{" "}
-            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
-              NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
-            </code>{" "}
-            and{" "}
-            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
-              CLERK_SECRET_KEY
-            </code>{" "}
-            in <code className="font-mono text-xs">.env.local</code> to enable
-            authentication.
-          </p>
-        </div>
+        <Card elevation="2" className="w-full max-w-md">
+          <CardContent className="pt-6 text-center">
+            <h1 className="font-display text-2xl font-semibold text-ink">
+              Sign in to Resumix
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+              Add{" "}
+              <code className="rounded-[var(--radius-xs)] bg-surface-subtle px-1.5 py-0.5 font-mono text-xs text-ink">
+                NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+              </code>{" "}
+              and{" "}
+              <code className="rounded-[var(--radius-xs)] bg-surface-subtle px-1.5 py-0.5 font-mono text-xs text-ink">
+                CLERK_SECRET_KEY
+              </code>{" "}
+              in <code className="font-mono text-xs text-ink">.env.local</code>{" "}
+              to enable authentication.
+            </p>
+          </CardContent>
+        </Card>
       )}
     </main>
   );

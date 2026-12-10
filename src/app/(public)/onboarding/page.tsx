@@ -3,7 +3,7 @@
 import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import {
   ArrowLeft,
   ArrowRight,
@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
+import { MOTION_EASE } from "@/lib/motion";
 import {
   EXPERIENCE_LEVELS,
   GOAL_OPTIONS,
@@ -29,11 +30,11 @@ import {
   type StartModeIconKey,
 } from "@/config/onboarding";
 import { useGuestResumeStore } from "@/store/useGuestResumeStore";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { BorderBeam } from "@/components/motion/BorderBeam";
-import { ShimmerButton } from "@/components/motion/ShimmerButton";
 import { ResumixLogoMark } from "@/components/layout/Navbar";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 
@@ -105,29 +106,21 @@ export default function OnboardingPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen flex-col bg-[#FAF9F6] dark:bg-background">
-      {/* Subtle vertical architectural column guides matching snapshot */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 mx-auto hidden max-w-3xl grid-cols-4 md:grid"
-      >
-        <div className="border-x border-zinc-200/45 dark:border-zinc-800/45" />
-        <div className="border-r border-zinc-200/45 dark:border-zinc-800/45" />
-        <div className="border-r border-zinc-200/45 dark:border-zinc-800/45" />
-        <div className="border-r border-zinc-200/45 dark:border-zinc-800/45" />
-      </div>
-
-      {/* Top Horizontal 4-Step Progress Bar */}
-      <header className="relative z-10 border-b border-zinc-200/80 bg-[#FAF9F6]/90 backdrop-blur-md dark:border-zinc-800 dark:bg-background/90">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-3">
+    <div className="flex min-h-screen flex-col bg-canvas text-ink">
+      {/* Top 4-Step Progress Bar */}
+      <header className="sticky top-0 z-20 border-b border-hairline bg-canvas/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
             <ResumixLogoMark />
-            <span className="text-[19px] font-bold tracking-[-0.03em] text-[#0F172A] dark:text-white">
+            <span className="font-display text-lg font-semibold tracking-tight text-ink">
               Resumix
             </span>
           </Link>
 
-          <div className="hidden flex-1 items-center justify-center md:flex">
+          <nav
+            aria-label="Onboarding steps"
+            className="hidden flex-1 items-center justify-center md:flex"
+          >
             <div className="flex w-full max-w-2xl items-center justify-center gap-2">
               {ONBOARDING_STEPS.map((item, idx) => {
                 const isActive = item.step === step;
@@ -136,6 +129,7 @@ export default function OnboardingPage() {
                   <Fragment key={item.step}>
                     <button
                       type="button"
+                      aria-current={isActive ? "step" : undefined}
                       onClick={() => {
                         if (item.step === 4) {
                           finishOnboardingToTemplates();
@@ -144,35 +138,33 @@ export default function OnboardingPage() {
                         }
                       }}
                       className={cn(
-                        "relative min-w-[125px] cursor-pointer border-b-2 pb-2.5 pt-1 text-center transition-colors",
+                        "relative min-w-[125px] cursor-pointer border-b-2 pb-2 pt-1 text-center transition-colors",
                         isActive
-                          ? "border-[#4F46E5] text-[#4F46E5]"
+                          ? "border-accent-ink text-accent-ink"
                           : isCompleted
-                          ? "border-[#4F46E5]/50 text-[#0F172A] dark:text-zinc-200"
-                          : "border-transparent text-zinc-400 hover:text-zinc-700 dark:text-zinc-500"
+                            ? "border-accent-ink/40 text-ink"
+                            : "border-transparent text-ink-muted hover:text-ink"
                       )}
                     >
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium">
+                      <span className="inline-flex items-center gap-1 font-mono text-[11px] font-medium">
                         {isCompleted && (
-                          <Check className="h-3 w-3 text-[#10B981]" />
+                          <Check
+                            className="h-3 w-3 text-signal"
+                            aria-hidden="true"
+                          />
                         )}
                         Step {item.step} of 4
                       </span>
-                      <span className="mt-0.5 block text-[13px] font-semibold">
+                      <span className="mt-0.5 block text-xs font-semibold">
                         {item.step}. {item.label}
                       </span>
-                      {isActive && (
-                        <span className="absolute -bottom-[5px] left-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-[#4F46E5]" />
-                      )}
                     </button>
                     {idx < ONBOARDING_STEPS.length - 1 && (
                       <ArrowRight
                         aria-hidden="true"
                         className={cn(
                           "mb-2 h-3.5 w-3.5 shrink-0",
-                          item.step < step
-                            ? "text-[#4F46E5]/70"
-                            : "text-zinc-300 dark:text-zinc-700"
+                          item.step < step ? "text-accent-ink" : "text-hairline"
                         )}
                       />
                     )}
@@ -180,36 +172,36 @@ export default function OnboardingPage() {
                 );
               })}
             </div>
-          </div>
+          </nav>
 
           <div className="flex items-center gap-2">
-            <span className="rounded-full bg-[#EEF2FF] px-2.5 py-1 text-[11px] font-semibold text-[#4F46E5] md:hidden dark:bg-indigo-950/60 dark:text-indigo-300">
+            <Badge variant="accent" className="font-mono md:hidden">
               Step {step}/4
-            </span>
+            </Badge>
             <ThemeToggle />
           </div>
         </div>
       </header>
 
-      {/* Main Centered Funnel Content with Framer Motion AnimatePresence */}
-      <main className="relative z-10 mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 py-7 sm:px-6 sm:py-8">
+      {/* Main Centered Funnel */}
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 py-8 sm:px-6 sm:py-10">
         <AnimatePresence mode="wait" initial={false}>
-          <motion.div
+          <m.div
             key={step}
-            initial={{ opacity: 0, x: direction * 20 }}
+            initial={{ opacity: 0, x: direction * 16 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -direction * 20 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            exit={{ opacity: 0, x: -direction * 16 }}
+            transition={{ duration: 0.2, ease: MOTION_EASE.editorial }}
           >
             {step === 1 && (
-              <div className="space-y-7">
+              <div className="space-y-8">
                 <div className="text-center">
-                  <h1 className="text-[32px] font-extrabold tracking-[-0.03em] text-[#0F172A] sm:text-[38px] dark:text-white">
+                  <h1 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
                     What brings you here today?
                   </h1>
-                  <p className="mt-2 text-[15px] text-zinc-600 dark:text-zinc-400">
-                    Choose a goal to help us tailor your AI resume builder
-                    experience.
+                  <p className="mt-2 text-base text-ink-muted">
+                    Choose a goal so we order sections and recommend the right
+                    layout from the start.
                   </p>
                 </div>
 
@@ -222,42 +214,38 @@ export default function OnboardingPage() {
                       <button
                         key={item.id}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => setGoal(item.id)}
                         className={cn(
-                          "relative flex cursor-pointer items-start gap-3.5 overflow-hidden rounded-2xl bg-white p-5 text-left transition-all duration-200 dark:bg-card",
+                          "relative flex cursor-pointer items-start gap-3.5 rounded-lg border bg-surface p-5 text-left transition-[border-color,box-shadow,transform] duration-150",
                           isSelected
-                            ? "border-2 border-[#4F46E5] shadow-[0_14px_34px_-10px_rgba(79,70,229,0.22)]"
-                            : "border border-zinc-200/80 shadow-[0_6px_20px_-6px_rgba(15,23,42,0.08)] hover:-translate-y-0.5 hover:shadow-card-hover dark:border-zinc-800"
+                            ? "border-2 border-accent-ink shadow-e2"
+                            : "border-hairline shadow-e1 hover:-translate-y-0.5 hover:shadow-e2"
                         )}
                       >
                         {isSelected && (
-                          <>
-                            <BorderBeam
-                              duration={7}
-                              colorFrom="#4F46E5"
-                              colorTo="#10B981"
-                              borderWidth={1.5}
+                          <span className="absolute right-3.5 top-3.5 flex h-5 w-5 items-center justify-center rounded-full bg-accent-ink text-white dark:text-canvas">
+                            <Check
+                              className="h-3 w-3 stroke-[3]"
+                              aria-hidden="true"
                             />
-                            <span className="absolute right-3.5 top-3.5 z-10 flex h-5.5 w-5.5 items-center justify-center rounded-full bg-[#4F46E5] text-white shadow-sm">
-                              <Check className="h-3 w-3 stroke-[3]" />
-                            </span>
-                          </>
+                          </span>
                         )}
                         <span
                           className={cn(
-                            "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors",
+                            "flex h-10 w-10 shrink-0 items-center justify-center rounded-md transition-colors",
                             isSelected
-                              ? "bg-[#EEF2FF] text-[#4F46E5] dark:bg-indigo-950/60 dark:text-indigo-300"
-                              : "bg-[#F4F1EA] text-[#1E293B] dark:bg-zinc-800 dark:text-zinc-300"
+                              ? "bg-accent-tint text-accent-ink"
+                              : "bg-surface-subtle text-ink"
                           )}
                         >
-                          <Icon className="h-5 w-5" />
+                          <Icon className="h-5 w-5" aria-hidden="true" />
                         </span>
                         <div className="pr-5">
-                          <p className="text-[15px] font-bold text-[#0F172A] dark:text-white">
+                          <p className="text-sm font-semibold text-ink">
                             {item.title}
                           </p>
-                          <p className="mt-1 text-[12.5px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+                          <p className="mt-1 text-xs leading-relaxed text-ink-muted">
                             {item.description}
                           </p>
                         </div>
@@ -266,9 +254,9 @@ export default function OnboardingPage() {
                   })}
                 </div>
 
-                {/* How would you like to start? */}
+                {/* Start Method */}
                 <div className="space-y-3">
-                  <h2 className="text-[14px] font-semibold text-[#1E293B] dark:text-zinc-200">
+                  <h2 className="text-sm font-semibold text-ink">
                     How would you like to start?
                   </h2>
                   <div className="grid gap-4 sm:grid-cols-2">
@@ -279,34 +267,38 @@ export default function OnboardingPage() {
                         <button
                           key={mode.id}
                           type="button"
+                          aria-pressed={isSelected}
                           onClick={() => setStartMode(mode.id)}
                           className={cn(
-                            "relative flex cursor-pointer items-start gap-3.5 overflow-hidden rounded-2xl bg-white p-4 text-left transition-all duration-200 dark:bg-card",
+                            "relative flex cursor-pointer items-start gap-3.5 rounded-lg border bg-surface p-4 text-left transition-[border-color,box-shadow,transform] duration-150",
                             isSelected
-                              ? "border-2 border-[#4F46E5] shadow-[0_14px_34px_-10px_rgba(79,70,229,0.2)]"
-                              : "border border-zinc-200/80 shadow-[0_6px_20px_-6px_rgba(15,23,42,0.08)] hover:-translate-y-0.5 hover:shadow-card-hover dark:border-zinc-800"
+                              ? "border-2 border-accent-ink shadow-e2"
+                              : "border-hairline shadow-e1 hover:-translate-y-0.5 hover:shadow-e2"
                           )}
                         >
                           {isSelected && (
-                            <span className="absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-[#4F46E5] text-white">
-                              <Check className="h-3 w-3 stroke-[3]" />
+                            <span className="absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-accent-ink text-white dark:text-canvas">
+                              <Check
+                                className="h-3 w-3 stroke-[3]"
+                                aria-hidden="true"
+                              />
                             </span>
                           )}
                           <span
                             className={cn(
-                              "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+                              "flex h-9 w-9 shrink-0 items-center justify-center rounded-md",
                               isSelected
-                                ? "bg-[#EEF2FF] text-[#4F46E5] dark:bg-indigo-950/60 dark:text-indigo-300"
-                                : "bg-[#F4F1EA] text-[#1E293B] dark:bg-zinc-800 dark:text-zinc-300"
+                                ? "bg-accent-tint text-accent-ink"
+                                : "bg-surface-subtle text-ink"
                             )}
                           >
-                            <Icon className="h-4.5 w-4.5" />
+                            <Icon className="h-4 w-4" aria-hidden="true" />
                           </span>
                           <div className="pr-5">
-                            <p className="text-[14px] font-bold text-[#0F172A] dark:text-white">
+                            <p className="text-sm font-semibold text-ink">
                               {mode.title}
                             </p>
-                            <p className="mt-1 text-[12.5px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+                            <p className="mt-1 text-xs leading-relaxed text-ink-muted">
                               {mode.description}
                             </p>
                           </div>
@@ -319,14 +311,14 @@ export default function OnboardingPage() {
             )}
 
             {step === 2 && (
-              <div className="space-y-7">
+              <div className="space-y-8">
                 <div className="text-center">
-                  <h1 className="text-[32px] font-extrabold tracking-[-0.03em] text-[#0F172A] sm:text-[38px] dark:text-white">
+                  <h1 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
                     What is your experience level?
                   </h1>
-                  <p className="mt-2 text-[15px] text-zinc-600 dark:text-zinc-400">
-                    Resumix automatically calibrates section ordering and
-                    recommended templates for your seniority.
+                  <p className="mt-2 text-base text-ink-muted">
+                    Resumix calibrates default section order and recommends
+                    templates suited to your career stage.
                   </p>
                 </div>
 
@@ -337,31 +329,27 @@ export default function OnboardingPage() {
                       <button
                         key={lvl.id}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => setExperienceLevel(lvl.id)}
                         className={cn(
-                          "relative cursor-pointer overflow-hidden rounded-2xl bg-white p-5 text-left transition-all duration-200 dark:bg-card",
+                          "relative cursor-pointer rounded-lg border bg-surface p-5 text-left transition-[border-color,box-shadow,transform] duration-150",
                           isSelected
-                            ? "border-2 border-[#4F46E5] shadow-[0_14px_34px_-10px_rgba(79,70,229,0.22)]"
-                            : "border border-zinc-200/80 shadow-[0_6px_20px_-6px_rgba(15,23,42,0.08)] hover:-translate-y-0.5 hover:shadow-card-hover dark:border-zinc-800"
+                            ? "border-2 border-accent-ink shadow-e2"
+                            : "border-hairline shadow-e1 hover:-translate-y-0.5 hover:shadow-e2"
                         )}
                       >
                         {isSelected && (
-                          <>
-                            <BorderBeam
-                              duration={7}
-                              colorFrom="#4F46E5"
-                              colorTo="#10B981"
-                              borderWidth={1.5}
+                          <span className="absolute right-3.5 top-3.5 flex h-5 w-5 items-center justify-center rounded-full bg-accent-ink text-white dark:text-canvas">
+                            <Check
+                              className="h-3 w-3 stroke-[3]"
+                              aria-hidden="true"
                             />
-                            <span className="absolute right-3.5 top-3.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#4F46E5] text-white">
-                              <Check className="h-3 w-3 stroke-[3]" />
-                            </span>
-                          </>
+                          </span>
                         )}
-                        <p className="pr-6 text-[15.5px] font-bold text-[#0F172A] dark:text-white">
+                        <p className="pr-6 text-base font-semibold text-ink">
                           {lvl.title}
                         </p>
-                        <p className="mt-1.5 text-[12.5px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+                        <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
                           {lvl.subtitle}
                         </p>
                       </button>
@@ -374,105 +362,94 @@ export default function OnboardingPage() {
             {step === 3 && (
               <div className="mx-auto max-w-xl space-y-6">
                 <div className="text-center">
-                  <h1 className="text-[32px] font-extrabold tracking-[-0.03em] text-[#0F172A] sm:text-[38px] dark:text-white">
+                  <h1 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
                     What role are you targeting?
                   </h1>
-                  <p className="mt-2 text-[15px] text-zinc-600 dark:text-zinc-400">
-                    We&apos;ll pre-load realistic sample bullets and recommend
-                    the best ATS layout.
+                  <p className="mt-2 text-base text-ink-muted">
+                    We pre-load a clearly fictional sample draft matching your
+                    track so you can customize immediately.
                   </p>
                 </div>
 
-                <div className="space-y-4 rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-[0_12px_32px_-12px_rgba(15,23,42,0.09)] dark:border-zinc-800 dark:bg-card">
-                  <div className="space-y-2">
-                    <label
-                      htmlFor="target-role-input"
-                      className="block text-xs font-bold uppercase tracking-wider text-zinc-500"
-                    >
-                      Target Role
-                    </label>
+                <Card elevation="2">
+                  <CardContent className="space-y-4 pt-5">
                     <Input
                       id="target-role-input"
+                      label="Target role"
                       value={targetRole}
-                      onChange={(e) => {
-                        setTargetRole(e.target.value);
-                      }}
-                      placeholder="e.g., Software Engineer"
-                      className="h-11 rounded-xl border-zinc-200 bg-[#FAF9F6]/60 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                      onChange={(e) => setTargetRole(e.target.value)}
+                      placeholder="e.g. Full-Stack AI Engineer"
                     />
-                  </div>
 
-                  {/* Quick-Fill Pills */}
-                  <div className="flex flex-wrap gap-2">
-                    {TARGET_ROLE_SUGGESTIONS.map((role) => {
-                      const isSelected = targetRole === role;
-                      return (
-                        <button
-                          key={role}
-                          type="button"
-                          onClick={() => selectPersonaByRole(role)}
-                          className={cn(
-                            "cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors",
-                            isSelected
-                              ? "border-[#4F46E5] bg-[#EEF2FF] text-[#4F46E5] dark:bg-indigo-950/60 dark:text-indigo-300"
-                              : "border-zinc-200 bg-[#FAF9F6] text-zinc-600 hover:border-zinc-300 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
-                          )}
-                        >
-                          {role}
-                        </button>
-                      );
-                    })}
-                  </div>
+                    <div className="flex flex-wrap gap-2">
+                      {TARGET_ROLE_SUGGESTIONS.map((role) => {
+                        const isSelected = targetRole === role;
+                        return (
+                          <button
+                            key={role}
+                            type="button"
+                            aria-pressed={isSelected}
+                            onClick={() => selectPersonaByRole(role)}
+                            className={cn(
+                              "cursor-pointer rounded-md border px-3 py-1.5 text-xs font-medium transition-colors",
+                              isSelected
+                                ? "border-accent-ink bg-accent-tint font-semibold text-accent-ink"
+                                : "border-hairline bg-canvas text-ink-muted hover:border-ink/25 hover:text-ink"
+                            )}
+                          >
+                            {role}
+                          </button>
+                        );
+                      })}
+                    </div>
 
-                  {/* Collapsible Optional Job Description */}
-                  <div className="border-t border-zinc-200/80 pt-3 dark:border-zinc-800">
-                    <button
-                      type="button"
-                      onClick={() => setShowJdInput((v) => !v)}
-                      className="flex w-full cursor-pointer items-center justify-between text-xs font-semibold text-[#4F46E5] hover:underline"
-                    >
-                      <span>Paste a Job Description (Optional)</span>
-                      {showJdInput ? (
-                        <ChevronUp className="h-4 w-4" />
-                      ) : (
-                        <ChevronDown className="h-4 w-4" />
+                    <div className="border-t border-hairline pt-3.5">
+                      <button
+                        type="button"
+                        onClick={() => setShowJdInput((v) => !v)}
+                        className="flex w-full cursor-pointer items-center justify-between text-xs font-semibold text-accent-ink hover:underline"
+                      >
+                        <span>Paste a job description (optional)</span>
+                        {showJdInput ? (
+                          <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                        )}
+                      </button>
+
+                      {showJdInput && (
+                        <div className="mt-3">
+                          <Textarea
+                            label="Target job description"
+                            rows={4}
+                            value={jobDescription}
+                            onChange={(e) => setJobDescription(e.target.value)}
+                            placeholder="Paste requirements here to keep them ready inside the editor..."
+                            hint="Saved automatically to your local browser draft."
+                          />
+                        </div>
                       )}
-                    </button>
-
-                    {showJdInput && (
-                      <div className="mt-3 space-y-1.5">
-                        <Textarea
-                          rows={4}
-                          value={jobDescription}
-                          onChange={(e) => setJobDescription(e.target.value)}
-                          placeholder="Paste the job posting requirements here to save with your draft..."
-                          className="resize-none rounded-xl border-zinc-200 bg-[#FAF9F6]/60 text-xs leading-relaxed dark:border-zinc-700 dark:bg-zinc-900"
-                        />
-                        <p className="text-[11px] text-zinc-500">
-                          Saved automatically to your local draft.
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </div>
+                    </div>
+                  </CardContent>
+                </Card>
               </div>
             )}
-          </motion.div>
+          </m.div>
         </AnimatePresence>
       </main>
 
-      {/* Bottom Bar */}
-      <footer className="relative z-10 border-t border-zinc-200/80 bg-[#FAF9F6]/90 backdrop-blur-md dark:border-zinc-800 dark:bg-background/90">
+      {/* Bottom Action Bar */}
+      <footer className="sticky bottom-0 z-20 border-t border-hairline bg-canvas/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <button
             type="button"
             onClick={() =>
               toast.info("Need help?", {
                 description:
-                  "Your onboarding answers are saved locally—no login required.",
+                  "Your onboarding answers stay in localStorage — no sign-up required.",
               })
             }
-            className="cursor-pointer text-xs font-medium text-zinc-500 underline hover:text-[#0F172A] dark:hover:text-white"
+            className="cursor-pointer text-xs font-medium text-ink-muted underline underline-offset-4 hover:text-ink"
           >
             Need help?
           </button>
@@ -482,19 +459,18 @@ export default function OnboardingPage() {
               variant="outline"
               disabled={step === 1}
               onClick={handleBack}
-              className="h-10 cursor-pointer rounded-xl border-zinc-200/90 bg-white px-4 text-zinc-700 shadow-2xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               Back
             </Button>
-            <ShimmerButton onClick={handleContinue} size="md">
+            <Button variant="default" onClick={handleContinue}>
               {step === 1 && startMode === "upload"
                 ? "Upload in ATS Checker"
                 : step === 3
-                ? "Pick Template"
-                : "Continue"}
-              <ArrowRight className="h-4 w-4" />
-            </ShimmerButton>
+                  ? "Pick template"
+                  : "Continue"}
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
           </div>
         </div>
       </footer>

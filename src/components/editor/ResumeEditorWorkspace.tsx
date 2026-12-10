@@ -38,12 +38,11 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { ShimmerButton } from "@/components/motion/ShimmerButton";
 import { ResumixLogoMark } from "@/components/layout/Navbar";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { DownloadPdfButton } from "@/components/pdf/DownloadPdfButton";
 import { useClerkMounted } from "@/components/providers/AppProviders";
-import { CircularScore } from "@/components/shared/CircularScore";
+import { ScoreRing } from "@/components/shared/ScoreRing";
 import { GuestActionGate } from "@/components/editor/GuestActionGate";
 import { JobDescriptionMatchPanel } from "@/components/editor/JobDescriptionMatchPanel";
 import { SectionForms } from "@/components/editor/SectionForms";
@@ -95,7 +94,7 @@ export function ResumeEditorWorkspace({
     mode === "cloud" ? "saved" : "local"
   );
 
-  // Hydrate guest draft from Zustand store exactly once (prevents write-back loops)
+  // Hydrate guest draft from Zustand store exactly once
   const hasHydratedGuestRef = useRef(false);
   useEffect(() => {
     if (mode !== "guest" || hasHydratedGuestRef.current) return;
@@ -119,17 +118,24 @@ export function ResumeEditorWorkspace({
       return;
     }
 
-    const timer = setTimeout(applySnapshot, 60);
-    return () => clearTimeout(timer);
+    const unsub = useGuestResumeStore.persist.onFinishHydration(() => {
+      applySnapshot();
+    });
+    const fallbackTimer = setTimeout(applySnapshot, 300);
+
+    return () => {
+      unsub();
+      clearTimeout(fallbackTimer);
+    };
   }, [mode, guestStoreHydrated, initialTitle]);
 
-  // Debounced persist of guest edits back to Zustand store (300ms)
-  const isFirstGuestWrite = useRef(true);
+  // Persist guest edits back to localStorage with 300ms debounce
+  const isFirstGuestPersistRef = useRef(true);
   useEffect(() => {
     if (mode !== "guest" || !isHydrated) return;
 
-    if (isFirstGuestWrite.current) {
-      isFirstGuestWrite.current = false;
+    if (isFirstGuestPersistRef.current) {
+      isFirstGuestPersistRef.current = false;
       return;
     }
 
@@ -198,7 +204,7 @@ export function ResumeEditorWorkspace({
     persistCloudDraftRef.current = persistCloudDraft;
   }, [persistCloudDraft]);
 
-  // Debounced auto-save (800ms) to Supabase in Cloud Mode (guarded by isHydrated)
+  // Debounced auto-save (800ms) to Supabase in Cloud Mode
   const isFirstCloudRender = useRef(true);
   useEffect(() => {
     if (mode !== "cloud" || !resumeId || !isHydrated) return;
@@ -269,35 +275,21 @@ export function ResumeEditorWorkspace({
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#FAF9F6] lg:flex-row dark:bg-background">
-      {/* Left Narrow Sidebar (~220px) */}
-      <aside className="hidden w-[220px] shrink-0 flex-col justify-between border-r border-zinc-200/80 bg-[#FAF9F6] print:hidden lg:flex dark:border-zinc-800 dark:bg-sidebar">
+    <div className="flex min-h-screen flex-col bg-canvas text-ink lg:flex-row">
+      {/* Left Narrow Sidebar (~224px) */}
+      <aside className="hidden w-56 shrink-0 flex-col justify-between border-r border-hairline bg-sidebar print:hidden lg:flex">
         <div>
-          <div className="flex h-16 items-center px-5">
+          <div className="flex h-16 items-center border-b border-hairline px-5">
             <Link href="/" className="flex items-center gap-2.5">
               <ResumixLogoMark />
-              <span className="text-[17px] font-extrabold tracking-[-0.03em] text-[#0F172A] dark:text-white">
-                Resumix <span className="text-[#4F46E5]">AI</span>
+              <span className="font-display text-lg font-semibold tracking-tight text-ink">
+                Resumix
               </span>
             </Link>
           </div>
 
-          <nav aria-label="Resume Sections" className="space-y-1 px-3 py-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab("profile")}
-              className={cn(
-                "flex w-full cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13.5px] font-medium transition-colors",
-                activeTab === "profile"
-                  ? "bg-[#EEF2FF] font-semibold text-[#4F46E5] dark:bg-indigo-950/60 dark:text-indigo-300"
-                  : "text-[#1E293B] hover:bg-[#F0ECE3]/70 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-white"
-              )}
-            >
-              <User className="h-4 w-4" />
-              <span>Profile</span>
-            </button>
-
-            {EDITOR_SECTIONS.filter((s) => s.id !== "profile").map((sec) => {
+          <nav aria-label="Resume sections" className="space-y-1 px-3 py-3">
+            {EDITOR_SECTIONS.map((sec) => {
               const Icon = SECTION_ICONS[sec.id];
               const isActive = activeTab === sec.id;
               return (
@@ -306,13 +298,13 @@ export function ResumeEditorWorkspace({
                   type="button"
                   onClick={() => setActiveTab(sec.id)}
                   className={cn(
-                    "flex w-full cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13.5px] font-medium transition-colors",
+                    "flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
                     isActive
-                      ? "bg-[#EEF2FF] font-semibold text-[#4F46E5] dark:bg-indigo-950/60 dark:text-indigo-300"
-                      : "text-[#1E293B] hover:bg-[#F0ECE3]/70 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-white"
+                      ? "bg-accent-tint font-semibold text-accent-ink"
+                      : "text-ink-muted hover:bg-surface-subtle hover:text-ink"
                   )}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-4 w-4" aria-hidden="true" />
                   <span>{sec.label}</span>
                 </button>
               );
@@ -320,18 +312,13 @@ export function ResumeEditorWorkspace({
           </nav>
         </div>
 
-        <div className="p-3.5">
+        <div className="border-t border-hairline p-3.5">
           <Button
-            type="button"
-            variant="outline"
+            variant={activeTab === "jd-match" ? "accent" : "outline"}
             onClick={() => setActiveTab("jd-match")}
-            className={cn(
-              "h-11 w-full cursor-pointer justify-center gap-2 rounded-xl border-[#4F46E5]/40 bg-white text-xs font-semibold text-[#4F46E5] shadow-[0_6px_18px_-6px_rgba(79,70,229,0.22)] hover:bg-[#EEF2FF] dark:bg-zinc-900 dark:text-indigo-300",
-              activeTab === "jd-match" &&
-                "bg-[#EEF2FF] ring-2 ring-[#4F46E5]/20"
-            )}
+            className="w-full justify-center"
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             Job Description Match
           </Button>
         </div>
@@ -340,61 +327,63 @@ export function ResumeEditorWorkspace({
       {/* Main Studio Shell */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Editor Bar */}
-        <header className="flex h-16 items-center justify-between gap-2 border-b border-zinc-200/80 bg-[#FAF9F6]/90 px-3 backdrop-blur-md print:hidden sm:gap-3 sm:px-6 dark:border-zinc-800 dark:bg-background/90">
+        <header className="flex h-16 items-center justify-between gap-2 border-b border-hairline bg-canvas/95 px-3 backdrop-blur-md print:hidden sm:gap-3 sm:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
-            <Link
-              href={mode === "cloud" ? "/dashboard" : "/templates"}
-              className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-600 shadow-2xs hover:text-[#0F172A] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              {mode === "cloud" ? "Hub" : "Templates"}
-            </Link>
+            <Button asChild variant="outline" size="sm" className="shrink-0">
+              <Link href={mode === "cloud" ? "/dashboard" : "/templates"}>
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                {mode === "cloud" ? "Hub" : "Templates"}
+              </Link>
+            </Button>
 
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               aria-label="Document Name"
-              className="h-8 min-w-0 max-w-[130px] border-transparent bg-transparent px-1.5 text-sm font-bold text-[#0F172A] hover:border-zinc-200 focus:border-zinc-300 focus:bg-white sm:max-w-[220px] sm:px-2 dark:text-white dark:focus:bg-zinc-900"
+              className="h-8 min-w-0 max-w-[140px] border-transparent bg-transparent px-2 text-sm font-semibold text-ink hover:border-hairline focus-visible:border-accent-ink focus-visible:bg-surface sm:max-w-[230px]"
             />
-            <span className="hidden text-zinc-400 sm:inline">/</span>
-            <span className="hidden text-xs font-medium text-zinc-500 sm:inline">
-              Resume Editor
+            <span className="hidden text-ink-muted sm:inline" aria-hidden="true">
+              /
+            </span>
+            <span className="hidden text-xs font-medium text-ink-muted sm:inline">
+              Resume editor
             </span>
 
             {/* Auto-Save Status Pill */}
             <span
               className={cn(
-                "items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white px-2.5 py-0.5 text-[11px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300",
+                "items-center gap-1.5 rounded-[var(--radius-xs)] border border-hairline bg-surface px-2.5 py-0.5 text-xs font-medium text-ink-muted",
                 saveStatus === "error" ? "inline-flex" : "hidden sm:inline-flex"
               )}
             >
               {saveStatus === "saving" ? (
                 <>
-                  <Loader2 className="h-3 w-3 animate-spin text-[#4F46E5]" />
+                  <Loader2
+                    className="h-3 w-3 animate-spin text-accent-ink"
+                    aria-hidden="true"
+                  />
                   Saving...
                 </>
               ) : saveStatus === "saved" ? (
                 <>
-                  <Check className="h-3 w-3 text-[#10B981]" />
+                  <Check className="h-3 w-3 text-signal" aria-hidden="true" />
                   Saved
                 </>
               ) : saveStatus === "error" ? (
                 <>
-                  <span className="text-red-600 dark:text-red-400">
-                    Save failed
-                  </span>
+                  <span className="text-danger">Save failed</span>
                   <button
                     type="button"
                     onClick={() => void persistCloudDraft()}
-                    className="inline-flex cursor-pointer items-center gap-0.5 rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-700 hover:bg-red-100 dark:bg-red-950/60 dark:text-red-300"
+                    className="inline-flex cursor-pointer items-center gap-0.5 rounded-[var(--radius-xs)] bg-danger-tint px-1.5 py-0.5 text-[11px] font-semibold text-danger hover:bg-danger/15"
                   >
-                    <RefreshCw className="h-2.5 w-2.5" />
+                    <RefreshCw className="h-2.5 w-2.5" aria-hidden="true" />
                     Retry
                   </button>
                 </>
               ) : (
                 <>
-                  <Cloud className="h-3 w-3 text-zinc-400" />
+                  <Cloud className="h-3 w-3 text-ink-muted" aria-hidden="true" />
                   Guest Draft
                 </>
               )}
@@ -405,11 +394,11 @@ export function ResumeEditorWorkspace({
             <ThemeToggle />
             {mode === "guest" ? (
               <GuestActionGate>
-                <ShimmerButton size="sm" className="h-9 rounded-lg px-2.5 sm:px-3.5">
-                  <Cloud className="h-3.5 w-3.5" />
+                <Button variant="accent" size="sm">
+                  <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
                   <span className="hidden sm:inline">Save to Cloud</span>
                   <span className="sm:hidden">Save</span>
-                </ShimmerButton>
+                </Button>
               </GuestActionGate>
             ) : (
               clerkMounted && (
@@ -421,8 +410,8 @@ export function ResumeEditorWorkspace({
           </div>
         </header>
 
-        {/* Mobile < lg Tab Switcher (Editor | AI Match | Live Preview) */}
-        <div className="flex items-center justify-center gap-2 border-b border-zinc-200/80 bg-white px-4 py-2.5 print:hidden lg:hidden dark:border-zinc-800 dark:bg-card">
+        {/* Mobile < lg Tab Switcher */}
+        <div className="flex items-center justify-center gap-2 border-b border-hairline bg-surface px-4 py-2 print:hidden lg:hidden">
           {(
             [
               ["editor", "Editor"],
@@ -440,10 +429,10 @@ export function ResumeEditorWorkspace({
                   setActiveTab("profile");
               }}
               className={cn(
-                "flex-1 cursor-pointer rounded-lg py-1.5 text-xs font-semibold transition-colors",
+                "cursor-pointer rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors",
                 mobilePanel === id
-                  ? "bg-[#4F46E5] text-white"
-                  : "bg-[#FAF9F6] text-zinc-600 dark:bg-zinc-900 dark:text-zinc-300"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-ink-muted hover:bg-surface-subtle hover:text-ink"
               )}
             >
               {label}
@@ -451,36 +440,36 @@ export function ResumeEditorWorkspace({
           ))}
         </div>
 
-        {/* Mobile Section Pills when in Editor tab */}
-        {mobilePanel === "editor" && (
-          <div className="flex gap-1.5 overflow-x-auto border-b border-zinc-200/80 bg-[#FAF9F6] px-4 py-2 print:hidden lg:hidden">
-            {EDITOR_SECTIONS.map((sec) => (
-              <button
-                key={sec.id}
-                type="button"
-                onClick={() => setActiveTab(sec.id)}
-                className={cn(
-                  "shrink-0 cursor-pointer rounded-full px-3 py-1 text-xs font-semibold",
-                  activeTab === sec.id
-                    ? "bg-[#4F46E5] text-white"
-                    : "border border-zinc-200 bg-white text-zinc-600"
-                )}
-              >
-                {sec.label}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* Center + Right Split Workspace */}
-        <main className="grid flex-1 lg:grid-cols-[1fr_1fr] xl:grid-cols-[1.02fr_0.98fr]">
-          {/* Center Panel: Section Forms OR Job Description Match */}
+        {/* Center Form / AI Panel + Right Live A4 Canvas */}
+        <main className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-12">
+          {/* Center Panel */}
           <div
             className={cn(
-              "p-5 print:hidden sm:p-6",
-              mobilePanel === "preview" ? "hidden lg:block" : "block"
+              "overflow-y-auto border-r border-hairline p-4 print:hidden sm:p-6 lg:col-span-6",
+              mobilePanel === "preview" && "hidden lg:block"
             )}
           >
+            {/* Mobile Section Pills */}
+            {mobilePanel === "editor" && (
+              <div className="mb-4 flex flex-wrap gap-1.5 lg:hidden">
+                {EDITOR_SECTIONS.map((sec) => (
+                  <button
+                    key={sec.id}
+                    type="button"
+                    onClick={() => setActiveTab(sec.id)}
+                    className={cn(
+                      "cursor-pointer rounded-md border px-3 py-1 text-xs font-semibold transition-colors",
+                      activeTab === sec.id
+                        ? "border-accent-ink bg-accent-tint text-accent-ink"
+                        : "border-hairline bg-surface text-ink-muted hover:text-ink"
+                    )}
+                  >
+                    {sec.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
             {activeTab === "jd-match" ? (
               <JobDescriptionMatchPanel
                 mode={mode}
@@ -505,41 +494,35 @@ export function ResumeEditorWorkspace({
             )}
           </div>
 
-          {/* Right Panel: Floating Controls + Live A4 ScaledTemplatePreview */}
+          {/* Right Panel: Live A4 Canvas & Floating Controls */}
           <div
             className={cn(
-              "border-t border-zinc-200/80 bg-[#EDE8DF]/75 p-5 sm:p-6 lg:border-l lg:border-t-0 dark:border-zinc-800 dark:bg-zinc-950/60 print:block print:border-0 print:bg-white print:p-0",
-              mobilePanel === "preview" ? "block" : "hidden lg:block"
+              "overflow-y-auto bg-surface-subtle/50 p-4 sm:p-6 lg:col-span-6",
+              mobilePanel !== "preview" && "hidden lg:block"
             )}
           >
-            {/* Floating Toolbar matching snapshot */}
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-zinc-200/80 bg-white px-3.5 py-2 shadow-[0_8px_24px_-8px_rgba(15,23,42,0.1)] print:hidden dark:border-zinc-800 dark:bg-card">
-              {atsScore !== null ? (
-                <CircularScore score={Math.min(100, atsScore)} size="sm" />
-              ) : (
-                <span className="inline-flex items-center gap-2 rounded-lg border border-zinc-200/90 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
-                  Not scored yet
-                </span>
-              )}
+            {/* Floating Control Bar (Level 3) */}
+            <div className="mx-auto mb-5 flex max-w-[560px] flex-wrap items-center justify-between gap-2.5 rounded-lg border border-hairline bg-surface px-3 py-2 shadow-e3 print:hidden">
+              <ScoreRing score={atsScore} size="sm" />
 
-              <div className="flex items-center gap-2">
-                {/* Template & Accent Popover */}
+              <div className="flex flex-wrap items-center gap-2">
                 <Popover>
                   <PopoverTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-9 cursor-pointer rounded-lg border-zinc-200/90 bg-white text-xs font-semibold text-[#0F172A] shadow-2xs dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-                    >
+                    <Button variant="outline" size="sm">
                       <span>{activeTemplate.name}</span>
-                      <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
+                      <ChevronDown
+                        className="h-3.5 w-3.5 text-ink-muted"
+                        aria-hidden="true"
+                      />
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent align="end" className="w-72 rounded-xl p-3">
+                  <PopoverContent
+                    align="end"
+                    className="w-72 rounded-lg border-hairline bg-surface p-3 shadow-e3"
+                  >
                     <div className="space-y-3">
-                      <p className="text-xs font-bold text-[#0F172A] dark:text-white">
-                        Switch Template ({TEMPLATE_REGISTRY.length})
+                      <p className="text-xs font-semibold text-ink">
+                        Switch template ({TEMPLATE_REGISTRY.length})
                       </p>
                       <div className="max-h-64 space-y-1 overflow-y-auto pr-1">
                         {TEMPLATE_REGISTRY.map((tpl) => {
@@ -553,22 +536,24 @@ export function ResumeEditorWorkspace({
                                 setAccentColor(tpl.defaultAccentColor);
                               }}
                               className={cn(
-                                "flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition-colors",
+                                "flex w-full cursor-pointer items-center justify-between rounded-md px-2.5 py-2 text-left text-xs transition-colors",
                                 isCurrent
-                                  ? "bg-[#EEF2FF] font-semibold text-[#4F46E5] dark:bg-indigo-950/60 dark:text-indigo-300"
-                                  : "hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                                  ? "bg-accent-tint font-semibold text-accent-ink"
+                                  : "text-ink hover:bg-surface-subtle"
                               )}
                             >
                               <span>{tpl.name}</span>
-                              {isCurrent && <Check className="h-3.5 w-3.5" />}
+                              {isCurrent && (
+                                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
                             </button>
                           );
                         })}
                       </div>
 
-                      <div className="border-t border-zinc-200/80 pt-2.5 dark:border-zinc-800">
-                        <p className="mb-2 text-[11px] font-semibold text-zinc-500">
-                          Accent Color
+                      <div className="border-t border-hairline pt-2.5">
+                        <p className="mb-2 text-xs font-medium text-ink-muted">
+                          Accent ink
                         </p>
                         <div className="flex items-center gap-2">
                           {GALLERY_ACCENT_SWATCHES.map((sw) => (
@@ -578,9 +563,9 @@ export function ResumeEditorWorkspace({
                               aria-label={`Set accent ${sw.label}`}
                               onClick={() => setAccentColor(sw.hex)}
                               className={cn(
-                                "h-6 w-6 cursor-pointer rounded-full transition-transform hover:scale-110",
+                                "h-6 w-6 cursor-pointer rounded-full border border-hairline transition-transform hover:scale-110",
                                 accentColor === sw.hex &&
-                                  "ring-2 ring-[#4F46E5] ring-offset-2"
+                                  "ring-2 ring-accent-ink ring-offset-2 ring-offset-surface"
                               )}
                               style={{ backgroundColor: sw.hex }}
                             />
@@ -599,8 +584,8 @@ export function ResumeEditorWorkspace({
               </div>
             </div>
 
-            {/* Live Scaled A4 Preview */}
-            <div className="mx-auto max-w-[560px] overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-[0_24px_60px_-15px_rgba(15,23,42,0.16)] print:max-w-none print:border-0 print:shadow-none">
+            {/* Sacred White A4 Preview */}
+            <div className="a4-paper-sheet mx-auto max-w-[560px] overflow-hidden rounded-sm border border-hairline shadow-e4 print:max-w-none print:border-0 print:shadow-none">
               <ScaledTemplatePreview
                 templateId={templateId}
                 data={data}

@@ -76,4 +76,31 @@ Fixes addressed: **F-03, F-09, F-16, F-20, F-21** (plus user-approved `prisma/sc
    - **Files:** `package.json`, `src/types/resume.ts`, `src/server/supabase/admin.ts`, `src/components/pdf/DownloadPdfButton.tsx`, plus 12 deleted files.
    - **Before → After:** Unused runtime packages, dead Phase 1 schemas, and 12 unreferenced UI/motion/SVG files in repo → Leaner dependency tree and zero confirmed dead files.
 
+---
+
+## Phase 3 — Design System & UI Overhaul
+
+Fixes addressed: **F-10, F-11, F-19, F-22, F-25** (following approved `docs/DESIGN_PLAN.md` Step 3A → Step 3B).
+
+1. **Editorial Typesetting Studio Tokens, Typography & Dark Mode (`F-25`):**
+   - **What & Why:** Replaced generic indigo-SaaS palette and failing small-text contrasts (`#10B981`, `slate-400`) with 6 named WCAG-AA tokens in Tailwind v4 `@theme` (`Archival Paper #F6F4EF`, `Bond Sheet #FFFFFF`, `Carbon Ink #121417`, `Graphite Ink #4E5561` at `6.5:1+`, `Editorial Cobalt #1E40AF` at `8.5:1`, `ATS Signal Green #047857` at `5.48:1`), a 5-level warm-ink elevation scale (`shadow-e0`–`shadow-e4`), hierarchical radii (`xs`–`xl`), and `.dark` mode mirroring while isolating the white A4 paper via `.a4-paper-sheet`. Added `Newsreader` (500/600 optical display serif) alongside `Plus Jakarta Sans`, `JetBrains Mono`, and `Lora` (reserved for serif A4 templates).
+   - **Files:** `docs/DESIGN_PLAN.md` (new), `src/app/globals.css`, `src/app/layout.tsx`, `src/config/navigation.ts`.
+   - **Before → After:** Hard-coded `#FAF9F6`/`#4F46E5`/`shadow-[...]` literals and WCAG AA contrast deductions → Zero hard-coded app-chrome colors or shadows outside tokens, AA+ contrast across all text/badges, sequential `h1 → h2 → h3` heading order.
+
+2. **Rebuilt Shared Primitives, `LazyMotion` System & Noindex `/design` Page (`F-11`, `F-19`):**
+   - **What & Why:** Rebuilt `Button` (Carbon Ink & Editorial Cobalt variants + loading state + press physics), `Card` (3 elevations), `Input`/`Textarea`/`Select` (built-in `label`, `hint`, `error` auto-linked via React `useId()` `htmlFor`/`id` and `aria-describedby` — structurally solving **F-11**), `Dialog`/`Sheet`, `Tabs`, `Badge`, `Tooltip`, `Toast`, `Skeleton`, `EmptyState`, and `ScoreRing` (honest `null` `"Not scored yet"` state). Centralized motion presets in `src/lib/motion.ts`, switched `MotionProvider` to `<LazyMotion features={domAnimation} strict>` using `m` everywhere, retired generic `FadeIn`/`BorderBeam`/`ShimmerButton` wrappers, and shipped noindex `/design` showcasing every token and primitive state. *(Audit re-check: `F-19` `animate-ping` in `Footer.tsx` was already removed in Phase 1.)*
+   - **Files:** `src/lib/motion.ts`, `src/components/motion/MotionProvider.tsx`, `src/components/ui/{button,card,input,textarea,select,dialog,sheet,tabs,badge,skeleton,sonner}.tsx`, `src/components/shared/{EmptyState,ScoreRing,CircularScore,AtsBadge,AppSidebar}.tsx`, `src/app/(public)/design/page.tsx`, `src/components/design/DesignShowcaseClient.tsx`, `src/proxy.ts`, deleted `FadeIn.tsx`/`BorderBeam.tsx`/`ShimmerButton.tsx`.
+   - **Before → After:** Unlinked `<label>` inputs, full `motion` bundle, repetitive scroll fade-ups & shimmer gradients → Auto-linked accessible form controls, strict `LazyMotion`, action-driven motion only, and live `/design` reference (`robots: noindex, nofollow`).
+
+3. **Landing Page Workbench, Keyboard-Accessible Gallery & Full Screen Overhaul (`F-10`):**
+   - **What & Why:** Redesigned `/` with the asymmetric **Hero Workbench** featuring the ONE memorable interactive moment (live white A4 resume + instant template/ink switching + interactive sample **"Rewrite weak bullet"** button transforming a bullet live inside the A4 sheet while `ScoreRing` climbs `64 → 89`), Capabilities Ledger (`e0`), asymmetric Bento (including one inverted Carbon Ink panel), and underline-tab Template Shelf. Replaced `"Maya Patel"` demo seed with fictional Full-Stack AI Engineer seed **`Rohan Deshmukh`** (`rohan.deshmukh@example.com`, zero real PII). Rebuilt `TemplateShowcaseGrid.tsx` so every template preview and action is a real keyboard-focusable `<button>` (**F-10**), and overhauled `/templates`, `/editor-preview`, `/resume/[id]`, `/dashboard`, `/onboarding`, `/ats-checker`, `/pricing`, `/sign-in`, `/sign-up`, `/r/[slug]`, `error.tsx`, `not-found.tsx`, and `loading.tsx`.
+   - **Files:** `src/types/resume.ts`, `src/config/sample-data.ts`, `src/components/landing/HomeLandingClient.tsx`, `src/components/layout/{Navbar,Footer,ThemeToggle}.tsx`, `src/components/templates/TemplateShowcaseGrid.tsx`, `src/components/editor/{ResumeEditorWorkspace,JobDescriptionMatchPanel}.tsx`, `src/components/pdf/DownloadPdfButton.tsx`, `src/components/resume/PublicShareView.tsx`, and route pages under `src/app/`.
+   - **Before → After:** Non-keyboard `<div onClick>` template cards, missing focus rings on hero controls, 3 identical alternating feature rows → Full keyboard walkthrough from `/` → `/templates` → `/editor-preview` → `%PDF-` export verified in Chromium with `0px` horizontal overflow across `360px`/`768px`/`1280px` and 13 after-screenshots saved in `docs/screens/after-phase3/`.
+
+4. **Monolithic Component Modularization (`F-22`):**
+   - **What & Why:** Split `SectionForms.tsx` (`1,342` lines → `83`-line dispatcher + 6 per-section modules under `src/components/editor/sections/`) and extracted 3 modals out of `DashboardHubClient.tsx` (`907` lines → `544` lines + `TailorVariantDialog`, `CoverLetterDialog`, `DeleteResumeDialog`).
+   - **Files:** `src/components/editor/SectionForms.tsx`, `src/components/editor/sections/{helpers,ProfileForm,SummaryForm,ExperienceForm,ProjectsForm,SkillsForm,EducationForm}.tsx`, `src/components/dashboard/{DashboardHubClient,TailorVariantDialog,CoverLetterDialog,DeleteResumeDialog}.tsx`.
+   - **Before → After:** Two 900–1,340 line monoliths → Focused, independently maintainable section forms and dialogs.
+
+
 

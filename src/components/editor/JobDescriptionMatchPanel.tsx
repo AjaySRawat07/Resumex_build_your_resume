@@ -1,12 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Info,
-  Loader2,
-  Plus,
-  Sparkles,
-} from "lucide-react";
+import { Info, Plus, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import {
@@ -16,9 +11,10 @@ import {
   type BulletRewriteOption,
 } from "@/actions/ai";
 import type { ResumeData } from "@/types/resume";
-import { Textarea } from "@/components/ui/textarea";
-import { ShimmerButton } from "@/components/motion/ShimmerButton";
 import { GuestActionGate } from "@/components/editor/GuestActionGate";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
 
 interface JobDescriptionMatchPanelProps {
   mode: "cloud" | "guest";
@@ -51,10 +47,8 @@ export function JobDescriptionMatchPanel({
   const [applied, setApplied] = useState(false);
 
   const missingKeywords = atsFeedback?.missingKeywords ?? [];
-
   const firstExp = data.experience[0];
   const beforeBullet = firstExp?.bullets?.[0]?.trim() || "";
-
   const activeRewrite =
     rewrites.find((r) => r.tone === selectedTone) ?? rewrites[0] ?? null;
 
@@ -75,12 +69,12 @@ export function JobDescriptionMatchPanel({
     setAnalyzing(false);
 
     if (!res.ok) {
-      toast.error("AI ATS Match failed", { description: res.error });
+      toast.error("AI ATS match failed", { description: res.error });
       return;
     }
 
     onAtsResult(res.data);
-    toast.success(`AI ATS Score: ${res.data.score}%`, {
+    toast.success(`ATS match: ${res.data.score}%`, {
       description: `${res.data.missingKeywords.length} missing keywords identified.`,
     });
   };
@@ -100,13 +94,13 @@ export function JobDescriptionMatchPanel({
     setPolishing(false);
 
     if (!res.ok) {
-      toast.error("AI Bullet Enhancer failed", { description: res.error });
+      toast.error("Bullet rewrite failed", { description: res.error });
       return;
     }
 
     setRewrites(res.rewrites);
     setApplied(false);
-    toast.success("Generated 3 XYZ bullet rewrites");
+    toast.success("Generated 3 grounded bullet rewrites");
   };
 
   const handleClickMissingKeyword = (kw: string) => {
@@ -122,219 +116,214 @@ export function JobDescriptionMatchPanel({
     if (!activeRewrite) return;
     onApplyFirstBulletRewrite(activeRewrite.text);
     setApplied(true);
-    toast.success("AI impact rewrite applied", {
-      description: "Experience bullet updated in live preview.",
+    toast.success("Rewrite applied", {
+      description: "Your first experience bullet is updated in the live preview.",
     });
   };
 
   return (
     <div className="space-y-5">
       {/* Card 1: Job Description Customizer */}
-      <div className="rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-[0_10px_30px_-10px_rgba(15,23,42,0.08)] dark:border-zinc-800 dark:bg-card">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-[16px] font-bold tracking-tight text-[#0F172A] dark:text-white">
-            Job Description Customizer
-          </h2>
+      <Card elevation="1">
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3.5">
+          <CardTitle>Job description customizer</CardTitle>
 
           {mode === "cloud" ? (
-            <ShimmerButton
+            <Button
+              variant="accent"
               size="sm"
+              loading={analyzing}
               onClick={handleRunAtsMatch}
-              disabled={analyzing}
-              className="h-8.5 rounded-lg px-3.5 text-xs"
             >
-              {analyzing ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Sparkles className="h-3.5 w-3.5" />
+              {!analyzing && (
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              Run AI ATS Match
-            </ShimmerButton>
+              Run AI ATS match
+            </Button>
           ) : (
             <GuestActionGate>
-              <ShimmerButton size="sm" className="h-8.5 rounded-lg px-3.5 text-xs">
-                <Sparkles className="h-3.5 w-3.5" />
-                Run AI ATS Match
-              </ShimmerButton>
+              <Button variant="accent" size="sm">
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                Run AI ATS match
+              </Button>
             </GuestActionGate>
           )}
-        </div>
+        </CardHeader>
 
-        <Textarea
-          rows={5}
-          value={jobDescription}
-          onChange={(e) => onJobDescriptionChange(e.target.value)}
-          placeholder="Paste the target job description here to compare keywords and score ATS match..."
-          className="mt-3.5 resize-none rounded-xl border-zinc-200/90 bg-[#FAF9F6]/60 text-[13px] leading-relaxed text-[#1E293B] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-        />
+        <CardContent className="space-y-4 pt-4">
+          <Textarea
+            label="Target job description"
+            rows={5}
+            value={jobDescription}
+            onChange={(e) => onJobDescriptionChange(e.target.value)}
+            placeholder="Paste the target job posting here to compare keywords and score ATS alignment..."
+          />
 
-        <div className="mt-4 space-y-2.5">
-          <p className="text-[13px] font-bold text-[#0F172A] dark:text-white">
-            Missing Keywords
-          </p>
-          {missingKeywords.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-zinc-200 bg-[#FAF9F6]/70 px-3.5 py-2.5 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
-              {atsFeedback
-                ? "No major missing keywords detected for this job description."
-                : "Paste a job description and run AI ATS Match to identify missing keywords."}
-            </p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {missingKeywords.map((kw, idx) => {
-                const isAdded = addedKeywords.includes(kw);
-                const toneClass =
-                  idx % 3 === 0
-                    ? "border-indigo-200 bg-[#EEF2FF] text-[#4338CA] dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300"
-                    : idx % 3 === 1
-                    ? "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/60 dark:text-sky-300"
-                    : "border-emerald-200 bg-[#ECFDF5] text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300";
+          <div className="space-y-2.5">
+            <h3 className="text-xs font-semibold text-ink">Missing keywords</h3>
+            {missingKeywords.length === 0 ? (
+              <p className="rounded-md border border-dashed border-hairline bg-canvas px-3.5 py-2.5 text-xs text-ink-muted">
+                {atsFeedback
+                  ? "No major missing keywords detected for this job description."
+                  : "Paste a job description and run AI ATS match to surface missing keywords."}
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {missingKeywords.map((kw, idx) => {
+                  const isAdded = addedKeywords.includes(kw);
+                  const toneClass =
+                    idx % 2 === 0
+                      ? "border-accent-ink/25 bg-accent-tint text-accent-ink"
+                      : "border-signal/25 bg-signal-tint text-signal";
 
-                return (
-                  <button
-                    key={kw}
-                    type="button"
-                    disabled={isAdded}
-                    onClick={() => handleClickMissingKeyword(kw)}
-                    className={cn(
-                      "inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold transition-all hover:scale-[1.02] disabled:cursor-default disabled:opacity-55",
-                      toneClass
-                    )}
-                  >
-                    <span>{kw}</span>
-                    {!isAdded && <Plus className="h-3 w-3" />}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
+                  return (
+                    <button
+                      key={kw}
+                      type="button"
+                      disabled={isAdded}
+                      onClick={() => handleClickMissingKeyword(kw)}
+                      className={cn(
+                        "inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-xs)] border px-2.5 py-1 text-xs font-semibold transition-transform hover:scale-[1.02] disabled:cursor-default disabled:opacity-55",
+                        toneClass
+                      )}
+                    >
+                      <span>{kw}</span>
+                      {!isAdded && <Plus className="h-3 w-3" aria-hidden="true" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Card 2: AI Bullet Enhancer */}
-      <div className="rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-[0_10px_30px_-10px_rgba(15,23,42,0.08)] dark:border-zinc-800 dark:bg-card">
-        <div className="flex items-center justify-between gap-2">
+      <Card elevation="1">
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3.5">
           <div className="flex items-center gap-1.5">
-            <h2 className="text-[16px] font-bold tracking-tight text-[#0F172A] dark:text-white">
-              AI Bullet Enhancer
-            </h2>
-            <Info className="h-3.5 w-3.5 text-zinc-400" />
+            <CardTitle>AI bullet enhancer</CardTitle>
+            <Info className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
           </div>
 
           {mode === "cloud" ? (
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="xs"
+              loading={polishing}
+              disabled={!beforeBullet}
               onClick={handleGenerateBulletRewrites}
-              disabled={polishing || !beforeBullet}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-200 bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-semibold text-[#4F46E5] hover:bg-[#EEF2FF] disabled:cursor-not-allowed disabled:opacity-60"
+              className="border-accent-ink/30 bg-accent-tint text-accent-ink hover:bg-accent-tint/80"
             >
-              {polishing ? (
-                <Loader2 className="h-3 w-3 animate-spin" />
-              ) : (
-                <Sparkles className="h-3 w-3" />
+              {!polishing && (
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
               )}
               Generate with Gemini
-            </button>
+            </Button>
           ) : (
             <GuestActionGate>
-              <button
-                type="button"
-                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-200 bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-semibold text-[#4F46E5] hover:bg-[#EEF2FF]"
+              <Button
+                variant="outline"
+                size="xs"
+                className="border-accent-ink/30 bg-accent-tint text-accent-ink"
               >
-                <Sparkles className="h-3 w-3" />
-                Sign in to Rewrite
-              </button>
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                Sign in to rewrite
+              </Button>
             </GuestActionGate>
           )}
-        </div>
+        </CardHeader>
 
-        <div className="mt-4 space-y-1">
-          <p className="text-[12.5px] font-bold text-[#0F172A] dark:text-white">
-            Before
-          </p>
-          <p className="text-[12.5px] text-zinc-600 dark:text-zinc-400">
-            {beforeBullet
-              ? `• ${beforeBullet}`
-              : "Add an experience bullet in the Experience tab to rewrite it with Gemini."}
-          </p>
-        </div>
-
-        <div className="mt-4 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[12.5px] font-bold text-[#0F172A] dark:text-white">
-              AI Suggested Impact Rewrite
+        <CardContent className="space-y-4 pt-4">
+          <div className="space-y-1">
+            <h3 className="text-xs font-semibold text-ink">Before</h3>
+            <p className="text-xs leading-relaxed text-ink-muted">
+              {beforeBullet
+                ? `• ${beforeBullet}`
+                : "Add an experience bullet in the Experience tab to rewrite it with Gemini."}
             </p>
-            <div className="flex items-center gap-1.5">
-              {(["impact", "concise", "leadership"] as const).map((tone) => (
-                <button
-                  key={tone}
-                  type="button"
-                  disabled={rewrites.length === 0}
-                  onClick={() => {
-                    setSelectedTone(tone);
-                    setApplied(false);
-                  }}
-                  className={cn(
-                    "cursor-pointer rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-                    selectedTone === tone && rewrites.length > 0
-                      ? "bg-[#4F46E5] text-white"
-                      : "border border-zinc-200 bg-[#FAF9F6] text-zinc-600 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
-                  )}
-                >
-                  {tone}
-                </button>
-              ))}
-            </div>
           </div>
 
-          {activeRewrite ? (
-            <div className="rounded-xl border border-emerald-200/80 bg-[#D1FAE5]/65 p-3.5 text-[13px] leading-relaxed text-[#064E3B] dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
-              • {activeRewrite.text}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold text-ink">
+                AI suggested impact rewrite
+              </h3>
+              <div className="flex items-center gap-1.5">
+                {(["impact", "concise", "leadership"] as const).map((tone) => (
+                  <button
+                    key={tone}
+                    type="button"
+                    disabled={rewrites.length === 0}
+                    onClick={() => {
+                      setSelectedTone(tone);
+                      setApplied(false);
+                    }}
+                    className={cn(
+                      "cursor-pointer rounded-[var(--radius-xs)] border px-2 py-0.5 text-xs font-medium capitalize transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                      selectedTone === tone && rewrites.length > 0
+                        ? "border-accent-ink bg-accent-ink text-white dark:text-canvas"
+                        : "border-hairline bg-canvas text-ink-muted hover:text-ink"
+                    )}
+                  >
+                    {tone}
+                  </button>
+                ))}
+              </div>
             </div>
-          ) : (
-            <div className="rounded-xl border border-dashed border-zinc-200 bg-[#FAF9F6]/70 p-3.5 text-xs leading-relaxed text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
-              No rewrite generated yet. Click{" "}
-              <span className="font-semibold text-[#0F172A] dark:text-white">
-                {mode === "cloud" ? "Generate with Gemini" : "Sign in to Rewrite"}
-              </span>{" "}
-              to create 3 grounded XYZ options for your first bullet.
-            </div>
-          )}
-        </div>
 
-        <div className="mt-4 flex justify-end">
-          <ShimmerButton
-            size="sm"
-            onClick={handleApply}
-            disabled={!activeRewrite || applied}
-            className="h-9 rounded-lg px-5"
-          >
-            {applied ? "Applied" : "Apply"}
-          </ShimmerButton>
-        </div>
-      </div>
+            {activeRewrite ? (
+              <div className="rounded-md border border-signal/30 bg-signal-tint p-3.5 text-xs leading-relaxed text-ink">
+                • {activeRewrite.text}
+              </div>
+            ) : (
+              <div className="rounded-md border border-dashed border-hairline bg-canvas p-3.5 text-xs leading-relaxed text-ink-muted">
+                No rewrite generated yet. Click{" "}
+                <span className="font-semibold text-ink">
+                  {mode === "cloud"
+                    ? "Generate with Gemini"
+                    : "Sign in to rewrite"}
+                </span>{" "}
+                to create 3 grounded XYZ options for your first bullet.
+              </div>
+            )}
+          </div>
 
-      {/* Actionable Fixes returned by Gemini ATS Match */}
+          <div className="flex justify-end">
+            <Button
+              variant="default"
+              size="sm"
+              onClick={handleApply}
+              disabled={!activeRewrite || applied}
+            >
+              {applied ? "Applied" : "Apply"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Actionable Fixes */}
       {atsFeedback?.fixes && atsFeedback.fixes.length > 0 && (
-        <div className="rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-card dark:border-zinc-800 dark:bg-card">
-          <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
-            Actionable ATS Suggestions
-          </h3>
-          <ul className="mt-3 space-y-2.5">
-            {atsFeedback.fixes.map((fix, idx) => (
-              <li
-                key={idx}
-                className="rounded-xl border border-amber-200/80 bg-amber-50/70 p-3 text-xs dark:border-amber-900/60 dark:bg-amber-950/30"
-              >
-                <p className="font-bold text-amber-900 dark:text-amber-300">
-                  {fix.section}: {fix.issue}
-                </p>
-                <p className="mt-0.5 text-amber-800 dark:text-amber-200">
-                  {fix.suggestion}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <Card elevation="1">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">Actionable ATS suggestions</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-2.5">
+              {atsFeedback.fixes.map((fix, idx) => (
+                <li
+                  key={idx}
+                  className="rounded-md border border-warn/25 bg-warn-tint p-3 text-xs"
+                >
+                  <p className="font-semibold text-warn">
+                    {fix.section}: {fix.issue}
+                  </p>
+                  <p className="mt-0.5 text-ink">{fix.suggestion}</p>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
       )}
     </div>
   );

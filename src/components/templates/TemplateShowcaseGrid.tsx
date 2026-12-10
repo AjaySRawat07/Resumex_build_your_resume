@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import {
   CheckCircle2,
   Eye,
@@ -13,15 +13,16 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
+import { MOTION_SPRINGS } from "@/lib/motion";
 import {
   getOnboardingRecommendation,
   useGuestResumeStore,
 } from "@/store/useGuestResumeStore";
 import {
   GALLERY_ACCENT_SWATCHES,
+  getTemplateFromRegistry,
   TEMPLATE_FILTER_CATEGORIES,
   TEMPLATE_REGISTRY,
-  getTemplateFromRegistry,
   type TemplateGalleryCategory,
   type TemplatePresetConfig,
 } from "@/components/templates/registry";
@@ -35,9 +36,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ShimmerButton } from "@/components/motion/ShimmerButton";
 
-interface TemplateShowcaseGridProps {
+export interface TemplateShowcaseGridProps {
   categories?: TemplateGalleryCategory[];
   maxItems?: number;
   showColorOverride?: boolean;
@@ -50,8 +50,7 @@ function resolveCategoryParam(
   allowed: TemplateGalleryCategory[]
 ): TemplateGalleryCategory {
   if (!raw) return allowed[0] ?? "All Templates";
-  const normalized = raw.trim().toLowerCase();
-  const match = allowed.find((c) => c.toLowerCase() === normalized);
+  const match = allowed.find((c) => c.toLowerCase() === raw.toLowerCase());
   return match ?? allowed[0] ?? "All Templates";
 }
 
@@ -60,10 +59,11 @@ export function TemplateShowcaseGrid({
   maxItems,
   showColorOverride = true,
   showRecommendationBanner = false,
-  gridClassName = "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5",
+  gridClassName = "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4",
 }: TemplateShowcaseGridProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const tabUnderlineId = useId();
 
   const fromOnboarding = searchParams.get("from") === "onboarding";
   const categoryQuery = searchParams.get("category");
@@ -115,8 +115,8 @@ export function TemplateShowcaseGrid({
   const handleUseTemplate = (tpl: TemplatePresetConfig) => {
     setTemplateId(tpl.id);
     setAccentColor(accentOverride ?? tpl.defaultAccentColor);
-    toast.success("Template selected! Ready for the AI Editor", {
-      description: `${tpl.name} saved to your local Resumix draft.`,
+    toast.success("Template selected", {
+      description: `${tpl.name} saved to your local draft.`,
     });
     router.push("/editor-preview");
   };
@@ -125,298 +125,293 @@ export function TemplateShowcaseGrid({
     <div className="space-y-6">
       {/* Onboarding Recommendation Banner */}
       {showRecommendationBanner && fromOnboarding && recommendedEntry && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-[#ECFDF5] px-5 py-3.5 text-emerald-950 shadow-2xs dark:border-emerald-900/70 dark:bg-emerald-950/40 dark:text-emerald-100">
-          <div className="flex items-center gap-2.5 text-sm">
-            <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-[#10B981]" />
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-signal/25 bg-signal-tint px-4 py-3 text-sm">
+          <div className="flex items-center gap-2.5 text-ink">
+            <CheckCircle2
+              className="h-4 w-4 shrink-0 text-signal"
+              aria-hidden="true"
+            />
             <span>
-              <strong className="font-bold">
-                Recommended for your goal &amp; experience:
-              </strong>{" "}
-              <span className="font-semibold text-[#065F46] dark:text-emerald-300">
+              Recommended for your goal &amp; experience:{" "}
+              <strong className="font-semibold text-signal">
                 {recommendedEntry.name}
-              </span>
+              </strong>
             </span>
           </div>
           <Button
+            variant="accent"
             size="sm"
-            variant="outline"
-            onClick={() => {
-              setZoomPercent(100);
-              setPreviewTemplate(recommendedEntry);
-            }}
-            className="cursor-pointer rounded-full border-emerald-300 bg-white text-xs font-semibold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
+            onClick={() => handleUseTemplate(recommendedEntry)}
           >
-            Preview Recommendation
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            Start with recommended
           </Button>
         </div>
       )}
 
-      {/* Interactive Filter Tabs + Optional Accent Color Override */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {categories.map((category) => {
-            const isActive = activeCategory === category;
+      {/* Editorial Underline Category Tabs + Accent Ink Swatches */}
+      <div className="flex flex-col gap-4 border-b border-hairline pb-3 lg:flex-row lg:items-end lg:justify-between">
+        <div
+          role="tablist"
+          aria-label="Filter templates by category"
+          className="-mx-1 flex items-center gap-1 overflow-x-auto px-1 pb-1"
+        >
+          {categories.map((cat) => {
+            const isActive = activeCategory === cat;
             return (
               <button
-                key={category}
+                key={cat}
                 type="button"
-                onClick={() => setActiveCategory(category)}
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setActiveCategory(cat)}
                 className={cn(
-                  "relative shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-colors",
+                  "relative shrink-0 cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm",
                   isActive
-                    ? "font-semibold text-white"
-                    : "border border-zinc-200/90 bg-white text-[#1E293B] shadow-2xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                    ? "font-semibold text-ink"
+                    : "text-ink-muted hover:text-ink"
                 )}
               >
+                <span className="relative z-10">{cat}</span>
                 {isActive && (
-                  <motion.span
-                    layoutId="active-template-gallery-pill"
-                    transition={{
-                      type: "spring",
-                      stiffness: 420,
-                      damping: 34,
-                    }}
-                    className="absolute inset-0 rounded-full bg-[#4F46E5] shadow-[0_6px_16px_-4px_rgba(79,70,229,0.45)]"
+                  <m.span
+                    layoutId={`cat-underline-${tabUnderlineId}`}
+                    transition={MOTION_SPRINGS.snappy}
+                    className="absolute inset-x-2 -bottom-1 h-0.5 rounded-full bg-accent-ink"
                   />
                 )}
-                <span className="relative z-10">{category}</span>
               </button>
             );
           })}
         </div>
 
         {showColorOverride && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <span className="text-[12.5px] font-medium text-zinc-600 dark:text-zinc-400">
-              Accent override:
+          <div className="flex shrink-0 items-center gap-2.5 pb-1">
+            <span className="text-xs font-medium text-ink-muted">
+              Accent ink
             </span>
             <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                aria-label="Use original template palettes"
-                title="Original signature palettes"
-                onClick={() => setAccentOverride(null)}
-                className={cn(
-                  "inline-flex h-6 cursor-pointer items-center gap-1 rounded-full border px-2 text-[11px] font-semibold transition-colors",
-                  accentOverride === null
-                    ? "border-[#4F46E5] bg-[#EEF2FF] text-[#4F46E5] dark:bg-indigo-950/60 dark:text-indigo-300"
-                    : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
-                )}
-              >
-                <RotateCcw className="h-3 w-3" />
-                Original
-              </button>
               {GALLERY_ACCENT_SWATCHES.map((swatch) => {
                 const isSelected = accentOverride === swatch.hex;
                 return (
                   <button
                     key={swatch.id}
                     type="button"
-                    aria-label={`Override accent color with ${swatch.label}`}
-                    onClick={() => setAccentOverride(swatch.hex)}
+                    aria-label={`Apply ${swatch.label} accent ink`}
+                    aria-pressed={isSelected}
+                    onClick={() =>
+                      setAccentOverride(isSelected ? null : swatch.hex)
+                    }
                     className={cn(
-                      "h-6 w-6 cursor-pointer rounded-full transition-transform hover:scale-110",
+                      "h-6 w-6 cursor-pointer rounded-full border border-hairline transition-transform duration-150 hover:scale-110",
                       isSelected &&
-                        "ring-2 ring-[#4F46E5] ring-offset-2 ring-offset-[#FAF9F6] dark:ring-offset-background"
+                        "ring-2 ring-accent-ink ring-offset-2 ring-offset-canvas"
                     )}
                     style={{ backgroundColor: swatch.hex }}
                   />
                 );
               })}
+              {accentOverride && (
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="Reset template accent inks"
+                  onClick={() => setAccentOverride(null)}
+                  className="text-ink-muted hover:text-ink"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </Button>
+              )}
             </div>
           </div>
         )}
       </div>
 
-      {/* Responsive 2/3/4/5 Columns Grid of Live Scaled Templates */}
-      <div className={cn("grid gap-4 sm:gap-5", gridClassName)}>
+      {/* Responsive Template Grid — Real Keyboard-Accessible Button Controls (F-10) */}
+      <div className={cn("grid gap-5", gridClassName)}>
         {visibleTemplates.map((tpl) => {
           const isRecommended =
             showRecommendationBanner &&
             fromOnboarding &&
-            recommended.templateId === tpl.id;
-          const isSelected = activeCanonicalId === tpl.id;
+            tpl.id === recommended.templateId;
+          const isSelected = tpl.id === activeCanonicalId;
 
           return (
-            <div
+            <article
               key={tpl.id}
               className={cn(
-                "group flex h-full flex-col rounded-2xl bg-white p-3 transition-all duration-200 hover:-translate-y-1 hover:border-[#4F46E5] dark:bg-card",
+                "group flex flex-col rounded-lg border bg-surface p-3 transition-[box-shadow,border-color,transform] duration-200 hover:-translate-y-0.5 hover:shadow-e2",
                 isRecommended || isSelected
-                  ? "border-2 border-[#4F46E5] shadow-[0_18px_42px_-12px_rgba(79,70,229,0.2)]"
-                  : "border border-zinc-200/80 shadow-[0_6px_20px_-8px_rgba(15,23,42,0.08)] hover:shadow-[0_18px_38px_-12px_rgba(15,23,42,0.14)] dark:border-zinc-800"
+                  ? "border-accent-ink shadow-e2"
+                  : "border-hairline shadow-e1"
               )}
             >
-              {/* Scaled Real Template Component Preview */}
-              <div
-                onClick={() => {
-                  setZoomPercent(100);
-                  setPreviewTemplate(tpl);
-                }}
-                className="relative cursor-pointer overflow-hidden rounded-xl bg-[#F4F2ED] p-2 dark:bg-zinc-900"
-              >
-                <ScaledTemplatePreview
-                  templateId={tpl.id}
-                  data={resumeData}
-                  accentColor={accentOverride ?? tpl.defaultAccentColor}
-                  initialScale={0.26}
-                  className="rounded-lg border border-zinc-200/80 shadow-sm"
-                />
+              {/* Accessible Primary Preview Trigger Button */}
+              <div className="relative overflow-hidden rounded-md border border-hairline bg-surface-subtle/60 p-2">
+                <button
+                  type="button"
+                  aria-label={`Preview ${tpl.name} full A4 template`}
+                  onClick={() => {
+                    setZoomPercent(100);
+                    setPreviewTemplate(tpl);
+                  }}
+                  className="block w-full cursor-pointer rounded-sm text-left"
+                >
+                  <div className="a4-paper-sheet overflow-hidden rounded-sm border border-hairline shadow-e0">
+                    <ScaledTemplatePreview
+                      templateId={tpl.id}
+                      data={resumeData}
+                      accentColor={accentOverride ?? tpl.defaultAccentColor}
+                      initialScale={0.26}
+                    />
+                  </div>
+                </button>
 
-                {/* Top-Right Corner Badges */}
-                <div className="absolute right-3 top-3 flex flex-wrap justify-end gap-1">
-                  {isRecommended && (
-                    <span className="rounded-full border border-emerald-300 bg-[#10B981] px-2 py-0.5 text-[10px] font-bold text-white shadow-sm">
-                      Recommended
-                    </span>
-                  )}
+                {/* Status Badges */}
+                <div className="pointer-events-none absolute right-3 top-3 flex flex-wrap justify-end gap-1">
+                  {isRecommended && <Badge variant="pass">Recommended</Badge>}
                   {tpl.badges.slice(0, 1).map((badge) => (
-                    <span
+                    <Badge
                       key={badge.label}
-                      className={cn(
-                        "rounded-full px-2 py-0.5 text-[10px] font-semibold shadow-2xs",
-                        badge.tone === "emerald" &&
-                          "border border-emerald-200 bg-[#ECFDF5] text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/90 dark:text-emerald-300",
-                        badge.tone === "indigo" &&
-                          "border border-indigo-200 bg-[#EEF2FF] text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/90 dark:text-indigo-300",
-                        badge.tone === "amber" &&
-                          "border border-amber-200 bg-[#FEF3C7] text-amber-800 dark:border-amber-800 dark:bg-amber-950/90 dark:text-amber-300"
-                      )}
+                      variant={
+                        badge.tone === "emerald"
+                          ? "pass"
+                          : badge.tone === "indigo"
+                            ? "accent"
+                            : "warn"
+                      }
                     >
                       {badge.label}
-                    </span>
+                    </Badge>
                   ))}
                 </div>
-
-                    {/* Hover / Tap Overlay */}
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-white/80 opacity-0 transition-opacity duration-200 group-hover:opacity-100 focus-within:opacity-100 dark:bg-zinc-950/80">
-                      <ShimmerButton
-                        size="sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleUseTemplate(tpl);
-                        }}
-                        className="rounded-full px-3.5 text-[11px] shadow-[0_8px_20px_-4px_rgba(79,70,229,0.45)] sm:px-4 sm:text-xs"
-                      >
-                        Use This Template
-                      </ShimmerButton>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setZoomPercent(100);
-                          setPreviewTemplate(tpl);
-                        }}
-                        className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-[#0F172A] underline underline-offset-4 hover:text-[#4F46E5] dark:text-white"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        Preview
-                      </button>
-                    </div>
               </div>
 
-              {/* Card Footer Info */}
-              <div className="mt-3 flex flex-1 flex-col justify-between px-0.5">
+              {/* Template Metadata & Explicit Accessible Actions */}
+              <div className="mt-3 flex flex-1 flex-col justify-between gap-3 px-0.5">
                 <div>
-                  <h3 className="line-clamp-1 text-[14px] font-bold tracking-tight text-[#0F172A] dark:text-white">
-                    {tpl.name}
-                  </h3>
-                  <p className="mt-0.5 line-clamp-2 text-[11.8px] leading-snug text-zinc-500 dark:text-zinc-400">
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="line-clamp-1 text-sm font-semibold tracking-tight text-ink">
+                      {tpl.name}
+                    </h3>
+                    {tpl.showPhoto && (
+                      <Badge variant="secondary" className="shrink-0">
+                        Photo
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-muted">
                     {tpl.description}
                   </p>
                 </div>
 
-                <div className="mt-3 flex items-center justify-between pt-0.5">
-                  <div className="flex items-center gap-1.5">
-                    <Badge
-                      variant="secondary"
-                      className="rounded-md bg-[#F0ECE3] px-2 py-0.5 text-[10.5px] font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
-                    >
-                      {tpl.tier}
-                    </Badge>
-                    {tpl.showPhoto && (
-                      <span className="text-[10px] font-semibold text-zinc-400">
-                        Photo
-                      </span>
-                    )}
-                  </div>
-                  <span className="font-mono text-[10.5px] font-semibold text-[#10B981]">
-                    {tpl.atsPassRate}% ATS
-                  </span>
+                <div className="flex items-center gap-2 border-t border-hairline/70 pt-2.5">
+                  <Button
+                    variant="default"
+                    size="sm"
+                    onClick={() => handleUseTemplate(tpl)}
+                    className="flex-1"
+                  >
+                    Use This Template
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Zoom preview ${tpl.name}`}
+                    onClick={() => {
+                      setZoomPercent(100);
+                      setPreviewTemplate(tpl);
+                    }}
+                  >
+                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                    Preview
+                  </Button>
                 </div>
               </div>
-            </div>
+            </article>
           );
         })}
       </div>
 
-      {/* Large Zoomable A4 Preview Dialog */}
+      {/* Full Zoomable A4 Preview Dialog */}
       <Dialog
         open={Boolean(previewTemplate)}
         onOpenChange={(open) => {
           if (!open) setPreviewTemplate(null);
         }}
       >
-        <DialogContent className="max-h-[92vh] max-w-4xl overflow-hidden border-zinc-200/90 bg-[#FAF9F6] p-0 dark:border-zinc-800 dark:bg-zinc-950">
+        <DialogContent className="flex max-h-[92vh] max-w-4xl flex-col overflow-hidden p-0">
           {previewTemplate && (
             <>
-              <DialogHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-zinc-200/80 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-card">
-                <div>
-                  <DialogTitle className="flex items-center gap-2 text-lg font-bold text-[#0F172A] dark:text-white">
-                    {previewTemplate.name}
-                    <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#10B981] dark:bg-emerald-950/60">
-                      {previewTemplate.atsPassRate}% ATS Pass
-                    </span>
-                  </DialogTitle>
-                  <DialogDescription className="text-xs text-zinc-500">
-                    {previewTemplate.description}
-                  </DialogDescription>
-                </div>
+              <DialogHeader className="border-b border-hairline bg-canvas px-6 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 pr-8">
+                  <div>
+                    <DialogTitle className="flex items-center gap-2 text-xl">
+                      {previewTemplate.name}
+                      {previewTemplate.badges.slice(0, 1).map((b) => (
+                        <Badge
+                          key={b.label}
+                          variant={
+                            b.tone === "emerald"
+                              ? "pass"
+                              : b.tone === "indigo"
+                                ? "accent"
+                                : "warn"
+                          }
+                        >
+                          {b.label}
+                        </Badge>
+                      ))}
+                    </DialogTitle>
+                    <DialogDescription className="mt-0.5">
+                      {previewTemplate.description}
+                    </DialogDescription>
+                  </div>
 
-                <div className="flex items-center gap-2 pr-6">
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="outline"
-                    aria-label="Zoom out"
-                    onClick={() =>
-                      setZoomPercent((z) => Math.max(70, z - 15))
-                    }
-                    className="h-8 w-8 cursor-pointer rounded-lg"
-                  >
-                    <ZoomOut className="h-3.5 w-3.5" />
-                  </Button>
-                  <span className="w-11 text-center font-mono text-xs font-semibold text-zinc-600 dark:text-zinc-300">
-                    {zoomPercent}%
-                  </span>
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="outline"
-                    aria-label="Zoom in"
-                    onClick={() =>
-                      setZoomPercent((z) => Math.min(130, z + 15))
-                    }
-                    className="h-8 w-8 cursor-pointer rounded-lg"
-                  >
-                    <ZoomIn className="h-3.5 w-3.5" />
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1 rounded-md border border-hairline bg-surface px-1.5 py-1">
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label="Zoom out"
+                        onClick={() =>
+                          setZoomPercent((z) => Math.max(70, z - 15))
+                        }
+                      >
+                        <ZoomOut className="h-3.5 w-3.5" />
+                      </Button>
+                      <span className="min-w-[44px] text-center font-mono text-xs font-semibold tabular-nums text-ink">
+                        {zoomPercent}%
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label="Zoom in"
+                        onClick={() =>
+                          setZoomPercent((z) => Math.min(130, z + 15))
+                        }
+                      >
+                        <ZoomIn className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
 
-                  <ShimmerButton
-                    size="sm"
-                    onClick={() => handleUseTemplate(previewTemplate)}
-                    className="ml-2"
-                  >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Use This Template
-                  </ShimmerButton>
+                    <Button
+                      variant="accent"
+                      size="sm"
+                      onClick={() => handleUseTemplate(previewTemplate)}
+                    >
+                      Use This Template
+                    </Button>
+                  </div>
                 </div>
               </DialogHeader>
 
-              <div className="max-h-[calc(92vh-5.5rem)] overflow-auto p-6">
+              <div className="flex-1 overflow-auto bg-surface-subtle/60 p-6">
                 <div
-                  className="mx-auto overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_24px_60px_-15px_rgba(15,23,42,0.18)] transition-all duration-200"
-                  style={{ width: `${Math.round((640 * zoomPercent) / 100)}px` }}
+                  className="a4-paper-sheet mx-auto overflow-hidden rounded-sm border border-hairline shadow-e4 transition-[max-width] duration-200"
+                  style={{
+                    maxWidth: `${Math.round(580 * (zoomPercent / 100))}px`,
+                  }}
                 >
                   <ScaledTemplatePreview
                     templateId={previewTemplate.id}
@@ -424,7 +419,7 @@ export function TemplateShowcaseGrid({
                     accentColor={
                       accentOverride ?? previewTemplate.defaultAccentColor
                     }
-                    initialScale={(0.8 * zoomPercent) / 100}
+                    initialScale={0.73 * (zoomPercent / 100)}
                   />
                 </div>
               </div>

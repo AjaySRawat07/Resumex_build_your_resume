@@ -88,41 +88,39 @@ export default function AuthSyncPage() {
   }, [router, resetDraft]);
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#FAF9F6] px-6 dark:bg-background">
-      <div className="w-full max-w-md space-y-4 rounded-2xl border border-zinc-200/80 bg-white p-8 text-center shadow-[0_24px_60px_-15px_rgba(15,23,42,0.12)] dark:border-zinc-800 dark:bg-card">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EEF2FF] text-[#4F46E5] dark:bg-indigo-950/60 dark:text-indigo-300">
+    <main className="flex min-h-screen items-center justify-center bg-canvas px-6 text-ink">
+      <div className="w-full max-w-md space-y-4 rounded-xl border border-hairline bg-surface p-8 text-center shadow-e3">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-accent-tint text-accent-ink">
           {errorMsg ? (
-            <Sparkles className="h-6 w-6" />
+            <Sparkles className="h-6 w-6" aria-hidden="true" />
           ) : (
-            <Loader2 className="h-6 w-6 animate-spin" />
+            <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
           )}
         </div>
 
         {errorMsg ? (
           <>
-            <h1 className="text-lg font-bold text-[#0F172A] dark:text-white">
+            <h1 className="font-display text-2xl font-semibold text-ink">
               Could not sync guest draft
             </h1>
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              {errorMsg}
-            </p>
+            <p className="text-sm text-ink-muted">{errorMsg}</p>
             <div className="flex justify-center gap-3 pt-2">
               <Button asChild variant="outline">
-                <Link href="/editor-preview">Back to Draft</Link>
+                <Link href="/editor-preview">Back to draft</Link>
               </Button>
-              <Button asChild>
-                <Link href="/dashboard">Go to Dashboard</Link>
+              <Button asChild variant="default">
+                <Link href="/dashboard">Go to dashboard</Link>
               </Button>
             </div>
           </>
         ) : (
           <>
-            <h1 className="text-lg font-bold text-[#0F172A] dark:text-white">
-              Syncing your Resumix draft to the cloud...
+            <h1 className="font-display text-2xl font-semibold text-ink">
+              Syncing your draft to the cloud...
             </h1>
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              Migrating your edits, template choice, and target job details to
-              Supabase.
+            <p className="text-sm text-ink-muted">
+              Saving your edits, template choice, and target job details to your
+              account.
             </p>
           </>
         )}

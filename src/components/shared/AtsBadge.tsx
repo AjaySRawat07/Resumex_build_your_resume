@@ -6,19 +6,23 @@ interface AtsBadgeProps {
   className?: string;
 }
 
-export function AtsBadge({ score, label = "ATS Match", className }: AtsBadgeProps) {
+export function AtsBadge({
+  score,
+  label = "ATS match",
+  className,
+}: AtsBadgeProps) {
   const safeScore = Math.max(0, Math.min(100, Math.round(score)));
   const toneClass =
     safeScore >= 85
-      ? "bg-[#10B981] shadow-[0_4px_12px_-2px_rgba(16,185,129,0.4)]"
+      ? "border-signal/25 bg-signal-tint text-signal"
       : safeScore >= 70
-        ? "bg-[#F59E0B] shadow-[0_4px_12px_-2px_rgba(245,158,11,0.4)]"
-        : "bg-[#E11D48] shadow-[0_4px_12px_-2px_rgba(225,29,72,0.4)]";
+        ? "border-warn/25 bg-warn-tint text-warn"
+        : "border-danger/25 bg-danger-tint text-danger";
 
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs font-semibold text-white shadow-sm",
+        "inline-flex items-center gap-1.5 rounded-[var(--radius-xs)] border px-2.5 py-0.5 font-mono text-xs font-semibold",
         toneClass,
         className
       )}
