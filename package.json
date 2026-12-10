@@ -11,6 +11,7 @@
     "test:e2e": "playwright test",
     "eval": "tsx evals/run-evals.ts",
     "eval:mock": "tsx evals/run-evals.ts --mock --no-write",
+    "audit:xray": "tsx scripts/run-ats-xray-audit.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {
@@ -31,6 +32,7 @@
     "lucide-react": "^1.88.0",
     "next": "^16.5.1",
     "next-themes": "^0.4.6",
+    "pdfjs-dist": "^6.5.438",
     "pg": "^8.23.1",
     "radix-ui": "^1.8.3",
     "react": "^19.3.1",

@@ -13,6 +13,7 @@ const eslintConfig = [
       "coverage/**",
       "playwright-report/**",
       "test-results/**",
+      "public/pdf.worker.min.mjs",
       "src/generated/**",
       "next-env.d.ts",
     ],

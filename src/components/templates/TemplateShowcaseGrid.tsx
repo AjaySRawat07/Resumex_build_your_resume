@@ -18,6 +18,7 @@ import {
   getOnboardingRecommendation,
   useGuestResumeStore,
 } from "@/store/useGuestResumeStore";
+import { ATS_XRAY_MEASURED_PASS_IDS } from "@/components/templates/ats-xray-results";
 import {
   GALLERY_ACCENT_SWATCHES,
   getTemplateFromRegistry,
@@ -270,20 +271,29 @@ export function TemplateShowcaseGrid({
                 {/* Status Badges */}
                 <div className="pointer-events-none absolute right-3 top-3 flex flex-wrap justify-end gap-1">
                   {isRecommended && <Badge variant="pass">Recommended</Badge>}
-                  {tpl.badges.slice(0, 1).map((badge) => (
+                  {ATS_XRAY_MEASURED_PASS_IDS.has(tpl.id) ? (
                     <Badge
-                      key={badge.label}
-                      variant={
-                        badge.tone === "emerald"
-                          ? "pass"
-                          : badge.tone === "indigo"
-                            ? "accent"
-                            : "warn"
-                      }
+                      variant="pass"
+                      title="Verified clean linear text extraction in ATS X-Ray"
                     >
-                      {badge.label}
+                      ATS-safe
                     </Badge>
-                  ))}
+                  ) : (
+                    tpl.badges.slice(0, 1).map((badge) => (
+                      <Badge
+                        key={badge.label}
+                        variant={
+                          badge.tone === "emerald"
+                            ? "pass"
+                            : badge.tone === "indigo"
+                              ? "accent"
+                              : "warn"
+                        }
+                      >
+                        {badge.label}
+                      </Badge>
+                    ))
+                  )}
                 </div>
               </div>
 

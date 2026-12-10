@@ -1,0 +1,171 @@
+import fs from "node:fs";
+import path from "node:path";
+import React from "react";
+import { renderToBuffer, type DocumentProps } from "@react-pdf/renderer";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { ResumePdfDocument } from "../src/components/pdf/ResumePdfDocument";
+import { TEMPLATE_REGISTRY } from "../src/components/templates/registry";
+import {
+  analyzeExtractedPdfItems,
+  type PdfTextItem,
+} from "../src/lib/ats-xray-analyzer";
+import { PERSONA_SEEDS } from "../src/types/resume";
+
+async function auditTemplate(
+  templateId: string,
+  accentColor: string
+) {
+  const sample = PERSONA_SEEDS["fullstack-engineer"];
+  const docElement = React.createElement(ResumePdfDocument, {
+    data: sample,
+    templateId,
+    accentColor,
+  }) as unknown as React.ReactElement<DocumentProps>;
+
+  const pdfBuffer = await renderToBuffer(docElement);
+  const task = getDocument({
+    data: new Uint8Array(pdfBuffer),
+    useWorkerFetch: false,
+    disableFontFace: true,
+    verbosity: 0,
+  });
+
+  const pdfDoc = await task.promise;
+  try {
+    const items: PdfTextItem[] = [];
+    for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum += 1) {
+      const page = await pdfDoc.getPage(pageNum);
+      const textContent = await page.getTextContent();
+      for (const rawItem of textContent.items) {
+        if (!("str" in rawItem)) continue;
+        const transform = rawItem.transform ?? [0, 0, 0, 0, 0, 0];
+        const fontSize =
+          Math.hypot(Number(transform[0]) || 0, Number(transform[1]) || 0) ||
+          Math.abs(Number(transform[3]) || 0);
+        items.push({
+          str: rawItem.str,
+          x: Number(transform[4]) || 0,
+          y: Number(transform[5]) || 0,
+          width: Number(rawItem.width) || 0,
+          fontSize: Number(fontSize.toFixed(1)),
+          page: pageNum,
+        });
+      }
+    }
+
+    return analyzeExtractedPdfItems(items, sample, pdfDoc.numPages);
+  } finally {
+    const closable = pdfDoc as unknown as {
+      destroy?: () => Promise<void> | void;
+      cleanup?: () => Promise<void> | void;
+    };
+    if (typeof closable.destroy === "function") {
+      await closable.destroy();
+    } else if (typeof closable.cleanup === "function") {
+      await closable.cleanup();
+    }
+  }
+}
+
+async function main() {
+  console.log(
+    `\nRunning ATS X-Ray plain-text PDF audit across all ${TEMPLATE_REGISTRY.length} templates...\n`
+  );
+
+  const rows: Array<{
+    id: string;
+    name: string;
+    engine: string;
+    passed: boolean;
+    chars: number;
+    pages: number;
+    minFontSize: number | null;
+    columnJumps: number;
+    warningSummary: string;
+  }> = [];
+
+  const passIds: string[] = [];
+
+  for (const preset of TEMPLATE_REGISTRY) {
+    const report = await auditTemplate(preset.id, preset.defaultAccentColor);
+    if (report.passed) {
+      passIds.push(preset.id);
+    }
+
+    const warningSummary =
+      report.warnings.length === 0
+        ? "Clean linear read"
+        : report.warnings.map((w) => w.title).join("; ");
+
+    rows.push({
+      id: preset.id,
+      name: preset.name,
+      engine: preset.layoutEngine,
+      passed: report.passed,
+      chars: report.charCount,
+      pages: report.pageCount,
+      minFontSize: report.minFontSize,
+      columnJumps: report.columnJumpCount,
+      warningSummary,
+    });
+
+    console.log(
+      `  [${preset.id}] ${report.passed ? "PASS (ATS-safe)" : "WARN"} | chars=${report.charCount} | minFont=${report.minFontSize ?? "n/a"}pt | jumps=${report.columnJumpCount} | ${warningSummary}`
+    );
+  }
+
+  const mdLines = [
+    "# Resumix ATS X-Ray 20-Preset Audit",
+    "",
+    `- **Generated:** ${new Date().toISOString()}`,
+    `- **Extractor:** \`pdfjs-dist\` plain-text reading-order extraction from exported \`@react-pdf/renderer\` A4 PDFs`,
+    `- **Templates audited:** ${rows.length}`,
+    `- **Clean single-pass templates (\`ATS-safe\` badge earned):** ${passIds.length}/${rows.length}`,
+    "",
+    "> **Scope notice:** ATS X-Ray measures real plain-text PDF extraction order, contact readability, glyph integrity, and minimum font size (\`>= 7.8pt\`). It does not claim to simulate any proprietary third-party ATS product.",
+    "",
+    "## Results by Template",
+    "",
+    "| Template ID | Name | Engine | X-Ray Status | Pages | Chars | Min Font | Column Jumps | Notes |",
+    "| --- | --- | --- | :---: | :---: | ---: | ---: | :---: | --- |",
+    ...rows.map(
+      (r) =>
+        `| \`${r.id}\` | ${r.name} | \`${r.engine}\` | ${r.passed ? "**ATS-safe**" : "Warn"} | ${r.pages} | ${r.chars} | ${r.minFontSize ?? "n/a"}pt | ${r.columnJumps} | ${r.warningSummary} |`
+    ),
+    "",
+  ];
+
+  const mdPath = path.resolve(process.cwd(), "docs/ATS_XRAY_AUDIT.md");
+  fs.mkdirSync(path.dirname(mdPath), { recursive: true });
+  fs.writeFileSync(mdPath, mdLines.join("\n"), "utf8");
+
+  const tsLines = [
+    "// Auto-generated by `npm run audit:xray` (scripts/run-ats-xray-audit.ts).",
+    "// Only templates passing real pdfjs-dist plain-text X-Ray extraction earn the `ATS-safe` badge.",
+    "",
+    `export const ATS_XRAY_MEASURED_PASS_IDS: ReadonlySet<string> = new Set([`,
+    ...passIds.map((id) => `  "${id}",`),
+    `]);`,
+    "",
+    "export const ATS_XRAY_AUDIT_SUMMARY = {",
+    `  auditedCount: ${rows.length},`,
+    `  passedCount: ${passIds.length},`,
+    `  auditedAt: "${new Date().toISOString()}",`,
+    "} as const;",
+    "",
+  ];
+
+  const tsPath = path.resolve(
+    process.cwd(),
+    "src/components/templates/ats-xray-results.ts"
+  );
+  fs.writeFileSync(tsPath, tsLines.join("\n"), "utf8");
+
+  console.log(`\nSaved Markdown report: ${mdPath}`);
+  console.log(`Updated measured pass IDs: ${tsPath} (${passIds.length}/${rows.length} passed)`);
+}
+
+main().catch((err) => {
+  console.error("ATS X-Ray audit failed:", err);
+  process.exit(1);
+});

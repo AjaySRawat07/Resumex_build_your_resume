@@ -70,7 +70,9 @@ import { DownloadPdfButton } from "@/components/pdf/DownloadPdfButton";
 import { downloadResumePdf } from "@/components/pdf/generateResumePdf";
 import { useClerkMounted } from "@/components/providers/AppProviders";
 import { ScoreRing } from "@/components/shared/ScoreRing";
+import { AtsXrayPreviewPanel } from "@/components/editor/AtsXrayPreviewPanel";
 import { CommandPalette } from "@/components/editor/CommandPalette";
+import type { AtsXrayReport } from "@/lib/ats-xray-analyzer";
 import { DesignControlsPanel } from "@/components/editor/DesignControlsPanel";
 import { GuestActionGate } from "@/components/editor/GuestActionGate";
 import { JobDescriptionMatchPanel } from "@/components/editor/JobDescriptionMatchPanel";
@@ -230,9 +232,51 @@ export function ResumeEditorWorkspace({
   );
   const [showKeywordHighlights, setShowKeywordHighlights] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [previewViewMode, setPreviewViewMode] = useState<"human" | "xray">(
+    "human"
+  );
+  const [xrayReport, setXrayReport] = useState<AtsXrayReport | null>(null);
+  const [xrayLoading, setXrayLoading] = useState(false);
+  const [xrayError, setXrayError] = useState<string | null>(null);
+  const [xrayScanKey, setXrayScanKey] = useState<string>("");
   const [selectedBulletTarget, setSelectedBulletTarget] =
     useState<FixBulletTarget | null>(null);
   const [fixRequestNonce, setFixRequestNonce] = useState(0);
+
+  const currentRenderKey = useMemo(
+    () =>
+      JSON.stringify({
+        templateId,
+        accentColor,
+        designConfig,
+        data,
+      }),
+    [templateId, accentColor, designConfig, data]
+  );
+
+  const runXrayScan = useCallback(async () => {
+    setXrayLoading(true);
+    setXrayError(null);
+    const snapshotKey = currentRenderKey;
+    try {
+      // Lazy-load pdfjs-dist ONLY on user action (kept out of initial bundle)
+      const { runBrowserAtsXray } = await import("@/lib/ats-xray-client");
+      const report = await runBrowserAtsXray({
+        data,
+        templateId,
+        accentColor,
+        designConfig,
+      });
+      setXrayReport(report);
+      setXrayScanKey(snapshotKey);
+    } catch {
+      setXrayError(
+        "Could not extract text from the generated PDF. Verify your content and click Retry."
+      );
+    } finally {
+      setXrayLoading(false);
+    }
+  }, [accentColor, currentRenderKey, data, designConfig, templateId]);
 
   const liveKeywords = useMemo(
     () => analyzeLiveKeywords(data, jobDescription, atsFeedback),
@@ -1065,25 +1109,82 @@ export function ResumeEditorWorkspace({
               </div>
             )}
 
-            {/* Sacred White A4 Preview */}
-            <div className="a4-paper-sheet mx-auto max-w-[560px] overflow-hidden rounded-sm border border-hairline shadow-e4 print:max-w-none print:border-0 print:shadow-none">
-              <ScaledTemplatePreview
-                templateId={templateId}
-                data={data}
-                accentColor={accentColor}
-                designConfig={designConfig}
-                highlightOverlay={
-                  showKeywordHighlights
-                    ? {
-                        enabled: true,
-                        matchedKeywords: liveKeywords.matched,
-                        onFixBullet: handleFixBulletFromPreview,
-                      }
-                    : undefined
-                }
-                initialScale={0.68}
-              />
+            {/* Preview View Mode Segmented Switch: Human vs Text Extractor (ATS X-Ray) */}
+            <div className="mx-auto mb-4 flex max-w-[560px] items-center justify-between gap-2 print:hidden">
+              <div
+                role="tablist"
+                aria-label="Preview inspection mode"
+                className="inline-flex w-full rounded-lg border border-hairline bg-surface p-1 shadow-e0 sm:w-auto"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={previewViewMode === "human"}
+                  onClick={() => setPreviewViewMode("human")}
+                  className={cn(
+                    "flex-1 cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors sm:flex-initial",
+                    previewViewMode === "human"
+                      ? "bg-primary text-primary-foreground shadow-e0"
+                      : "text-ink-muted hover:text-ink"
+                  )}
+                >
+                  What a person sees
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={previewViewMode === "xray"}
+                  onClick={() => {
+                    setPreviewViewMode("xray");
+                    if (!xrayReport || xrayScanKey !== currentRenderKey) {
+                      void runXrayScan();
+                    }
+                  }}
+                  className={cn(
+                    "flex-1 cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors sm:flex-initial",
+                    previewViewMode === "xray"
+                      ? "bg-accent-ink text-white shadow-e0 dark:text-canvas"
+                      : "text-ink-muted hover:text-ink"
+                  )}
+                >
+                  What a text extractor reads
+                </button>
+              </div>
             </div>
+
+            {previewViewMode === "xray" ? (
+              <AtsXrayPreviewPanel
+                report={xrayReport}
+                loading={xrayLoading}
+                error={xrayError}
+                isStale={Boolean(xrayReport && xrayScanKey !== currentRenderKey)}
+                onRescan={() => void runXrayScan()}
+                onJumpToTab={(tab) => {
+                  setActiveTab(tab);
+                  setMobilePanel(tab === "jd-match" ? "ai-match" : "editor");
+                }}
+              />
+            ) : (
+              /* Sacred White A4 Preview */
+              <div className="a4-paper-sheet mx-auto max-w-[560px] overflow-hidden rounded-sm border border-hairline shadow-e4 print:max-w-none print:border-0 print:shadow-none">
+                <ScaledTemplatePreview
+                  templateId={templateId}
+                  data={data}
+                  accentColor={accentColor}
+                  designConfig={designConfig}
+                  highlightOverlay={
+                    showKeywordHighlights
+                      ? {
+                          enabled: true,
+                          matchedKeywords: liveKeywords.matched,
+                          onFixBullet: handleFixBulletFromPreview,
+                        }
+                      : undefined
+                  }
+                  initialScale={0.68}
+                />
+              </div>
+            )}
           </div>
         </main>
       </div>
