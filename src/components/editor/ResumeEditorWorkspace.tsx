@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Show, UserButton } from "@clerk/nextjs";
 import {
@@ -12,7 +12,9 @@ import {
   FileText,
   FolderGit2,
   GraduationCap,
+  Highlighter,
   Loader2,
+  Plus,
   Redo2,
   RefreshCw,
   SlidersHorizontal,
@@ -36,6 +38,10 @@ import {
   undoHistory,
   type HistoryState,
 } from "@/lib/editor-history";
+import {
+  analyzeLiveKeywords,
+  type FixBulletTarget,
+} from "@/lib/keyword-highlight";
 import { useGuestResumeStore } from "@/store/useGuestResumeStore";
 import {
   DEFAULT_RESUME_DESIGN,
@@ -216,6 +222,15 @@ export function ResumeEditorWorkspace({
   >("ai-match");
   const [saveStatus, setSaveStatus] = useState<SaveStatus>(
     mode === "cloud" ? "saved" : "local"
+  );
+  const [showKeywordHighlights, setShowKeywordHighlights] = useState(false);
+  const [selectedBulletTarget, setSelectedBulletTarget] =
+    useState<FixBulletTarget | null>(null);
+  const [fixRequestNonce, setFixRequestNonce] = useState(0);
+
+  const liveKeywords = useMemo(
+    () => analyzeLiveKeywords(data, jobDescription, atsFeedback),
+    [data, jobDescription, atsFeedback]
   );
 
   // Global keyboard shortcuts: Ctrl/Cmd+Z (Undo) & Ctrl/Cmd+Shift+Z / Ctrl+Y (Redo)
@@ -439,26 +454,79 @@ export function ResumeEditorWorkspace({
     }
   };
 
-  const handleApplyFirstBulletRewrite = (newText: string) => {
-    if (data.experience.length === 0) return;
+  const handleApplyBulletRewrite = (
+    target: FixBulletTarget | null,
+    newText: string
+  ) => {
+    if (!target) {
+      if (data.experience.length === 0) return;
+      setData(
+        {
+          ...data,
+          experience: data.experience.map((exp, idx) =>
+            idx === 0
+              ? {
+                  ...exp,
+                  bullets:
+                    exp.bullets.length > 0
+                      ? [newText, ...exp.bullets.slice(1)]
+                      : [newText],
+                }
+              : exp
+          ),
+        },
+        { forceNewEntry: true }
+      );
+      return;
+    }
+
+    if (target.section === "experience") {
+      setData(
+        {
+          ...data,
+          experience: data.experience.map((exp) =>
+            exp.id === target.itemId
+              ? {
+                  ...exp,
+                  bullets: exp.bullets.map((b, i) =>
+                    i === target.bulletIndex ? newText : b
+                  ),
+                }
+              : exp
+          ),
+        },
+        { forceNewEntry: true }
+      );
+      return;
+    }
+
     setData(
       {
         ...data,
-        experience: data.experience.map((exp, idx) =>
-          idx === 0
+        projects: data.projects.map((proj) =>
+          proj.id === target.itemId
             ? {
-                ...exp,
-                bullets:
-                  exp.bullets.length > 0
-                    ? [newText, ...exp.bullets.slice(1)]
-                    : [newText],
+                ...proj,
+                bullets: proj.bullets.map((b, i) =>
+                  i === target.bulletIndex ? newText : b
+                ),
               }
-            : exp
+            : proj
         ),
       },
       { forceNewEntry: true }
     );
   };
+
+  const handleFixBulletFromPreview = useCallback((target: FixBulletTarget) => {
+    setSelectedBulletTarget(target);
+    setFixRequestNonce((n) => n + 1);
+    setActiveTab("jd-match");
+    setMobilePanel("ai-match");
+    toast.info(`Loaded bullet #${target.bulletIndex + 1} into AI rewriter`, {
+      description: target.roleOrProject,
+    });
+  }, []);
 
   const handleAtsResult = (result: AtsAnalysisResult) => {
     setAtsFeedback(result);
@@ -737,10 +805,13 @@ export function ResumeEditorWorkspace({
                 data={data}
                 jobDescription={jobDescription}
                 atsFeedback={atsFeedback}
+                selectedBulletTarget={selectedBulletTarget}
+                fixRequestNonce={fixRequestNonce}
+                onClearSelectedBullet={() => setSelectedBulletTarget(null)}
                 onJobDescriptionChange={setJobDescription}
                 onAtsResult={handleAtsResult}
                 onAddKeywordSkill={handleAddKeywordSkill}
-                onApplyFirstBulletRewrite={handleApplyFirstBulletRewrite}
+                onApplyBulletRewrite={handleApplyBulletRewrite}
               />
             ) : activeTab === "design" ? (
               <DesignControlsPanel
@@ -867,6 +938,18 @@ export function ResumeEditorWorkspace({
                   </PopoverContent>
                 </Popover>
 
+                <Button
+                  type="button"
+                  variant={showKeywordHighlights ? "accent" : "outline"}
+                  size="sm"
+                  aria-pressed={showKeywordHighlights}
+                  onClick={() => setShowKeywordHighlights((v) => !v)}
+                  title="Highlight matched vs missing JD keywords in the preview"
+                >
+                  <Highlighter className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Keywords</span>
+                </Button>
+
                 <DownloadPdfButton
                   data={data}
                   templateId={templateId}
@@ -876,6 +959,85 @@ export function ResumeEditorWorkspace({
               </div>
             </div>
 
+            {/* Live Keyword Highlight Legend & Missing Keyword Shortcuts */}
+            {showKeywordHighlights && (
+              <div
+                aria-label="Live keyword highlights legend"
+                className="mx-auto mb-4 max-w-[560px] space-y-2.5 rounded-lg border border-hairline bg-surface p-3.5 text-xs shadow-e1 print:hidden"
+              >
+                {!liveKeywords.hasJobDescription ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-ink-muted">
+                      Paste a target job description to highlight matched &amp;
+                      missing keywords live.
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => {
+                        setActiveTab("jd-match");
+                        setMobilePanel("ai-match");
+                      }}
+                    >
+                      Add job description
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-ink">
+                        Live keyword overlay ({liveKeywords.matched.length}{" "}
+                        matched · {liveKeywords.missing.length} missing)
+                      </span>
+                      <span className="text-[11px] text-ink-muted">
+                        Click &ldquo;Fix this&rdquo; on any bullet to rewrite it
+                      </span>
+                    </div>
+
+                    {liveKeywords.matched.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-medium text-signal">
+                          Matched:
+                        </span>
+                        {liveKeywords.matched.map((kw) => (
+                          <span
+                            key={kw}
+                            className="rounded-[var(--radius-xs)] border border-signal/30 bg-signal-tint px-1.5 py-0.5 text-[11px] font-medium text-signal"
+                          >
+                            {kw}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {liveKeywords.missing.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-medium text-warn">
+                          Missing:
+                        </span>
+                        {liveKeywords.missing.map((kw) => (
+                          <button
+                            key={kw}
+                            type="button"
+                            onClick={() => {
+                              handleAddKeywordSkill(kw);
+                              toast.success(`Added "${kw}" to Skills`);
+                            }}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-xs)] border border-warn/35 bg-warn-tint px-1.5 py-0.5 text-[11px] font-medium text-warn transition-colors hover:bg-warn/20"
+                            title={`Add ${kw} to Skills`}
+                          >
+                            <span>{kw}</span>
+                            <Plus className="h-2.5 w-2.5" aria-hidden="true" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+
             {/* Sacred White A4 Preview */}
             <div className="a4-paper-sheet mx-auto max-w-[560px] overflow-hidden rounded-sm border border-hairline shadow-e4 print:max-w-none print:border-0 print:shadow-none">
               <ScaledTemplatePreview
@@ -883,6 +1045,15 @@ export function ResumeEditorWorkspace({
                 data={data}
                 accentColor={accentColor}
                 designConfig={designConfig}
+                highlightOverlay={
+                  showKeywordHighlights
+                    ? {
+                        enabled: true,
+                        matchedKeywords: liveKeywords.matched,
+                        onFixBullet: handleFixBulletFromPreview,
+                      }
+                    : undefined
+                }
                 initialScale={0.68}
               />
             </div>

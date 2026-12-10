@@ -3,6 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
 import type { ResumeData, ResumeDesignConfig } from "@/types/resume";
+import {
+  PreviewHighlightContext,
+  type PreviewHighlightContextValue,
+} from "@/components/templates/HighlightContext";
 import { PresetTemplateRenderer } from "@/components/templates/PresetTemplateRenderer";
 import { getTemplateFromRegistry } from "@/components/templates/registry";
 
@@ -14,6 +18,7 @@ interface ScaledTemplatePreviewProps {
   data: ResumeData;
   accentColor?: string | null;
   designConfig?: Partial<ResumeDesignConfig> | null;
+  highlightOverlay?: PreviewHighlightContextValue;
   initialScale?: number;
   className?: string;
 }
@@ -27,6 +32,7 @@ export function ScaledTemplatePreview({
   data,
   accentColor,
   designConfig,
+  highlightOverlay,
   initialScale = 0.34,
   className,
 }: ScaledTemplatePreviewProps) {
@@ -52,6 +58,15 @@ export function ScaledTemplatePreview({
 
   const entry = getTemplateFromRegistry(templateId);
 
+  const rendered = (
+    <PresetTemplateRenderer
+      preset={entry}
+      data={data}
+      accentColor={accentColor}
+      designConfig={designConfig}
+    />
+  );
+
   return (
     <div
       ref={containerRef}
@@ -69,12 +84,13 @@ export function ScaledTemplatePreview({
           transform: `scale(${scale})`,
         }}
       >
-        <PresetTemplateRenderer
-          preset={entry}
-          data={data}
-          accentColor={accentColor}
-          designConfig={designConfig}
-        />
+        {highlightOverlay?.enabled ? (
+          <PreviewHighlightContext.Provider value={highlightOverlay}>
+            {rendered}
+          </PreviewHighlightContext.Provider>
+        ) : (
+          rendered
+        )}
       </div>
     </div>
   );

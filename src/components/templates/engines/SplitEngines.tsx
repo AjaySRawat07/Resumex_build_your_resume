@@ -1,4 +1,8 @@
 import type { ResumeData, ResumeSectionKey } from "@/types/resume";
+import {
+  HighlightedBullet,
+  HighlightedText,
+} from "../HighlightContext";
 import type { EngineRenderProps, TemplatePalette } from "../types";
 import {
   collectContacts,
@@ -29,7 +33,7 @@ function renderMainChronologySection(
             Profile
           </h2>
           <p className="text-[11.8px] leading-[1.56]" style={{ color: palette.text }}>
-            {summary}
+            <HighlightedText text={summary} />
           </p>
         </section>
       );
@@ -80,7 +84,18 @@ function renderMainChronologySection(
                       style={{ color: palette.text }}
                     >
                       <span style={{ color: accent }}>•</span>
-                      <span>{b}</span>
+                      <span>
+                        <HighlightedBullet
+                          text={b}
+                          target={{
+                            section: "experience",
+                            itemId: exp.id,
+                            bulletIndex: i,
+                            text: b,
+                            roleOrProject: exp.role || exp.company,
+                          }}
+                        />
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -122,7 +137,17 @@ function renderMainChronologySection(
                     className="text-[11px] leading-snug"
                     style={{ color: palette.text }}
                   >
-                    • {b}
+                    •{" "}
+                    <HighlightedBullet
+                      text={b}
+                      target={{
+                        section: "projects",
+                        itemId: proj.id,
+                        bulletIndex: i,
+                        text: b,
+                        roleOrProject: proj.name,
+                      }}
+                    />
                   </p>
                 ))}
               </div>

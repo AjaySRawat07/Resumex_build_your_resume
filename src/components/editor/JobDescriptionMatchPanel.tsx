@@ -18,6 +18,7 @@ import {
   type AtsAnalysisResult,
 } from "@/actions/ai";
 import { streamAiText } from "@/lib/ai-stream-client";
+import type { FixBulletTarget } from "@/lib/keyword-highlight";
 import type { ResumeData } from "@/types/resume";
 import { GuestActionGate } from "@/components/editor/GuestActionGate";
 import { AiUsageMeter } from "@/components/shared/AiUsageMeter";
@@ -33,10 +34,13 @@ interface JobDescriptionMatchPanelProps {
   data: ResumeData;
   jobDescription: string;
   atsFeedback: AtsAnalysisResult | null;
+  selectedBulletTarget?: FixBulletTarget | null;
+  fixRequestNonce?: number;
+  onClearSelectedBullet?: () => void;
   onJobDescriptionChange: (jd: string) => void;
   onAtsResult: (result: AtsAnalysisResult) => void;
   onAddKeywordSkill: (keyword: string) => void;
-  onApplyFirstBulletRewrite: (newText: string) => void;
+  onApplyBulletRewrite: (target: FixBulletTarget | null, newText: string) => void;
 }
 
 export function JobDescriptionMatchPanel({
@@ -44,10 +48,13 @@ export function JobDescriptionMatchPanel({
   data,
   jobDescription,
   atsFeedback,
+  selectedBulletTarget = null,
+  fixRequestNonce = 0,
+  onClearSelectedBullet,
   onJobDescriptionChange,
   onAtsResult,
   onAddKeywordSkill,
-  onApplyFirstBulletRewrite,
+  onApplyBulletRewrite,
 }: JobDescriptionMatchPanelProps) {
   const [analyzing, setAnalyzing] = useState(false);
   const [usageRefreshKey, setUsageRefreshKey] = useState(0);
@@ -55,13 +62,18 @@ export function JobDescriptionMatchPanel({
 
   // Streaming bullet rewrite + Accept/Reject/Undo state
   const abortRef = useRef<AbortController | null>(null);
+  const enhancerCardRef = useRef<HTMLDivElement | null>(null);
   const [streaming, setStreaming] = useState(false);
   const [streamError, setStreamError] = useState<string | null>(null);
   const [streamedRewrite, setStreamedRewrite] = useState("");
+  const [streamedForTargetKey, setStreamedForTargetKey] = useState<string>("");
   const [selectedTone, setSelectedTone] = useState<
     "impact" | "concise" | "leadership"
   >("impact");
-  const [undoSnapshot, setUndoSnapshot] = useState<string | null>(null);
+  const [undoState, setUndoState] = useState<{
+    target: FixBulletTarget | null;
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     return () => {
@@ -69,9 +81,46 @@ export function JobDescriptionMatchPanel({
     };
   }, []);
 
+  useEffect(() => {
+    if (fixRequestNonce > 0 && enhancerCardRef.current) {
+      enhancerCardRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }
+  }, [fixRequestNonce]);
+
   const missingKeywords = atsFeedback?.missingKeywords ?? [];
   const firstExp = data.experience[0];
-  const beforeBullet = firstExp?.bullets?.[0]?.trim() || "";
+
+  const resolvedTargetBullet = (() => {
+    if (!selectedBulletTarget) {
+      return firstExp?.bullets?.[0]?.trim() || "";
+    }
+    if (selectedBulletTarget.section === "experience") {
+      const exp = data.experience.find(
+        (e) => e.id === selectedBulletTarget.itemId
+      );
+      return (
+        exp?.bullets?.[selectedBulletTarget.bulletIndex]?.trim() ??
+        selectedBulletTarget.text
+      );
+    }
+    const proj = data.projects.find(
+      (p) => p.id === selectedBulletTarget.itemId
+    );
+    return (
+      proj?.bullets?.[selectedBulletTarget.bulletIndex]?.trim() ??
+      selectedBulletTarget.text
+    );
+  })();
+
+  const activeTargetKey = selectedBulletTarget
+    ? `${selectedBulletTarget.section}:${selectedBulletTarget.itemId}:${selectedBulletTarget.bulletIndex}`
+    : "default:first-experience";
+  const beforeBullet = resolvedTargetBullet;
+  const visibleStreamedRewrite =
+    streamedForTargetKey === activeTargetKey ? streamedRewrite : "";
 
   const handleRunAtsMatch = async () => {
     const jd = jobDescription.trim();
@@ -117,12 +166,16 @@ export function JobDescriptionMatchPanel({
     setStreaming(true);
     setStreamError(null);
     setStreamedRewrite("");
+    setStreamedForTargetKey(activeTargetKey);
 
     const result = await streamAiText(
       {
         feature: "bullet",
         bullet: beforeBullet,
-        role: data.personalInfo.role || "Software Engineer",
+        role:
+          selectedBulletTarget?.roleOrProject ||
+          data.personalInfo.role ||
+          "Software Engineer",
         tone: toneToUse,
         jobDescription: jobDescription || undefined,
       },
@@ -153,10 +206,10 @@ export function JobDescriptionMatchPanel({
   };
 
   const handleAcceptRewrite = () => {
-    const clean = streamedRewrite.trim();
+    const clean = visibleStreamedRewrite.trim();
     if (!clean) return;
-    setUndoSnapshot(beforeBullet);
-    onApplyFirstBulletRewrite(clean);
+    setUndoState({ target: selectedBulletTarget, text: beforeBullet });
+    onApplyBulletRewrite(selectedBulletTarget, clean);
     setStreamedRewrite("");
     toast.success("Rewrite applied", {
       description: "Use Undo anytime to restore the original bullet.",
@@ -170,9 +223,9 @@ export function JobDescriptionMatchPanel({
   };
 
   const handleUndoRewrite = () => {
-    if (!undoSnapshot) return;
-    onApplyFirstBulletRewrite(undoSnapshot);
-    setUndoSnapshot(null);
+    if (!undoState) return;
+    onApplyBulletRewrite(undoState.target, undoState.text);
+    setUndoState(null);
     toast.info("Restored previous bullet");
   };
 
@@ -341,20 +394,24 @@ export function JobDescriptionMatchPanel({
       </Card>
 
       {/* Card 2: Streaming AI Bullet Enhancer with Word Diff + Accept/Reject/Undo */}
-      <Card elevation="1">
-        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3.5">
-          <div className="flex items-center gap-1.5">
-            <CardTitle>AI bullet enhancer</CardTitle>
-            <Info className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
-          </div>
+      <div ref={enhancerCardRef}>
+        <Card
+          elevation="1"
+          className={cn(selectedBulletTarget && "ring-2 ring-accent-ink/40")}
+        >
+          <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3.5">
+            <div className="flex items-center gap-1.5">
+              <CardTitle>AI bullet enhancer</CardTitle>
+              <Info className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+            </div>
 
-          <div className="flex items-center gap-1.5">
-            {undoSnapshot && (
-              <Button variant="ghost" size="xs" onClick={handleUndoRewrite}>
-                <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                Undo
-              </Button>
-            )}
+            <div className="flex items-center gap-1.5">
+              {undoState && (
+                <Button variant="ghost" size="xs" onClick={handleUndoRewrite}>
+                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                  Undo
+                </Button>
+              )}
 
             {mode === "cloud" ? (
               streaming ? (
@@ -394,8 +451,23 @@ export function JobDescriptionMatchPanel({
         </CardHeader>
 
         <CardContent className="space-y-4 pt-4">
-          <div className="space-y-1">
-            <h3 className="text-xs font-semibold text-ink">Current bullet</h3>
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold text-ink">
+                {selectedBulletTarget
+                  ? `Selected bullet (${selectedBulletTarget.roleOrProject} · #${selectedBulletTarget.bulletIndex + 1})`
+                  : "Current bullet"}
+              </h3>
+              {selectedBulletTarget && onClearSelectedBullet && (
+                <button
+                  type="button"
+                  onClick={onClearSelectedBullet}
+                  className="cursor-pointer text-[11px] font-medium text-ink-muted hover:text-ink"
+                >
+                  Reset target
+                </button>
+              )}
+            </div>
             <p className="text-xs leading-relaxed text-ink-muted">
               {beforeBullet
                 ? `• ${beforeBullet}`
@@ -416,7 +488,7 @@ export function JobDescriptionMatchPanel({
                     disabled={streaming}
                     onClick={() => {
                       setSelectedTone(tone);
-                      if (mode === "cloud" && streamedRewrite) {
+                      if (mode === "cloud" && visibleStreamedRewrite) {
                         void handleStreamBullet(tone);
                       }
                     }}
@@ -450,9 +522,12 @@ export function JobDescriptionMatchPanel({
               </div>
             )}
 
-            {streamedRewrite ? (
+            {visibleStreamedRewrite ? (
               <div className="space-y-2.5">
-                <WordDiffView before={beforeBullet} after={streamedRewrite} />
+                <WordDiffView
+                  before={beforeBullet}
+                  after={visibleStreamedRewrite}
+                />
                 {streaming && (
                   <p className="font-mono text-[11px] text-accent-ink">
                     Streaming from Gemini Flash...
@@ -472,7 +547,7 @@ export function JobDescriptionMatchPanel({
           </div>
 
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {streamedRewrite && !streaming && (
+            {visibleStreamedRewrite && !streaming && (
               <>
                 <Button
                   variant="ghost"
@@ -496,7 +571,7 @@ export function JobDescriptionMatchPanel({
               variant="default"
               size="sm"
               onClick={handleAcceptRewrite}
-              disabled={!streamedRewrite.trim() || streaming}
+              disabled={!visibleStreamedRewrite.trim() || streaming}
             >
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
               Apply
@@ -504,6 +579,7 @@ export function JobDescriptionMatchPanel({
           </div>
         </CardContent>
       </Card>
+      </div>
 
       {/* Actionable Fixes */}
       {atsFeedback?.fixes && atsFeedback.fixes.length > 0 && (

@@ -1,4 +1,8 @@
 import type { ResumeSectionKey } from "@/types/resume";
+import {
+  HighlightedBullet,
+  HighlightedText,
+} from "../HighlightContext";
 import type { EngineRenderProps } from "../types";
 import {
   collectContacts,
@@ -40,7 +44,7 @@ export function SingleClassicEngine({
               Professional Summary
             </h2>
             <p className="text-[12px] leading-[1.55]" style={{ color: palette.text }}>
-              {summary}
+              <HighlightedText text={summary} />
             </p>
           </section>
         );
@@ -77,7 +81,16 @@ export function SingleClassicEngine({
                         className="list-disc"
                         style={{ color: palette.text }}
                       >
-                        {b}
+                        <HighlightedBullet
+                          text={b}
+                          target={{
+                            section: "experience",
+                            itemId: exp.id,
+                            bulletIndex: i,
+                            text: b,
+                            roleOrProject: exp.role || exp.company,
+                          }}
+                        />
                       </li>
                     ))}
                   </ul>
@@ -125,7 +138,16 @@ export function SingleClassicEngine({
                         className="list-disc"
                         style={{ color: palette.text }}
                       >
-                        {b}
+                        <HighlightedBullet
+                          text={b}
+                          target={{
+                            section: "projects",
+                            itemId: proj.id,
+                            bulletIndex: i,
+                            text: b,
+                            roleOrProject: proj.name,
+                          }}
+                        />
                       </li>
                     ))}
                   </ul>
@@ -323,7 +345,18 @@ export function DeveloperCompactEngine({
                         style={{ color: palette.text }}
                       >
                         <span style={{ color: palette.primary }}>›</span>
-                        <span>{b}</span>
+                        <span>
+                          <HighlightedBullet
+                            text={b}
+                            target={{
+                              section: "experience",
+                              itemId: exp.id,
+                              bulletIndex: i,
+                              text: b,
+                              roleOrProject: exp.role || exp.company,
+                            }}
+                          />
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -357,7 +390,19 @@ export function DeveloperCompactEngine({
                   )}
                   <ul className="mt-1 space-y-0.5 text-[10.8px] leading-snug text-slate-600">
                     {proj.bullets.slice(0, 2).map((b, i) => (
-                      <li key={i}>• {b}</li>
+                      <li key={i}>
+                        •{" "}
+                        <HighlightedBullet
+                          text={b}
+                          target={{
+                            section: "projects",
+                            itemId: proj.id,
+                            bulletIndex: i,
+                            text: b,
+                            roleOrProject: proj.name,
+                          }}
+                        />
+                      </li>
                     ))}
                   </ul>
                 </div>
@@ -539,7 +584,16 @@ export function InfographicCleanEngine({
                   <ul className="space-y-0.5 pl-4 text-[11.5px] leading-[1.5]">
                     {exp.bullets.map((b, i) => (
                       <li key={i} className="list-disc" style={{ color: palette.text }}>
-                        {b}
+                        <HighlightedBullet
+                          text={b}
+                          target={{
+                            section: "experience",
+                            itemId: exp.id,
+                            bulletIndex: i,
+                            text: b,
+                            roleOrProject: exp.role || exp.company,
+                          }}
+                        />
                       </li>
                     ))}
                   </ul>
@@ -568,7 +622,19 @@ export function InfographicCleanEngine({
                   </span>
                 </p>
                 {proj.bullets[0] && (
-                  <p className="text-slate-600">• {proj.bullets[0]}</p>
+                  <p className="text-slate-600">
+                    •{" "}
+                    <HighlightedBullet
+                      text={proj.bullets[0]}
+                      target={{
+                        section: "projects",
+                        itemId: proj.id,
+                        bulletIndex: 0,
+                        text: proj.bullets[0],
+                        roleOrProject: proj.name,
+                      }}
+                    />
+                  </p>
                 )}
               </div>
             ))}
