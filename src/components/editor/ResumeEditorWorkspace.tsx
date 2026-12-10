@@ -745,9 +745,16 @@ export function ResumeEditorWorkspace({
             ) : activeTab === "design" ? (
               <DesignControlsPanel
                 designConfig={designConfig}
+                sectionOrder={data.sectionOrder}
                 accentColor={accentColor}
                 templateDefaultAccent={activeTemplate.defaultAccentColor}
                 onChangeDesign={setDesignConfig}
+                onReorderSections={(nextOrder) =>
+                  setData(
+                    (prev) => ({ ...prev, sectionOrder: nextOrder }),
+                    { forceNewEntry: true }
+                  )
+                }
                 onChangeAccent={setAccentColor}
                 onResetAll={() =>
                   commitSnapshot(

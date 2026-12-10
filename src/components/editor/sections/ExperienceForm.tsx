@@ -15,10 +15,16 @@ import { toast } from "sonner";
 import { enhanceBulletAction, type BulletRewriteOption } from "@/actions/ai";
 import { GuestActionGate } from "@/components/editor/GuestActionGate";
 import {
+  DragHandleButton,
+  SortableItemWrapper,
+  SortableListContainer,
+} from "@/components/editor/SortablePrimitives";
+import {
   createId,
   moveItem,
   type SectionFormBaseProps,
 } from "@/components/editor/sections/helpers";
+import { reorderByIds, reorderByIndex } from "@/lib/reorder";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { WordDiffView } from "@/components/shared/WordDiffView";
 import { Badge } from "@/components/ui/badge";
@@ -106,14 +112,39 @@ export function ExperienceForm({
           }
         />
       ) : (
-        data.experience.map((exp, idx) => (
-          <Card key={exp.id} elevation="1">
-            <CardContent className="space-y-4 pt-4">
-              <div className="flex items-center justify-between border-b border-hairline pb-2.5">
-                <span className="font-mono text-xs font-medium text-ink-muted">
-                  Role #{idx + 1}
-                </span>
-                <div className="flex items-center gap-1">
+        <SortableListContainer
+          ids={data.experience.map((e) => e.id)}
+          ariaLabel="Work experience roles"
+          onReorder={(activeId, overId) =>
+            onChange({
+              ...data,
+              experience: reorderByIds(
+                data.experience,
+                (item) => item.id,
+                activeId,
+                overId
+              ),
+            })
+          }
+        >
+          <div className="space-y-4">
+            {data.experience.map((exp, idx) => (
+              <SortableItemWrapper key={exp.id} id={exp.id}>
+                {({ attributes, listeners }) => (
+                  <Card elevation="1">
+                    <CardContent className="space-y-4 pt-4">
+                      <div className="flex items-center justify-between border-b border-hairline pb-2.5">
+                        <div className="flex items-center gap-1.5">
+                          <DragHandleButton
+                            attributes={attributes}
+                            listeners={listeners}
+                            label={`Drag to reorder role ${idx + 1}`}
+                          />
+                          <span className="font-mono text-xs font-medium text-ink-muted">
+                            Role #{idx + 1}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1">
                   <Button
                     variant="ghost"
                     size="icon-xs"
@@ -261,37 +292,132 @@ export function ExperienceForm({
                   </Button>
                 </div>
 
-                {exp.bullets.map((bullet, bIdx) => {
-                  const bulletKey = `${exp.id}-${bIdx}`;
-                  const options = optionsMap[bulletKey];
-                  const isLoading = polishingKey === bulletKey;
-
-                  return (
-                    <div key={bulletKey} className="space-y-2">
-                      <div className="flex items-start gap-2">
-                        <div className="flex-1">
-                          <Textarea
-                            label={`Bullet ${bIdx + 1}`}
-                            rows={2}
-                            value={bullet}
-                            onChange={(e) =>
-                              onChange({
-                                ...data,
-                                experience: data.experience.map((item) =>
-                                  item.id === exp.id
-                                    ? {
-                                        ...item,
-                                        bullets: item.bullets.map((b, i) =>
-                                          i === bIdx ? e.target.value : b
-                                        ),
-                                      }
-                                    : item
-                                ),
-                              })
+                <SortableListContainer
+                  ids={exp.bullets.map((_, bIdx) => `${exp.id}-bullet-${bIdx}`)}
+                  ariaLabel={`Bullets for ${exp.role || `Role ${idx + 1}`}`}
+                  onReorder={(activeId, overId) => {
+                    const fromIdx = Number(activeId.split("-bullet-").pop());
+                    const toIdx = Number(overId.split("-bullet-").pop());
+                    if (Number.isNaN(fromIdx) || Number.isNaN(toIdx)) return;
+                    onChange({
+                      ...data,
+                      experience: data.experience.map((item) =>
+                        item.id === exp.id
+                          ? {
+                              ...item,
+                              bullets: reorderByIndex(
+                                item.bullets,
+                                fromIdx,
+                                toIdx
+                              ),
                             }
-                            className="min-h-16"
-                          />
-                        </div>
+                          : item
+                      ),
+                    });
+                  }}
+                >
+                  <div className="space-y-3">
+                    {exp.bullets.map((bullet, bIdx) => {
+                      const bulletKey = `${exp.id}-${bIdx}`;
+                      const bulletSortId = `${exp.id}-bullet-${bIdx}`;
+                      const options = optionsMap[bulletKey];
+                      const isLoading = polishingKey === bulletKey;
+
+                      return (
+                        <SortableItemWrapper
+                          key={bulletSortId}
+                          id={bulletSortId}
+                        >
+                          {({
+                            attributes: bulletAttrs,
+                            listeners: bulletListeners,
+                          }) => (
+                            <div className="space-y-2">
+                              <div className="flex items-start gap-1.5 sm:gap-2">
+                                <div className="flex flex-col items-center gap-0.5 pt-6">
+                                  <DragHandleButton
+                                    attributes={bulletAttrs}
+                                    listeners={bulletListeners}
+                                    label={`Drag to reorder bullet ${bIdx + 1}`}
+                                  />
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    aria-label={`Move bullet ${bIdx + 1} up`}
+                                    disabled={bIdx === 0}
+                                    onClick={() =>
+                                      onChange({
+                                        ...data,
+                                        experience: data.experience.map((item) =>
+                                          item.id === exp.id
+                                            ? {
+                                                ...item,
+                                                bullets: reorderByIndex(
+                                                  item.bullets,
+                                                  bIdx,
+                                                  bIdx - 1
+                                                ),
+                                              }
+                                            : item
+                                        ),
+                                      })
+                                    }
+                                  >
+                                    <ArrowUp className="h-3 w-3" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    aria-label={`Move bullet ${bIdx + 1} down`}
+                                    disabled={bIdx === exp.bullets.length - 1}
+                                    onClick={() =>
+                                      onChange({
+                                        ...data,
+                                        experience: data.experience.map((item) =>
+                                          item.id === exp.id
+                                            ? {
+                                                ...item,
+                                                bullets: reorderByIndex(
+                                                  item.bullets,
+                                                  bIdx,
+                                                  bIdx + 1
+                                                ),
+                                              }
+                                            : item
+                                        ),
+                                      })
+                                    }
+                                  >
+                                    <ArrowDown className="h-3 w-3" />
+                                  </Button>
+                                </div>
+
+                                <div className="min-w-0 flex-1">
+                                  <Textarea
+                                    label={`Bullet ${bIdx + 1}`}
+                                    rows={2}
+                                    value={bullet}
+                                    onChange={(e) =>
+                                      onChange({
+                                        ...data,
+                                        experience: data.experience.map((item) =>
+                                          item.id === exp.id
+                                            ? {
+                                                ...item,
+                                                bullets: item.bullets.map(
+                                                  (b, i) =>
+                                                    i === bIdx
+                                                      ? e.target.value
+                                                      : b
+                                                ),
+                                              }
+                                            : item
+                                        ),
+                                      })
+                                    }
+                                    className="min-h-16"
+                                  />
+                                </div>
 
                         <div className="flex flex-col gap-1.5 pt-6">
                           {mode === "cloud" ? (
@@ -452,13 +578,21 @@ export function ExperienceForm({
                           ))}
                         </div>
                       )}
-                    </div>
-                  );
-                })}
+                            </div>
+                          )}
+                        </SortableItemWrapper>
+                      );
+                    })}
+                  </div>
+                </SortableListContainer>
               </div>
             </CardContent>
           </Card>
-        ))
+                )}
+              </SortableItemWrapper>
+            ))}
+          </div>
+        </SortableListContainer>
       )}
     </div>
   );

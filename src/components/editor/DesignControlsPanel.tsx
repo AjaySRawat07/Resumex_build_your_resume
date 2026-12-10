@@ -1,6 +1,13 @@
 "use client";
 
-import { AlertTriangle, Eye, EyeOff, RotateCcw } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  Eye,
+  EyeOff,
+  RotateCcw,
+} from "lucide-react";
 import { cn } from "cn";
 import {
   ALL_RESUME_SECTIONS,
@@ -12,6 +19,16 @@ import {
   type ResumeDesignConfig,
   type ResumeSectionKey,
 } from "@/types/resume";
+import {
+  normalizeSectionOrder,
+  reorderByIds,
+  reorderByIndex,
+} from "@/lib/reorder";
+import {
+  DragHandleButton,
+  SortableItemWrapper,
+  SortableListContainer,
+} from "@/components/editor/SortablePrimitives";
 import { GALLERY_ACCENT_SWATCHES } from "@/components/templates/types";
 import { isDefaultDesignConfig } from "@/components/templates/design-tokens";
 import { Button } from "@/components/ui/button";
@@ -63,21 +80,26 @@ const SECTION_LABELS: Record<ResumeSectionKey, string> = {
 
 interface DesignControlsPanelProps {
   designConfig: ResumeDesignConfig;
+  sectionOrder: ResumeSectionKey[];
   accentColor: string;
   templateDefaultAccent: string;
   onChangeDesign: (next: ResumeDesignConfig) => void;
+  onReorderSections: (nextOrder: ResumeSectionKey[]) => void;
   onChangeAccent: (hex: string) => void;
   onResetAll: () => void;
 }
 
 export function DesignControlsPanel({
   designConfig,
+  sectionOrder,
   accentColor,
   templateDefaultAccent,
   onChangeDesign,
+  onReorderSections,
   onChangeAccent,
   onResetAll,
 }: DesignControlsPanelProps) {
+  const orderedSections = normalizeSectionOrder(sectionOrder);
   const isAllDefault =
     isDefaultDesignConfig(designConfig) &&
     accentColor.toUpperCase() === templateDefaultAccent.toUpperCase();
@@ -287,12 +309,13 @@ export function DesignControlsPanel({
         </CardContent>
       </Card>
 
-      {/* Section Visibility */}
+      {/* Section Order (DnD + Keyboard) & Visibility */}
       <Card elevation="1">
         <CardHeader className="border-b border-hairline pb-3">
-          <CardTitle>Section visibility</CardTitle>
+          <CardTitle>Section order &amp; visibility</CardTitle>
           <CardDescription>
-            Hide sections temporarily without deleting your content.
+            Drag sections (or use Space + Arrow keys) to reorder your A4 layout,
+            or toggle any section off without deleting its content.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-2.5 pt-4">
@@ -312,40 +335,94 @@ export function DesignControlsPanel({
             </div>
           )}
 
-          {ALL_RESUME_SECTIONS.map((key) => {
-            const isVisible = !hiddenSet.has(key);
-            const switchId = `design-vis-${key}`;
-            return (
-              <div
-                key={key}
-                className="flex items-center justify-between gap-3 rounded-md border border-hairline bg-canvas px-3 py-2"
-              >
-                <label
-                  htmlFor={switchId}
-                  className="flex cursor-pointer items-center gap-2 text-xs font-medium text-ink"
-                >
-                  {isVisible ? (
-                    <Eye
-                      className="h-3.5 w-3.5 text-signal"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <EyeOff
-                      className="h-3.5 w-3.5 text-ink-muted"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span>{SECTION_LABELS[key]}</span>
-                </label>
+          <SortableListContainer
+            ids={orderedSections}
+            ariaLabel="Resume sections"
+            onReorder={(activeId, overId) =>
+              onReorderSections(
+                reorderByIds(orderedSections, (k) => k, activeId, overId)
+              )
+            }
+          >
+            <div className="space-y-2">
+              {orderedSections.map((key, idx) => {
+                const isVisible = !hiddenSet.has(key);
+                const switchId = `design-vis-${key}`;
+                return (
+                  <SortableItemWrapper key={key} id={key}>
+                    {({ attributes, listeners }) => (
+                      <div className="flex items-center justify-between gap-2 rounded-md border border-hairline bg-canvas px-2 py-2">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <DragHandleButton
+                            attributes={attributes}
+                            listeners={listeners}
+                            label={`Reorder ${SECTION_LABELS[key]}`}
+                          />
+                          <label
+                            htmlFor={switchId}
+                            className="flex min-w-0 cursor-pointer items-center gap-2 text-xs font-medium text-ink"
+                          >
+                            {isVisible ? (
+                              <Eye
+                                className="h-3.5 w-3.5 shrink-0 text-signal"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <EyeOff
+                                className="h-3.5 w-3.5 shrink-0 text-ink-muted"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span className="truncate">
+                              {SECTION_LABELS[key]}
+                            </span>
+                          </label>
+                        </div>
 
-                <Switch
-                  id={switchId}
-                  checked={isVisible}
-                  onCheckedChange={(checked) => toggleSection(key, checked)}
-                />
-              </div>
-            );
-          })}
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={`Move ${SECTION_LABELS[key]} up`}
+                            disabled={idx === 0}
+                            onClick={() =>
+                              onReorderSections(
+                                reorderByIndex(orderedSections, idx, idx - 1)
+                              )
+                            }
+                          >
+                            <ArrowUp className="h-3 w-3" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={`Move ${SECTION_LABELS[key]} down`}
+                            disabled={idx === orderedSections.length - 1}
+                            onClick={() =>
+                              onReorderSections(
+                                reorderByIndex(orderedSections, idx, idx + 1)
+                              )
+                            }
+                          >
+                            <ArrowDown className="h-3 w-3" />
+                          </Button>
+                          <Switch
+                            id={switchId}
+                            checked={isVisible}
+                            onCheckedChange={(checked) =>
+                              toggleSection(key, checked)
+                            }
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </SortableItemWrapper>
+                );
+              })}
+            </div>
+          </SortableListContainer>
 
           {designConfig.hiddenSections.length > 0 && (
             <div className="pt-1">

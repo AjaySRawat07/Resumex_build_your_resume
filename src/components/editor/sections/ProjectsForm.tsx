@@ -15,10 +15,16 @@ import { toast } from "sonner";
 import { enhanceBulletAction, type BulletRewriteOption } from "@/actions/ai";
 import { GuestActionGate } from "@/components/editor/GuestActionGate";
 import {
+  DragHandleButton,
+  SortableItemWrapper,
+  SortableListContainer,
+} from "@/components/editor/SortablePrimitives";
+import {
   createId,
   moveItem,
   type SectionFormBaseProps,
 } from "@/components/editor/sections/helpers";
+import { reorderByIds, reorderByIndex } from "@/lib/reorder";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { WordDiffView } from "@/components/shared/WordDiffView";
 import { Badge } from "@/components/ui/badge";
@@ -104,14 +110,39 @@ export function ProjectsForm({
           }
         />
       ) : (
-        data.projects.map((proj, pIdx) => (
-          <Card key={proj.id} elevation="1">
-            <CardContent className="space-y-4 pt-4">
-              <div className="flex items-center justify-between border-b border-hairline pb-2.5">
-                <span className="font-mono text-xs font-medium text-ink-muted">
-                  Project #{pIdx + 1}
-                </span>
-                <div className="flex items-center gap-1">
+        <SortableListContainer
+          ids={data.projects.map((p) => p.id)}
+          ariaLabel="Projects"
+          onReorder={(activeId, overId) =>
+            onChange({
+              ...data,
+              projects: reorderByIds(
+                data.projects,
+                (p) => p.id,
+                activeId,
+                overId
+              ),
+            })
+          }
+        >
+          <div className="space-y-4">
+            {data.projects.map((proj, pIdx) => (
+              <SortableItemWrapper key={proj.id} id={proj.id}>
+                {({ attributes, listeners }) => (
+                  <Card elevation="1">
+                    <CardContent className="space-y-4 pt-4">
+                      <div className="flex items-center justify-between border-b border-hairline pb-2.5">
+                        <div className="flex items-center gap-1.5">
+                          <DragHandleButton
+                            attributes={attributes}
+                            listeners={listeners}
+                            label={`Drag to reorder project ${pIdx + 1}`}
+                          />
+                          <span className="font-mono text-xs font-medium text-ink-muted">
+                            Project #{pIdx + 1}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1">
                   <Button
                     variant="ghost"
                     size="icon-xs"
@@ -223,37 +254,134 @@ export function ProjectsForm({
                   </Button>
                 </div>
 
-                {proj.bullets.map((bullet, bIdx) => {
-                  const bulletKey = `${proj.id}-${bIdx}`;
-                  const options = optionsMap[bulletKey];
-                  const isLoading = polishingKey === bulletKey;
-
-                  return (
-                    <div key={bulletKey} className="space-y-2">
-                      <div className="flex items-start gap-2">
-                        <div className="flex-1">
-                          <Textarea
-                            label={`Highlight ${bIdx + 1}`}
-                            rows={2}
-                            value={bullet}
-                            onChange={(e) =>
-                              onChange({
-                                ...data,
-                                projects: data.projects.map((item) =>
-                                  item.id === proj.id
-                                    ? {
-                                        ...item,
-                                        bullets: item.bullets.map((b, i) =>
-                                          i === bIdx ? e.target.value : b
-                                        ),
-                                      }
-                                    : item
-                                ),
-                              })
+                <SortableListContainer
+                  ids={proj.bullets.map(
+                    (_, bIdx) => `${proj.id}-bullet-${bIdx}`
+                  )}
+                  ariaLabel={`Highlights for ${proj.name || `Project ${pIdx + 1}`}`}
+                  onReorder={(activeId, overId) => {
+                    const fromIdx = Number(activeId.split("-bullet-").pop());
+                    const toIdx = Number(overId.split("-bullet-").pop());
+                    if (Number.isNaN(fromIdx) || Number.isNaN(toIdx)) return;
+                    onChange({
+                      ...data,
+                      projects: data.projects.map((item) =>
+                        item.id === proj.id
+                          ? {
+                              ...item,
+                              bullets: reorderByIndex(
+                                item.bullets,
+                                fromIdx,
+                                toIdx
+                              ),
                             }
-                            className="min-h-16"
-                          />
-                        </div>
+                          : item
+                      ),
+                    });
+                  }}
+                >
+                  <div className="space-y-3">
+                    {proj.bullets.map((bullet, bIdx) => {
+                      const bulletKey = `${proj.id}-${bIdx}`;
+                      const bulletSortId = `${proj.id}-bullet-${bIdx}`;
+                      const options = optionsMap[bulletKey];
+                      const isLoading = polishingKey === bulletKey;
+
+                      return (
+                        <SortableItemWrapper
+                          key={bulletSortId}
+                          id={bulletSortId}
+                        >
+                          {({
+                            attributes: bulletAttrs,
+                            listeners: bulletListeners,
+                          }) => (
+                            <div className="space-y-2">
+                              <div className="flex items-start gap-1.5 sm:gap-2">
+                                <div className="flex flex-col items-center gap-0.5 pt-6">
+                                  <DragHandleButton
+                                    attributes={bulletAttrs}
+                                    listeners={bulletListeners}
+                                    label={`Drag to reorder project highlight ${bIdx + 1}`}
+                                  />
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    aria-label={`Move project highlight ${bIdx + 1} up`}
+                                    disabled={bIdx === 0}
+                                    onClick={() =>
+                                      onChange({
+                                        ...data,
+                                        projects: data.projects.map((item) =>
+                                          item.id === proj.id
+                                            ? {
+                                                ...item,
+                                                bullets: reorderByIndex(
+                                                  item.bullets,
+                                                  bIdx,
+                                                  bIdx - 1
+                                                ),
+                                              }
+                                            : item
+                                        ),
+                                      })
+                                    }
+                                  >
+                                    <ArrowUp className="h-3 w-3" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    aria-label={`Move project highlight ${bIdx + 1} down`}
+                                    disabled={bIdx === proj.bullets.length - 1}
+                                    onClick={() =>
+                                      onChange({
+                                        ...data,
+                                        projects: data.projects.map((item) =>
+                                          item.id === proj.id
+                                            ? {
+                                                ...item,
+                                                bullets: reorderByIndex(
+                                                  item.bullets,
+                                                  bIdx,
+                                                  bIdx + 1
+                                                ),
+                                              }
+                                            : item
+                                        ),
+                                      })
+                                    }
+                                  >
+                                    <ArrowDown className="h-3 w-3" />
+                                  </Button>
+                                </div>
+
+                                <div className="min-w-0 flex-1">
+                                  <Textarea
+                                    label={`Highlight ${bIdx + 1}`}
+                                    rows={2}
+                                    value={bullet}
+                                    onChange={(e) =>
+                                      onChange({
+                                        ...data,
+                                        projects: data.projects.map((item) =>
+                                          item.id === proj.id
+                                            ? {
+                                                ...item,
+                                                bullets: item.bullets.map(
+                                                  (b, i) =>
+                                                    i === bIdx
+                                                      ? e.target.value
+                                                      : b
+                                                ),
+                                              }
+                                            : item
+                                        ),
+                                      })
+                                    }
+                                    className="min-h-16"
+                                  />
+                                </div>
 
                         <div className="flex flex-col gap-1.5 pt-6">
                           {mode === "cloud" ? (
@@ -413,13 +541,21 @@ export function ProjectsForm({
                           ))}
                         </div>
                       )}
-                    </div>
-                  );
-                })}
+                            </div>
+                          )}
+                        </SortableItemWrapper>
+                      );
+                    })}
+                  </div>
+                </SortableListContainer>
               </div>
             </CardContent>
           </Card>
-        ))
+                )}
+              </SortableItemWrapper>
+            ))}
+          </div>
+        </SortableListContainer>
       )}
     </div>
   );
