@@ -128,6 +128,38 @@ Fixes addressed: **F-17** (and live-verified model retirement fix for `gemini-2.
    - **Files:** `evals/cases.ts`, `evals/run-evals.ts`, `evals/results/latest.md`, `package.json`, `.github/workflows/ci.yml`.
    - **Before → After:** Zero AI evals → Live `gemini-3.5-flash-lite` report recorded in `evals/results/latest.md`: `10/10` schema-pass, `10/10` determinism, `10/10` expected score-band accuracy, `10/10` no-new-facts grounding, `10/10` prompt-injection resistance, `p50: 5216 ms`, `p95: 70005 ms` (includes transient 503 retries); CI runs mocked deterministic suite with zero live API calls.
 
+---
+
+## Phase 5A — Core Editor
+
+5 modular feature commits on `upgrade/resumix-v2` (zero Prisma schema migrations required — `Resume.themeConfig` JSON stores per-resume design config):
+
+1. **Undo/Redo History & Clear Autosave Status (`ae193dd`):**
+   - **What & Why:** Built pure bounded snapshot history (`src/lib/editor-history.ts`, 50 checkpoints with `650ms` typing coalescing + forced discrete checkpoints), wired `Undo`/`Redo` toolbar controls + global `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z` / `Ctrl+Y` shortcuts into `ResumeEditorWorkspace.tsx` (preserving native undo inside the JD textarea), and surfaced an always-visible `aria-live="polite"` autosave status pill (`Saved`, `Saving...`, `Saved locally`, and `Save failed` + `Retry`) across all viewports including `360px`.
+   - **Files:** `src/lib/editor-history.ts`, `src/lib/__tests__/editor-history.test.ts`, `src/components/editor/ResumeEditorWorkspace.tsx`, `src/components/editor/JobDescriptionMatchPanel.tsx`.
+   - **Before → After:** No editor-level undo/redo and autosave pill hidden on mobile → Full 50-step coalesced undo/redo history + always-visible autosave & retry controls.
+
+2. **Live Design Controls with HTML + PDF Parity (`eb020ab`):**
+   - **What & Why:** Added typed, Zod-validated `ResumeDesignConfig` (`fontPairing`, `fontSize`, `spacing`, `margins`, `accentColor`, `hiddenSections`) persisted per resume inside `Resume.themeConfig` and `useGuestResumeStore` (and forwarded via `/auth-sync`). Built shared `src/components/templates/design-tokens.ts` (`filterResumeDataForDesign` + `resolveDesignMetrics`) and scoped `.resumix-a4-canvas` CSS overrides + matching `ResumePdfDocument.tsx` scaling across all 3 PDF layouts so exported PDFs match the live preview while defaults render identically to baseline. Built `DesignControlsPanel.tsx` with reset-to-defaults and an all-sections-hidden warning.
+   - **Files:** `src/types/resume.ts`, `src/actions/resume.ts`, `src/store/useGuestResumeStore.ts`, `src/components/templates/{design-tokens.ts,PresetTemplateRenderer.tsx,ScaledTemplatePreview.tsx}`, `src/components/templates/__tests__/design-tokens.test.ts`, `src/components/pdf/{ResumePdfDocument.tsx,generateResumePdf.ts,DownloadPdfButton.tsx}`, `src/components/editor/{DesignControlsPanel.tsx,ResumeEditorWorkspace.tsx,types.ts}`, `src/components/dashboard/DashboardHubClient.tsx`, `src/components/resume/PublicShareView.tsx`, `src/app/(protected)/{resume/[id],auth-sync}/page.tsx`, `src/app/globals.css`.
+   - **Before → After:** Only accent color customizable; PDF ignored layout preferences → 6 live per-resume design controls synced identically to HTML preview, exported vector PDF, Dashboard thumbnails, and `/r/[slug]` share links, all undoable via `Ctrl+Z`.
+
+3. **Keyboard-Accessible Drag-and-Drop Reordering (`558c0bf`):**
+   - **What & Why:** Installed `@dnd-kit/core`, `@dnd-kit/sortable`, and `@dnd-kit/utilities`; built pure reorder helpers (`src/lib/reorder.ts`) and shared accessible `<SortableListContainer>` / `<SortableItemWrapper>` / `<DragHandleButton>` with `PointerSensor`, `KeyboardSensor` (`Space`/`Enter` + Arrow keys), screen-reader announcements, and Up/Down button fallbacks. Wired DnD reordering for **sections** (`DesignControlsPanel.tsx`), **experience jobs & bullets** (`ExperienceForm.tsx`), and **projects & highlights** (`ProjectsForm.tsx`).
+   - **Files:** `package.json`, `package-lock.json`, `src/lib/reorder.ts`, `src/lib/__tests__/reorder.test.ts`, `src/components/editor/{SortablePrimitives.tsx,DesignControlsPanel.tsx,ResumeEditorWorkspace.tsx}`, `src/components/editor/sections/{ExperienceForm,ProjectsForm}.tsx`.
+   - **Before → After:** Only button-based role reordering and zero bullet/section DnD → Drag-and-drop + full keyboard reordering for sections, jobs, projects, and bullets through the undoable state path.
+
+4. **Live Keyword Highlighting & `"Fix this"` Rewrite Shortcut (`3df0e72`):**
+   - **What & Why:** Built client-safe `src/lib/keyword-highlight.ts` (`analyzeLiveKeywords`, XSS-safe `tokenizeHighlightedText`, `evaluateBulletNeedFix`) and zero-overhead `PreviewHighlightContext.tsx` across all 8 HTML template engines (rendering untouched plain text when toggled OFF). Added a **Keywords** toggle on the live preview toolbar with a Matched/Missing legend (plus 1-click `+` skill addition and an empty-JD guidance state) and interactive `"Fix this"` / `"Rewrite"` chips on preview bullets that jump straight into the AI Bullet Enhancer targeting that exact bullet.
+   - **Files:** `src/lib/keyword-highlight.ts`, `src/lib/__tests__/keyword-highlight.test.ts`, `src/components/templates/{HighlightContext.tsx,ScaledTemplatePreview.tsx,engines/ClassicEngines.tsx,engines/SplitEngines.tsx}`, `src/components/editor/{JobDescriptionMatchPanel.tsx,ResumeEditorWorkspace.tsx}`.
+   - **Before → After:** Static preview with no keyword visibility and bullet enhancer hardcoded to experience #1 bullet #1 → Toggleable live keyword highlighting across all 20 templates + 1-click `"Fix this"` targeting any experience or project bullet.
+
+5. **`Ctrl/Cmd+K` Command Palette (`0955068`):**
+   - **What & Why:** Built accessible combobox/listbox `CommandPalette.tsx` (`Ctrl/Cmd+K` shortcut + top-bar button) searching across actions (export PDF, run ATS check, toggle keyword highlights, undo/redo, open Dashboard), all 8 editor sections, and all 20 templates with `↑`/`↓`/`Enter`/`Esc` keyboard control, async loading state, error banner, and empty-search recovery.
+   - **Files:** `src/components/editor/CommandPalette.tsx`, `src/components/editor/__tests__/CommandPalette.test.tsx`, `src/components/editor/ResumeEditorWorkspace.tsx`, `e2e/resumix.spec.ts`.
+   - **Before → After:** Mouse-driven navigation across menus → Instant keyboard-first `Ctrl/Cmd+K` command palette verified by RTL tests and Playwright E2E flow #6.
+
+
 
 
 

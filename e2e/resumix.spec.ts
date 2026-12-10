@@ -20,7 +20,7 @@ test.describe("Resumix Core E2E Flows", () => {
     await firstUseBtn.click({ force: true });
 
     await expect(page).toHaveURL(/\/editor-preview/);
-    await expect(page.getByText("Guest Draft")).toBeVisible();
+    await expect(page.getByTestId("autosave-status")).toBeVisible();
     await expect(page.getByText("Not scored yet")).toBeVisible();
 
     // Switch template inside the editor preview bar
@@ -136,6 +136,75 @@ test.describe("Resumix Core E2E Flows", () => {
         `No horizontal overflow expected on ${route} at 360px`
       ).toBeLessThanOrEqual(2);
     }
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("6. Core editor: command palette (Ctrl+K), design controls, keyword highlights, and undo/redo", async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
+    await page.goto("/editor-preview");
+    await expect(page.getByTestId("autosave-status")).toBeVisible();
+
+    // 1. Open Command Palette with Ctrl+K and switch template via keyboard
+    await page.keyboard.press("Control+k");
+    const cmdInput = page.getByRole("combobox", {
+      name: /Search editor commands/i,
+    });
+    await expect(cmdInput).toBeVisible();
+    await cmdInput.fill("Harvard");
+    await page.keyboard.press("Enter");
+
+    await expect(
+      page.locator('[data-slot="popover-trigger"]', {
+        hasText: "Classic B&W ATS Simple",
+      })
+    ).toBeVisible();
+
+    // 2. Undo reverts template switch; Redo restores it
+    await page.getByRole("button", { name: /Undo \(Ctrl\+Z\)/i }).click();
+    await expect(
+      page.locator('[data-slot="popover-trigger"]', {
+        hasText: "White Minimalist Timeline",
+      })
+    ).toBeVisible();
+    await page.getByRole("button", { name: /Redo \(Ctrl\+Shift\+Z\)/i }).click();
+    await expect(
+      page.locator('[data-slot="popover-trigger"]', {
+        hasText: "Classic B&W ATS Simple",
+      })
+    ).toBeVisible();
+
+    // 3. Open Design & layout controls and verify live A4 canvas attributes update
+    await page.getByRole("button", { name: /Design & layout/i }).click();
+    await page.getByRole("button", { name: /Editorial/i }).click();
+    await page.getByRole("button", { name: "Wide" }).click();
+    await expect(
+      page.locator(
+        '.resumix-a4-canvas[data-font-pairing="editorial"][data-margins="wide"]'
+      )
+    ).toBeVisible();
+
+    // 4. Paste JD and toggle live keyword highlights + verify matched/missing legend & Fix shortcut
+    await page.getByRole("button", { name: /Job Description Match/i }).click();
+    await page
+      .getByLabel("Target job description")
+      .fill(
+        "Hiring a Full-Stack Engineer skilled in TypeScript, React, Next.js, Kubernetes, and Terraform."
+      );
+    await page.getByRole("button", { name: /^Keywords$/i }).click();
+    const legend = page.getByLabel("Live keyword highlights legend");
+    await expect(legend).toBeVisible();
+    await expect(legend.getByText("TypeScript")).toBeVisible();
+    await expect(legend.getByText("Kubernetes")).toBeVisible();
+    await expect(page.locator(".a4-paper-sheet mark").first()).toBeVisible();
+
+    // Click an inline preview Fix/Rewrite shortcut button to load that bullet into the enhancer
+    await page.locator(".resumix-fix-bullet-btn").first().click();
+    await expect(page.getByText(/Selected bullet \(/i)).toBeVisible();
 
     expect(pageErrors).toEqual([]);
   });
