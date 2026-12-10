@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Show, UserButton } from "@clerk/nextjs";
 import {
@@ -9,15 +9,16 @@ import {
   Check,
   ChevronDown,
   Cloud,
-  Download,
   FileText,
   FolderGit2,
   GraduationCap,
   Loader2,
+  RefreshCw,
   Sparkles,
   User,
   Wrench,
 } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "cn";
 import type { AtsAnalysisResult } from "@/actions/ai";
 import { updateResumeAction } from "@/actions/resume";
@@ -143,18 +144,12 @@ export function ResumeEditorWorkspace({
     return () => clearTimeout(timer);
   }, [mode, isHydrated, templateId, accentColor, jobDescription, data]);
 
-  // Debounced auto-save (800ms) to Supabase in Cloud Mode (guarded by isHydrated)
-  const isFirstCloudRender = useRef(true);
-  useEffect(() => {
-    if (mode !== "cloud" || !resumeId || !isHydrated) return;
+  const persistCloudDraftRef = useRef<() => Promise<void>>(async () => {});
 
-    if (isFirstCloudRender.current) {
-      isFirstCloudRender.current = false;
-      return;
-    }
-
+  const persistCloudDraft = useCallback(async () => {
+    if (mode !== "cloud" || !resumeId) return;
     setSaveStatus("saving");
-    const timer = setTimeout(async () => {
+    try {
       const res = await updateResumeAction(resumeId, {
         title,
         templateId,
@@ -169,14 +164,27 @@ export function ResumeEditorWorkspace({
         setSaveStatus("saved");
       } else {
         setSaveStatus("error");
+        toast.error("Auto-save failed", {
+          description: res.error || "Click Retry to save your latest changes.",
+          action: {
+            label: "Retry",
+            onClick: () => void persistCloudDraftRef.current(),
+          },
+        });
       }
-    }, 800);
-
-    return () => clearTimeout(timer);
+    } catch {
+      setSaveStatus("error");
+      toast.error("Auto-save failed", {
+        description: "Network issue while saving. Click Retry to sync.",
+        action: {
+          label: "Retry",
+          onClick: () => void persistCloudDraftRef.current(),
+        },
+      });
+    }
   }, [
     mode,
     resumeId,
-    isHydrated,
     title,
     templateId,
     accentColor,
@@ -185,6 +193,28 @@ export function ResumeEditorWorkspace({
     atsFeedback,
     data,
   ]);
+
+  useEffect(() => {
+    persistCloudDraftRef.current = persistCloudDraft;
+  }, [persistCloudDraft]);
+
+  // Debounced auto-save (800ms) to Supabase in Cloud Mode (guarded by isHydrated)
+  const isFirstCloudRender = useRef(true);
+  useEffect(() => {
+    if (mode !== "cloud" || !resumeId || !isHydrated) return;
+
+    if (isFirstCloudRender.current) {
+      isFirstCloudRender.current = false;
+      return;
+    }
+
+    setSaveStatus("saving");
+    const timer = setTimeout(() => {
+      void persistCloudDraft();
+    }, 800);
+
+    return () => clearTimeout(timer);
+  }, [mode, resumeId, isHydrated, persistCloudDraft]);
 
   const activeTemplate = getTemplateFromRegistry(templateId);
 
@@ -332,7 +362,12 @@ export function ResumeEditorWorkspace({
             </span>
 
             {/* Auto-Save Status Pill */}
-            <span className="hidden items-center gap-1 rounded-full border border-zinc-200/80 bg-white px-2.5 py-0.5 text-[11px] font-medium text-zinc-600 sm:inline-flex dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+            <span
+              className={cn(
+                "items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white px-2.5 py-0.5 text-[11px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300",
+                saveStatus === "error" ? "inline-flex" : "hidden sm:inline-flex"
+              )}
+            >
               {saveStatus === "saving" ? (
                 <>
                   <Loader2 className="h-3 w-3 animate-spin text-[#4F46E5]" />
@@ -344,7 +379,19 @@ export function ResumeEditorWorkspace({
                   Saved
                 </>
               ) : saveStatus === "error" ? (
-                <span className="text-red-500">Save failed</span>
+                <>
+                  <span className="text-red-600 dark:text-red-400">
+                    Save failed
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void persistCloudDraft()}
+                    className="inline-flex cursor-pointer items-center gap-0.5 rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-700 hover:bg-red-100 dark:bg-red-950/60 dark:text-red-300"
+                  >
+                    <RefreshCw className="h-2.5 w-2.5" />
+                    Retry
+                  </button>
+                </>
               ) : (
                 <>
                   <Cloud className="h-3 w-3 text-zinc-400" />
@@ -544,20 +591,11 @@ export function ResumeEditorWorkspace({
                   </PopoverContent>
                 </Popover>
 
-                {mode === "cloud" ? (
-                  <DownloadPdfButton
-                    data={data}
-                    templateId={templateId}
-                    accentColor={accentColor}
-                  />
-                ) : (
-                  <GuestActionGate>
-                    <ShimmerButton size="sm" className="h-9 rounded-lg px-3.5">
-                      <Download className="h-3.5 w-3.5" />
-                      Download PDF
-                    </ShimmerButton>
-                  </GuestActionGate>
-                )}
+                <DownloadPdfButton
+                  data={data}
+                  templateId={templateId}
+                  accentColor={accentColor}
+                />
               </div>
             </div>
 

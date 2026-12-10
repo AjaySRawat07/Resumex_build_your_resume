@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import {
@@ -77,19 +77,24 @@ export function TemplateShowcaseGrid({
     setAccentColor,
   } = useGuestResumeStore();
 
-  const [activeCategory, setActiveCategory] = useState<TemplateGalleryCategory>(
-    () => resolveCategoryParam(categoryQuery, categories)
-  );
+  const [categorySelection, setCategorySelection] = useState<{
+    query: string | null;
+    category: TemplateGalleryCategory;
+  }>(() => ({
+    query: categoryQuery,
+    category: resolveCategoryParam(categoryQuery, categories),
+  }));
+  const activeCategory =
+    categorySelection.query === categoryQuery
+      ? categorySelection.category
+      : resolveCategoryParam(categoryQuery, categories);
+  const setActiveCategory = (category: TemplateGalleryCategory) => {
+    setCategorySelection({ query: categoryQuery, category });
+  };
   const [accentOverride, setAccentOverride] = useState<string | null>(null);
   const [previewTemplate, setPreviewTemplate] =
     useState<TemplatePresetConfig | null>(null);
   const [zoomPercent, setZoomPercent] = useState(100);
-
-  useEffect(() => {
-    if (categoryQuery) {
-      setActiveCategory(resolveCategoryParam(categoryQuery, categories));
-    }
-  }, [categoryQuery, categories]);
 
   const activeCanonicalId = getTemplateFromRegistry(templateId).id;
   const recommended = getOnboardingRecommendation(goal, experienceLevel);

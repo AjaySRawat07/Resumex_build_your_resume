@@ -84,21 +84,22 @@ Shared First Load JS across all routes: **`317 kB`** (`Middleware: 103 kB`).
 
 ## 4. `npm audit` Dependency Vulnerabilities
 
-| Severity | Before (Phase 0) | After (Phase 2) |
-| --- | :---: | :---: |
-| Critical | `0` | _Pending_ |
-| High | `5` | _Pending_ |
-| Moderate | `1` | _Pending_ |
-| Low | `0` | _Pending_ |
-| **Total** | **`6`** | _Pending_ |
+| Severity | Before (Phase 0) | After (Phase 2 — All) | After (Phase 2 — Runtime) |
+| --- | :---: | :---: | :---: |
+| Critical | `0` | `0` | `0` |
+| High | `5` | `3` (CLI dev-only exception) | `0` |
+| Moderate | `1` | `18` (Jest dev-only exception) | `0` |
+| Low | `0` | `0` | `0` |
+| **Total** | **`6`** | **`21`** (all dev/CLI-only) | **`0`** |
 
-Affected packages (`Before`):
-- `@prisma/config` (`high`, `>=6.13.0-dev.1`)
-- `deepmerge-ts` (`high`, `<8.0.0` — `GHSA-ggr8-5vv4-36mx`)
-- `effect` (`high`, `<=3.22.0` — `GHSA-7589-6fvf-x4pw`)
-- `prisma` (`high`, `6.13.0-dev.1 - 7.10.0`)
-- `postcss` (`high`, `<=8.5.22` — `GHSA-qx2v-qp2m-jg93`, `GHSA-6g55-p6wh-862q`, `GHSA-fxqj-rqcc-2cmp`, `GHSA-r28c-9q8g-f849`)
-- `next` (`moderate`, `9.3.4-canary.0 - 16.3.0-preview.10`, transitive via bundled `postcss`)
+Affected packages (`Before` — resolved in Phase 2):
+- `next` (`moderate` via `postcss`) → **Resolved** (`next@16.5.1`)
+- `postcss` (`high`) → **Resolved** (`next@16.5.1`)
+- `deepmerge-ts` (`high` via Prisma 6) → **Resolved** (`prisma@7.10.1`)
+
+Documented upstream dev/CLI-only exceptions (`After Phase 2`, never bundled into Next.js server or browser runtime):
+- `prisma@7.10.1` (CLI `devDependency`) → `@prisma/config@7.10.1` → `effect@3.20.0` (`GHSA-7589-6fvf-x4pw`, ReDoS in `Schema.TemplateLiteral`, `3 high` audit entries). Waiting on upstream Prisma release adopting `effect >= 3.22.1`.
+- `jest@30.5.2` (test runner `devDependency`) → `glob` / `minimatch` (`18 moderate` audit entries). Waiting on upstream Jest release updating `glob`/`minimatch`.
 
 ---
 

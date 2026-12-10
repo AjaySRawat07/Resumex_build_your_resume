@@ -62,38 +62,3 @@ export async function uploadResumeFile({
 
   return data;
 }
-
-/**
- * Generates a short-lived signed URL for reading a private file from `resume-uploads`.
- */
-export async function createResumeSignedUrl(
-  path: string,
-  expiresInSeconds = 3600
-) {
-  const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase.storage
-    .from(RESUME_UPLOADS_BUCKET)
-    .createSignedUrl(path, expiresInSeconds);
-
-  if (error || !data?.signedUrl) {
-    throw new Error(
-      `Failed to generate signed URL: ${error?.message ?? "Unknown error"}`
-    );
-  }
-
-  return data.signedUrl;
-}
-
-/**
- * Deletes a file from the private `resume-uploads` bucket.
- */
-export async function deleteResumeFile(path: string) {
-  const supabase = getSupabaseAdmin();
-  const { error } = await supabase.storage
-    .from(RESUME_UPLOADS_BUCKET)
-    .remove([path]);
-
-  if (error) {
-    throw new Error(`Failed to delete resume file: ${error.message}`);
-  }
-}

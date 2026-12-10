@@ -2,12 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@clerk/nextjs/server";
-import type { Prisma } from "@prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
 import { z } from "zod";
 import { prisma } from "@/server/db/prisma";
 import {
   PERSONA_SEEDS,
   resumeDataInputSchema,
+  strictAtsFeedbackSchema,
   type ResumeData,
 } from "@/types/resume";
 
@@ -32,7 +33,7 @@ const updateResumePatchSchema = z.object({
   companyName: z.string().optional(),
   jobDescription: z.string().optional(),
   atsScore: z.number().int().min(0).max(100).nullable().optional(),
-  atsFeedback: z.unknown().nullable().optional(),
+  atsFeedback: strictAtsFeedbackSchema.nullable().optional(),
   content: resumeDataInputSchema.optional(),
 });
 
@@ -48,7 +49,7 @@ const createFromParsedInputSchema = z.object({
   accentColor: z.string().min(1).default("#334155"),
   jobDescription: z.string().optional().default(""),
   atsScore: z.number().int().min(0).max(100).optional(),
-  atsFeedback: z.unknown().optional(),
+  atsFeedback: strictAtsFeedbackSchema.optional(),
   resumeData: resumeDataInputSchema,
 });
 

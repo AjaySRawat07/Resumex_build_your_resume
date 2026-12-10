@@ -22,7 +22,7 @@ interface DownloadPdfButtonProps {
 
 export function DownloadPdfButton({
   data,
-  templateId = "harvard-ats",
+  templateId = "white-minimalist-timeline",
   accentColor = "#4F46E5",
   fileName,
   label = "Download PDF",

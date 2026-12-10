@@ -11,6 +11,7 @@ import {
   USER_DAILY_AI_LIMIT,
 } from "@/server/ai/rateLimit";
 import { prisma } from "@/server/db/prisma";
+import { sanitizeServerError } from "@/server/security/sanitize-error";
 import { uploadResumeFile } from "@/server/supabase/admin";
 import {
   resumeDataInputSchema,
@@ -484,13 +485,10 @@ export async function POST(request: Request) {
       atsReport,
     });
   } catch (err) {
-    console.error("parse-resume failed:", err instanceof Error ? err.message : "unknown");
-    return NextResponse.json(
-      {
-        error:
-          "Unable to analyze your PDF right now. Ensure the PDF contains selectable text or clean formatting and try again.",
-      },
-      { status: 500 }
+    const safeMessage = sanitizeServerError(
+      err,
+      "Unable to analyze your PDF right now. Ensure the PDF contains selectable text or clean formatting and try again."
     );
+    return NextResponse.json({ error: safeMessage }, { status: 500 });
   }
 }

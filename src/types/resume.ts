@@ -1,76 +1,60 @@
 import { z } from "zod";
 
-export const themeConfigSchema = z.object({
-  accentColor: z.string().default("#4F46E5"),
-  fontFamily: z.enum(["sans", "serif", "mono"]).default("sans"),
-  density: z.enum(["compact", "comfortable"]).default("comfortable"),
+const DATA_IMAGE_URI_RE =
+  /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i;
+
+export const MAX_AVATAR_DATA_URI_LENGTH = 150_000;
+export const MAX_AVATAR_HTTPS_URL_LENGTH = 2048;
+
+export const avatarUrlSchema = z
+  .string()
+  .trim()
+  .refine(
+    (val) => {
+      if (val === "") return true;
+      if (DATA_IMAGE_URI_RE.test(val)) {
+        return val.length <= MAX_AVATAR_DATA_URI_LENGTH;
+      }
+      if (val.length > MAX_AVATAR_HTTPS_URL_LENGTH) return false;
+      try {
+        const parsed = new URL(val);
+        return parsed.protocol === "https:";
+      } catch {
+        return false;
+      }
+    },
+    {
+      message:
+        "Avatar must be a valid https:// URL or a PNG/JPG/WebP image under 110 KB.",
+    }
+  )
+  .transform((val) => (val === "" ? undefined : val))
+  .optional();
+
+export const strictAtsFeedbackSchema = z.object({
+  score: z.number().min(0).max(100),
+  keywordScore: z.number().min(0).max(100),
+  formattingScore: z.number().min(0).max(100),
+  impactScore: z.number().min(0).max(100),
+  matchedKeywords: z.array(z.string().max(80)).max(50).optional(),
+  missingKeywords: z.array(z.string().max(80)).max(50),
+  fixes: z
+    .array(
+      z.object({
+        section: z.string().max(80),
+        issue: z.string().max(300),
+        suggestion: z.string().max(500),
+      })
+    )
+    .max(15)
+    .optional(),
+  actionableFixes: z.array(z.string().max(500)).max(15).optional(),
 });
 
-export type ThemeConfig = z.infer<typeof themeConfigSchema>;
-
-export const resumeProfileSchema = z.object({
-  fullName: z.string().default(""),
-  headline: z.string().default(""),
-  email: z.string().default(""),
-  phone: z.string().default(""),
-  location: z.string().default(""),
-  website: z.string().default(""),
-  linkedin: z.string().default(""),
-  github: z.string().default(""),
-});
-
-export const experienceItemSchema = z.object({
-  id: z.string(),
-  company: z.string(),
-  role: z.string(),
-  location: z.string().optional().default(""),
-  startDate: z.string(),
-  endDate: z.string().optional().default("Present"),
-  bullets: z.array(z.string()).default([]),
-});
-
-export const educationItemSchema = z.object({
-  id: z.string(),
-  institution: z.string(),
-  degree: z.string(),
-  field: z.string().optional().default(""),
-  startDate: z.string().optional().default(""),
-  endDate: z.string().optional().default(""),
-  gpa: z.string().optional().default(""),
-});
-
-export const projectItemSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  description: z.string().optional().default(""),
-  url: z.string().optional().default(""),
-  highlights: z.array(z.string()).default([]),
-});
-
-export const resumeContentSchema = z.object({
-  profile: resumeProfileSchema,
-  summary: z.string().default(""),
-  experience: z.array(experienceItemSchema).default([]),
-  education: z.array(educationItemSchema).default([]),
-  projects: z.array(projectItemSchema).default([]),
-  skills: z.array(z.string()).default([]),
-});
-
-export type ResumeContent = z.infer<typeof resumeContentSchema>;
-
-export const atsFeedbackSchema = z.object({
-  overallScore: z.number().min(0).max(100),
-  keywordMatch: z.number().min(0).max(100),
-  atsFormatting: z.number().min(0).max(100),
-  quantifiedImpact: z.number().min(0).max(100),
-  missingKeywords: z.array(z.string()).default([]),
-  actionableFixes: z.array(z.string()).default([]),
-});
-
-export type AtsFeedback = z.infer<typeof atsFeedbackSchema>;
+export type StrictAtsFeedback = z.infer<typeof strictAtsFeedbackSchema>;
 
 // =============================================================================
-// Phase 2 Shared ResumeData Model & Persona Seeds
+// Shared ResumeData Model & Fictional Demo Seeds
 // =============================================================================
 
 export type ResumeSectionKey =
@@ -155,7 +139,7 @@ export const resumeDataInputSchema = z.object({
     linkedin: z.string().max(240),
     github: z.string().max(240),
     portfolio: z.string().max(240),
-    avatarUrl: z.string().max(200_000).optional(),
+    avatarUrl: avatarUrlSchema,
   }),
   summary: z.string().max(2000),
   experience: z

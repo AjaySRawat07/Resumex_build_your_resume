@@ -1,4 +1,10 @@
+import {
+  NextResponse,
+  type NextFetchEvent,
+  type NextRequest,
+} from "next/server";
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { hasValidClerkPublishableKey } from "@/lib/clerk-config";
 
 const isPublicRoute = createRouteMatcher([
   "/",
@@ -21,7 +27,7 @@ const isProtectedRoute = createRouteMatcher([
   "/api/ai(.*)",
 ]);
 
-export default clerkMiddleware(async (auth, req) => {
+const clerkHandler = clerkMiddleware(async (auth, req) => {
   if (isPublicRoute(req)) {
     return;
   }
@@ -30,6 +36,20 @@ export default clerkMiddleware(async (auth, req) => {
     await auth.protect();
   }
 });
+
+export default function proxy(req: NextRequest, event: NextFetchEvent) {
+  if (hasValidClerkPublishableKey() && Boolean(process.env.CLERK_SECRET_KEY)) {
+    return clerkHandler(req, event);
+  }
+
+  if (isProtectedRoute(req)) {
+    const signInUrl = new URL("/sign-in", req.url);
+    signInUrl.searchParams.set("redirect_url", req.nextUrl.pathname);
+    return NextResponse.redirect(signInUrl);
+  }
+
+  return NextResponse.next();
+}
 
 export const config = {
   matcher: [

@@ -32,7 +32,6 @@ export function NumberTicker({
 
   useEffect(() => {
     if (shouldReduceMotion) {
-      setDisplayValue(value);
       return;
     }
 
@@ -48,10 +47,11 @@ export function NumberTicker({
     return () => controls.stop();
   }, [value, startValue, duration, delay, shouldReduceMotion]);
 
+  const effectiveValue = shouldReduceMotion ? value : displayValue;
   const formatted = Intl.NumberFormat("en-US", {
     minimumFractionDigits: decimalPlaces,
     maximumFractionDigits: decimalPlaces,
-  }).format(Number(displayValue.toFixed(decimalPlaces)));
+  }).format(Number(effectiveValue.toFixed(decimalPlaces)));
 
   return (
     <span className={cn("font-mono tabular-nums", className)}>
