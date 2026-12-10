@@ -77,6 +77,76 @@ export type ResumeSectionKey =
   | "education"
   | "skills";
 
+export const ALL_RESUME_SECTIONS: readonly ResumeSectionKey[] = [
+  "summary",
+  "experience",
+  "projects",
+  "education",
+  "skills",
+] as const;
+
+export type DesignFontPairing = "template" | "sans" | "serif" | "editorial";
+export type DesignFontSize = "compact" | "default" | "large";
+export type DesignSpacing = "compact" | "default" | "relaxed";
+export type DesignMargins = "narrow" | "default" | "wide";
+
+export interface ResumeDesignConfig {
+  accentColor?: string;
+  fontPairing: DesignFontPairing;
+  fontSize: DesignFontSize;
+  spacing: DesignSpacing;
+  margins: DesignMargins;
+  hiddenSections: ResumeSectionKey[];
+}
+
+export const DEFAULT_RESUME_DESIGN: ResumeDesignConfig = {
+  fontPairing: "template",
+  fontSize: "default",
+  spacing: "default",
+  margins: "default",
+  hiddenSections: [],
+};
+
+const HEX_COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
+
+export const resumeSectionKeySchema = z.enum([
+  "summary",
+  "experience",
+  "projects",
+  "education",
+  "skills",
+]);
+
+export const resumeDesignConfigSchema = z.object({
+  accentColor: z.string().regex(HEX_COLOR_PATTERN).optional(),
+  fontPairing: z
+    .enum(["template", "sans", "serif", "editorial"])
+    .default("template"),
+  fontSize: z.enum(["compact", "default", "large"]).default("default"),
+  spacing: z.enum(["compact", "default", "relaxed"]).default("default"),
+  margins: z.enum(["narrow", "default", "wide"]).default("default"),
+  hiddenSections: z.array(resumeSectionKeySchema).max(5).default([]),
+});
+
+export function normalizeResumeDesign(
+  raw: unknown,
+  fallbackAccent?: string
+): ResumeDesignConfig {
+  const parsed = resumeDesignConfigSchema.safeParse(raw ?? {});
+  if (parsed.success) {
+    const uniqueHidden = Array.from(new Set(parsed.data.hiddenSections));
+    return {
+      ...parsed.data,
+      accentColor: parsed.data.accentColor ?? fallbackAccent,
+      hiddenSections: uniqueHidden,
+    };
+  }
+  return {
+    ...DEFAULT_RESUME_DESIGN,
+    accentColor: fallbackAccent,
+  };
+}
+
 export type OnboardingGoal =
   | "next-job"
   | "first-job"

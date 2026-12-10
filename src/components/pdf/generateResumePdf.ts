@@ -2,7 +2,7 @@
 
 import React from "react";
 import type { DocumentProps } from "@react-pdf/renderer";
-import type { ResumeData } from "@/types/resume";
+import type { ResumeData, ResumeDesignConfig } from "@/types/resume";
 
 export function buildResumixPdfFilename(fullName?: string): string {
   const safeBase = (fullName ?? "")
@@ -16,13 +16,15 @@ export function buildResumixPdfFilename(fullName?: string): string {
 
 export async function downloadResumePdf({
   data,
-  templateId = "harvard-ats",
-  accentColor = "#4F46E5",
+  templateId = "white-minimalist-timeline",
+  accentColor = "#334155",
+  designConfig,
   fileName,
 }: {
   data: ResumeData;
   templateId?: string;
   accentColor?: string;
+  designConfig?: Partial<ResumeDesignConfig> | null;
   fileName?: string;
 }): Promise<string> {
   const [{ pdf }, { ResumePdfDocument }] = await Promise.all([
@@ -34,6 +36,7 @@ export async function downloadResumePdf({
     data,
     templateId,
     accentColor,
+    designConfig,
   }) as unknown as React.ReactElement<DocumentProps>;
 
   const blob = await pdf(docElement).toBlob();

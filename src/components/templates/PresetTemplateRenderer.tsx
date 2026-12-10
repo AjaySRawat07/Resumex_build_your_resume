@@ -1,4 +1,8 @@
-import type { ResumeData } from "@/types/resume";
+import type { ResumeData, ResumeDesignConfig } from "@/types/resume";
+import {
+  filterResumeDataForDesign,
+  resolveDesignMetrics,
+} from "./design-tokens";
 import {
   DeveloperCompactEngine,
   InfographicCleanEngine,
@@ -17,49 +21,116 @@ interface PresetTemplateRendererProps {
   preset: TemplatePresetConfig;
   data: ResumeData;
   accentColor?: string | null;
+  designConfig?: Partial<ResumeDesignConfig> | null;
 }
 
 /**
  * Renders any of the 20 TEMPLATE_REGISTRY presets through its designated
  * composable layout engine cleanly at A4 proportions (794x1123px).
+ * When `designConfig` is omitted or at default values, renders identically to baseline.
  */
 export function PresetTemplateRenderer({
   preset,
   data,
   accentColor,
+  designConfig,
 }: PresetTemplateRendererProps) {
-  const palette = resolveEffectivePalette(preset, accentColor);
+  const palette = resolveEffectivePalette(
+    preset,
+    accentColor ?? designConfig?.accentColor
+  );
+  const filteredData = filterResumeDataForDesign(data, designConfig);
+  const metrics = resolveDesignMetrics(preset, designConfig);
 
+  let rendered: React.ReactNode;
   switch (preset.layoutEngine) {
     case "SingleClassicEngine":
-      return (
-        <SingleClassicEngine data={data} preset={preset} palette={palette} />
+      rendered = (
+        <SingleClassicEngine
+          data={filteredData}
+          preset={preset}
+          palette={palette}
+        />
       );
+      break;
     case "LeftSidebarEngine":
-      return <LeftSidebarEngine data={data} preset={preset} palette={palette} />;
+      rendered = (
+        <LeftSidebarEngine
+          data={filteredData}
+          preset={preset}
+          palette={palette}
+        />
+      );
+      break;
     case "TopBannerDualEngine":
-      return (
-        <TopBannerDualEngine data={data} preset={preset} palette={palette} />
+      rendered = (
+        <TopBannerDualEngine
+          data={filteredData}
+          preset={preset}
+          palette={palette}
+        />
       );
+      break;
     case "SplitTimelineEngine":
-      return (
-        <SplitTimelineEngine data={data} preset={preset} palette={palette} />
+      rendered = (
+        <SplitTimelineEngine
+          data={filteredData}
+          preset={preset}
+          palette={palette}
+        />
       );
+      break;
     case "ColorBlockSplitEngine":
-      return (
-        <ColorBlockSplitEngine data={data} preset={preset} palette={palette} />
+      rendered = (
+        <ColorBlockSplitEngine
+          data={filteredData}
+          preset={preset}
+          palette={palette}
+        />
       );
+      break;
     case "DeveloperCompactEngine":
-      return (
-        <DeveloperCompactEngine data={data} preset={preset} palette={palette} />
+      rendered = (
+        <DeveloperCompactEngine
+          data={filteredData}
+          preset={preset}
+          palette={palette}
+        />
       );
+      break;
     case "InfographicCleanEngine":
-      return (
-        <InfographicCleanEngine data={data} preset={preset} palette={palette} />
+      rendered = (
+        <InfographicCleanEngine
+          data={filteredData}
+          preset={preset}
+          palette={palette}
+        />
       );
+      break;
     case "FramedHeaderBoxEngine":
-      return (
-        <FramedHeaderBoxEngine data={data} preset={preset} palette={palette} />
+      rendered = (
+        <FramedHeaderBoxEngine
+          data={filteredData}
+          preset={preset}
+          palette={palette}
+        />
       );
+      break;
   }
+
+  if (metrics.isDefaultVisual) {
+    return <>{rendered}</>;
+  }
+
+  return (
+    <div
+      className="resumix-a4-canvas"
+      data-font-pairing={metrics.fontPairing}
+      data-font-size={metrics.fontSize}
+      data-spacing={metrics.spacing}
+      data-margins={metrics.margins}
+    >
+      {rendered}
+    </div>
+  );
 }

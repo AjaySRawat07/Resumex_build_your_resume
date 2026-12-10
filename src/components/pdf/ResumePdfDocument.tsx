@@ -7,18 +7,36 @@ import {
   Text,
   View,
 } from "@react-pdf/renderer";
+import {
+  filterResumeDataForDesign,
+  resolveDesignMetrics,
+  type ResolvedDesignMetrics,
+} from "@/components/templates/design-tokens";
 import { getTemplateFromRegistry } from "@/components/templates/registry";
 import {
   resolveEffectivePalette,
   type TemplatePalette,
   type TemplatePresetConfig,
 } from "@/components/templates/types";
-import type { ResumeData, ResumeSectionKey } from "@/types/resume";
+import type {
+  ResumeData,
+  ResumeDesignConfig,
+  ResumeSectionKey,
+} from "@/types/resume";
 
 export interface ResumePdfDocumentProps {
   data: ResumeData;
   templateId?: string;
   accentColor?: string;
+  designConfig?: Partial<ResumeDesignConfig> | null;
+}
+
+function scaleValue(base: number, factor: number): number {
+  return Number((base * factor).toFixed(2));
+}
+
+function addDelta(base: number, delta: number): number {
+  return Number((base + delta).toFixed(2));
 }
 
 function collectContacts(data: ResumeData): string[] {
@@ -152,24 +170,38 @@ function renderChronologySection(
   palette: TemplatePalette,
   fontRegular: string,
   fontBold: string,
-  showTimeline = false
+  showTimeline = false,
+  metrics?: ResolvedDesignMetrics
 ) {
   const accent = palette.primary;
+  const fScale = metrics?.fontScale ?? 1;
+  const sScale = metrics?.spacingScale ?? 1;
+  const lhDelta = metrics?.lineHeightDelta ?? 0;
+  const fontHeading = metrics?.pdfHeadingBold ?? fontBold;
+  const sectionStyle = { marginBottom: scaleValue(11, sScale) };
+  const itemStyle = { marginBottom: scaleValue(8, sScale) };
+  const bulletTextStyle = {
+    flex: 1,
+    fontFamily: fontRegular,
+    fontSize: scaleValue(8.8, fScale),
+    lineHeight: addDelta(1.38, lhDelta),
+    color: palette.text,
+  };
 
   if (key === "summary" && data.summary) {
     return (
-      <View key="summary" style={styles.section}>
+      <View key="summary" style={sectionStyle}>
         <Text
           style={{
-            fontFamily: fontBold,
-            fontSize: 9,
+            fontFamily: fontHeading,
+            fontSize: scaleValue(9, fScale),
             textTransform: "uppercase",
             letterSpacing: 1.1,
             color: accent,
             borderBottomWidth: 0.75,
             borderBottomColor: "#E2E8F0",
             paddingBottom: 2.5,
-            marginBottom: 4.5,
+            marginBottom: scaleValue(4.5, sScale),
           }}
         >
           Profile
@@ -177,9 +209,9 @@ function renderChronologySection(
         <Text
           style={{
             fontFamily: fontRegular,
-            fontSize: 9,
+            fontSize: scaleValue(9, fScale),
             color: palette.text,
-            lineHeight: 1.44,
+            lineHeight: addDelta(1.44, lhDelta),
           }}
         >
           {data.summary}
@@ -190,18 +222,18 @@ function renderChronologySection(
 
   if (key === "experience" && data.experience.length > 0) {
     return (
-      <View key="experience" style={styles.section}>
+      <View key="experience" style={sectionStyle}>
         <Text
           style={{
-            fontFamily: fontBold,
-            fontSize: 9,
+            fontFamily: fontHeading,
+            fontSize: scaleValue(9, fScale),
             textTransform: "uppercase",
             letterSpacing: 1.1,
             color: accent,
             borderBottomWidth: 0.75,
             borderBottomColor: "#E2E8F0",
             paddingBottom: 2.5,
-            marginBottom: 6,
+            marginBottom: scaleValue(6, sScale),
           }}
         >
           Work Experience
@@ -218,15 +250,23 @@ function renderChronologySection(
           }
         >
           {data.experience.map((exp) => (
-            <View key={exp.id} wrap={false} style={styles.itemBlock}>
+            <View key={exp.id} wrap={false} style={itemStyle}>
               <View style={styles.rowBetween}>
                 <Text
-                  style={{ fontFamily: fontBold, fontSize: 9.8, color: "#0F172A" }}
+                  style={{
+                    fontFamily: fontBold,
+                    fontSize: scaleValue(9.8, fScale),
+                    color: "#0F172A",
+                  }}
                 >
                   {exp.role}
                 </Text>
                 <Text
-                  style={{ fontFamily: "Courier", fontSize: 8, color: "#64748B" }}
+                  style={{
+                    fontFamily: "Courier",
+                    fontSize: scaleValue(8, fScale),
+                    color: "#64748B",
+                  }}
                 >
                   {[exp.startDate, exp.endDate].filter(Boolean).join(" – ")}
                 </Text>
@@ -234,24 +274,24 @@ function renderChronologySection(
               <Text
                 style={{
                   fontFamily: fontBold,
-                  fontSize: 8.6,
+                  fontSize: scaleValue(8.6, fScale),
                   color: "#64748B",
-                  marginBottom: 2.5,
+                  marginBottom: scaleValue(2.5, sScale),
                 }}
               >
                 {[exp.company, exp.location].filter(Boolean).join(" · ")}
               </Text>
               {exp.bullets.map((b, i) => (
                 <View key={i} style={styles.bulletRow}>
-                  <Text style={[styles.bulletMark, { color: accent }]}>•</Text>
                   <Text
                     style={[
-                      styles.bulletText,
-                      { fontFamily: fontRegular, color: palette.text },
+                      styles.bulletMark,
+                      { color: accent, fontSize: scaleValue(8.8, fScale) },
                     ]}
                   >
-                    {b}
+                    •
                   </Text>
+                  <Text style={bulletTextStyle}>{b}</Text>
                 </View>
               ))}
             </View>
@@ -263,47 +303,57 @@ function renderChronologySection(
 
   if (key === "projects" && data.projects.length > 0) {
     return (
-      <View key="projects" style={styles.section}>
+      <View key="projects" style={sectionStyle}>
         <Text
           style={{
-            fontFamily: fontBold,
-            fontSize: 9,
+            fontFamily: fontHeading,
+            fontSize: scaleValue(9, fScale),
             textTransform: "uppercase",
             letterSpacing: 1.1,
             color: accent,
             borderBottomWidth: 0.75,
             borderBottomColor: "#E2E8F0",
             paddingBottom: 2.5,
-            marginBottom: 5.5,
+            marginBottom: scaleValue(5.5, sScale),
           }}
         >
           Projects
         </Text>
         {data.projects.map((proj) => (
-          <View key={proj.id} wrap={false} style={styles.itemBlock}>
+          <View key={proj.id} wrap={false} style={itemStyle}>
             <View style={styles.rowBetween}>
               <Text
-                style={{ fontFamily: fontBold, fontSize: 9.5, color: "#0F172A" }}
+                style={{
+                  fontFamily: fontBold,
+                  fontSize: scaleValue(9.5, fScale),
+                  color: "#0F172A",
+                }}
               >
                 {proj.name}
               </Text>
               {proj.techStack ? (
-                <Text style={{ fontFamily: fontBold, fontSize: 8, color: accent }}>
+                <Text
+                  style={{
+                    fontFamily: fontBold,
+                    fontSize: scaleValue(8, fScale),
+                    color: accent,
+                  }}
+                >
                   {proj.techStack}
                 </Text>
               ) : null}
             </View>
             {proj.bullets.slice(0, 2).map((b, i) => (
               <View key={i} style={styles.bulletRow}>
-                <Text style={[styles.bulletMark, { color: accent }]}>•</Text>
                 <Text
                   style={[
-                    styles.bulletText,
-                    { fontFamily: fontRegular, color: palette.text },
+                    styles.bulletMark,
+                    { color: accent, fontSize: scaleValue(8.8, fScale) },
                   ]}
                 >
-                  {b}
+                  •
                 </Text>
+                <Text style={bulletTextStyle}>{b}</Text>
               </View>
             ))}
           </View>
@@ -314,36 +364,56 @@ function renderChronologySection(
 
   if (key === "education" && data.education.length > 0) {
     return (
-      <View key="education" style={styles.section}>
+      <View key="education" style={sectionStyle}>
         <Text
           style={{
-            fontFamily: fontBold,
-            fontSize: 9,
+            fontFamily: fontHeading,
+            fontSize: scaleValue(9, fScale),
             textTransform: "uppercase",
             letterSpacing: 1.1,
             color: accent,
             borderBottomWidth: 0.75,
             borderBottomColor: "#E2E8F0",
             paddingBottom: 2.5,
-            marginBottom: 5,
+            marginBottom: scaleValue(5, sScale),
           }}
         >
           Education
         </Text>
         {data.education.map((edu) => (
-          <View key={edu.id} wrap={false} style={{ marginBottom: 4.5 }}>
+          <View
+            key={edu.id}
+            wrap={false}
+            style={{ marginBottom: scaleValue(4.5, sScale) }}
+          >
             <View style={styles.rowBetween}>
               <Text
-                style={{ fontFamily: fontBold, fontSize: 9.4, color: "#0F172A" }}
+                style={{
+                  fontFamily: fontBold,
+                  fontSize: scaleValue(9.4, fScale),
+                  color: "#0F172A",
+                }}
               >
                 {edu.degree}
                 {edu.field ? ` · ${edu.field}` : ""}
               </Text>
-              <Text style={{ fontFamily: "Courier", fontSize: 8, color: "#64748B" }}>
+              <Text
+                style={{
+                  fontFamily: "Courier",
+                  fontSize: scaleValue(8, fScale),
+                  color: "#64748B",
+                }}
+              >
                 {[edu.startDate, edu.endDate].filter(Boolean).join(" – ")}
               </Text>
             </View>
-            <Text style={{ fontFamily: fontRegular, fontSize: 8.6, color: "#475569" }}>
+            <Text
+              style={{
+                fontFamily: fontRegular,
+                fontSize: scaleValue(8.6, fScale),
+                color: "#475569",
+              }}
+            >
               {edu.institution}
               {edu.gpa ? ` · GPA ${edu.gpa}` : ""}
             </Text>
@@ -426,14 +496,17 @@ function PdfSingleColumnPage({
   data,
   preset,
   palette,
+  metrics,
 }: {
   data: ResumeData;
   preset: TemplatePresetConfig;
   palette: TemplatePalette;
+  metrics: ResolvedDesignMetrics;
 }) {
   const isSerif = preset.typography === "serif";
-  const fontRegular = isSerif ? "Times-Roman" : "Helvetica";
-  const fontBold = isSerif ? "Times-Bold" : "Helvetica-Bold";
+  const fontRegular = metrics.pdfBodyRegular;
+  const fontBold = metrics.pdfBodyBold;
+  const fontHeading = metrics.pdfHeadingBold;
   const contacts = collectContacts(data);
 
   const isDev = preset.layoutEngine === "DeveloperCompactEngine";
@@ -450,11 +523,11 @@ function PdfSingleColumnPage({
         backgroundColor: "#FFFFFF",
         color: palette.text,
         fontFamily: fontRegular,
-        fontSize: 9.2,
-        paddingTop: 32,
-        paddingBottom: 30,
-        paddingHorizontal: 36,
-        lineHeight: 1.4,
+        fontSize: scaleValue(9.2, metrics.fontScale),
+        paddingTop: scaleValue(32, metrics.marginScale),
+        paddingBottom: scaleValue(30, metrics.marginScale),
+        paddingHorizontal: scaleValue(36, metrics.marginScale),
+        lineHeight: addDelta(1.4, metrics.lineHeightDelta),
       }}
     >
       {/* Header */}
@@ -462,19 +535,25 @@ function PdfSingleColumnPage({
         style={{
           borderBottomWidth: isSerif || isDev ? 1.5 : 1,
           borderBottomColor: isInfographic ? "#E2E8F0" : palette.primary,
-          paddingBottom: 9,
-          marginBottom: 12,
+          paddingBottom: scaleValue(9, metrics.spacingScale),
+          marginBottom: scaleValue(12, metrics.spacingScale),
           alignItems: isSerif ? "center" : "flex-start",
         }}
       >
-        <Text style={{ fontFamily: fontBold, fontSize: 20, color: "#0F172A" }}>
+        <Text
+          style={{
+            fontFamily: fontHeading,
+            fontSize: scaleValue(20, metrics.fontScale),
+            color: "#0F172A",
+          }}
+        >
           {data.personalInfo.fullName || "Candidate Name"}
         </Text>
         {data.personalInfo.role ? (
           <Text
             style={{
               fontFamily: fontBold,
-              fontSize: 10.5,
+              fontSize: scaleValue(10.5, metrics.fontScale),
               color: palette.primary,
               marginTop: 2.5,
             }}
@@ -486,7 +565,7 @@ function PdfSingleColumnPage({
           <Text
             style={{
               fontFamily: isDev ? "Courier" : fontRegular,
-              fontSize: 8.2,
+              fontSize: scaleValue(8.2, metrics.fontScale),
               color: "#475569",
               marginTop: 4.5,
               textAlign: isSerif ? "center" : "left",
@@ -637,7 +716,8 @@ function PdfSingleColumnPage({
           palette,
           fontRegular,
           fontBold,
-          preset.showTimeline
+          preset.showTimeline,
+          metrics
         );
       })}
     </Page>
@@ -648,10 +728,12 @@ function PdfSidebarPage({
   data,
   preset,
   palette,
+  metrics,
 }: {
   data: ResumeData;
   preset: TemplatePresetConfig;
   palette: TemplatePalette;
+  metrics: ResolvedDesignMetrics;
 }) {
   const isColorBlock = preset.layoutEngine === "ColorBlockSplitEngine";
   const isDarkRail = Boolean(palette.sidebarText);
@@ -659,6 +741,9 @@ function PdfSidebarPage({
   const railMuted = isDarkRail ? "#CBD5E1" : "#64748B";
   const railHeading = isDarkRail ? "#FFFFFF" : palette.primary;
   const contacts = collectContacts(data);
+  const fontRegular = metrics.pdfBodyRegular;
+  const fontBold = metrics.pdfBodyBold;
+  const fontHeading = metrics.pdfHeadingBold;
 
   const mainOrder = isColorBlock
     ? orderKeys(data.sectionOrder, ["education", "experience", "projects"]).filter(
@@ -675,8 +760,8 @@ function PdfSidebarPage({
         flexDirection: "row",
         backgroundColor: palette.mainBg ?? "#FFFFFF",
         padding: 0,
-        fontFamily: "Helvetica",
-        lineHeight: 1.38,
+        fontFamily: fontRegular,
+        lineHeight: addDelta(1.38, metrics.lineHeightDelta),
       }}
     >
       {/* Sidebar */}
@@ -685,9 +770,9 @@ function PdfSidebarPage({
           width: "32%",
           backgroundColor: palette.sidebarBg,
           color: railText,
-          paddingTop: 28,
-          paddingBottom: 28,
-          paddingHorizontal: 18,
+          paddingTop: scaleValue(28, metrics.marginScale),
+          paddingBottom: scaleValue(28, metrics.marginScale),
+          paddingHorizontal: scaleValue(18, metrics.marginScale),
           minHeight: "100%",
         }}
       >
@@ -855,14 +940,19 @@ function PdfSidebarPage({
               paddingHorizontal: 24,
             }}
           >
-            <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 20 }}>
+            <Text
+              style={{
+                fontFamily: fontHeading,
+                fontSize: scaleValue(20, metrics.fontScale),
+              }}
+            >
               {data.personalInfo.fullName}
             </Text>
             {data.personalInfo.role ? (
               <Text
                 style={{
-                  fontFamily: "Helvetica-Bold",
-                  fontSize: 10,
+                  fontFamily: fontBold,
+                  fontSize: scaleValue(10, metrics.fontScale),
                   marginTop: 3,
                 }}
               >
@@ -874,9 +964,9 @@ function PdfSidebarPage({
 
         <View
           style={{
-            paddingTop: isColorBlock ? 20 : 28,
-            paddingBottom: 26,
-            paddingHorizontal: 24,
+            paddingTop: scaleValue(isColorBlock ? 20 : 28, metrics.marginScale),
+            paddingBottom: scaleValue(26, metrics.marginScale),
+            paddingHorizontal: scaleValue(24, metrics.marginScale),
           }}
         >
           {mainOrder.map((key) =>
@@ -884,9 +974,10 @@ function PdfSidebarPage({
               key,
               data,
               palette,
-              "Helvetica",
-              "Helvetica-Bold",
-              preset.showTimeline
+              fontRegular,
+              fontBold,
+              preset.showTimeline,
+              metrics
             )
           )}
         </View>
@@ -899,14 +990,16 @@ function PdfBannerOrFramedPage({
   data,
   preset,
   palette,
+  metrics,
 }: {
   data: ResumeData;
   preset: TemplatePresetConfig;
   palette: TemplatePalette;
+  metrics: ResolvedDesignMetrics;
 }) {
-  const isSerif = preset.typography === "serif";
-  const fontRegular = isSerif ? "Times-Roman" : "Helvetica";
-  const fontBold = isSerif ? "Times-Bold" : "Helvetica-Bold";
+  const fontRegular = metrics.pdfBodyRegular;
+  const fontBold = metrics.pdfBodyBold;
+  const fontHeading = metrics.pdfHeadingBold;
   const contacts = collectContacts(data);
 
   const isTopBanner = preset.layoutEngine === "TopBannerDualEngine";
@@ -938,8 +1031,8 @@ function PdfBannerOrFramedPage({
       style={{
         backgroundColor: "#FFFFFF",
         fontFamily: fontRegular,
-        padding: isTopBanner ? 0 : 24,
-        lineHeight: 1.38,
+        padding: isTopBanner ? 0 : scaleValue(24, metrics.marginScale),
+        lineHeight: addDelta(1.38, metrics.lineHeightDelta),
       }}
     >
       <View
@@ -947,7 +1040,7 @@ function PdfBannerOrFramedPage({
           flex: 1,
           borderWidth: isFramed ? 1.5 : 0,
           borderColor: palette.primary,
-          padding: isFramed ? 14 : 0,
+          padding: isFramed ? scaleValue(14, metrics.marginScale) : 0,
         }}
       >
         {/* Header Band / Box */}
@@ -955,8 +1048,14 @@ function PdfBannerOrFramedPage({
           style={{
             backgroundColor: palette.headerBg,
             color: bannerInk,
-            paddingVertical: isTopBanner ? 20 : 14,
-            paddingHorizontal: isTopBanner ? 26 : 16,
+            paddingVertical: scaleValue(
+              isTopBanner ? 20 : 14,
+              metrics.marginScale
+            ),
+            paddingHorizontal: scaleValue(
+              isTopBanner ? 26 : 16,
+              metrics.marginScale
+            ),
             borderRadius: isSplitTimeline ? 6 : 0,
             borderWidth: isFramed ? 1.5 : 0,
             borderColor: palette.primary,
@@ -986,8 +1085,8 @@ function PdfBannerOrFramedPage({
             <View style={{ alignItems: isSplitTimeline ? "center" : "flex-start" }}>
               <Text
                 style={{
-                  fontFamily: fontBold,
-                  fontSize: 18,
+                  fontFamily: fontHeading,
+                  fontSize: scaleValue(18, metrics.fontScale),
                   color: bannerInk,
                 }}
               >
@@ -997,7 +1096,7 @@ function PdfBannerOrFramedPage({
                 <Text
                   style={{
                     fontFamily: fontBold,
-                    fontSize: 9.5,
+                    fontSize: scaleValue(9.5, metrics.fontScale),
                     color: isTopBanner ? bannerInk : palette.primary,
                     marginTop: 2,
                   }}
@@ -1052,7 +1151,15 @@ function PdfBannerOrFramedPage({
           >
             {isTopBanner
               ? leftKeys.map((key) =>
-                  renderChronologySection(key, data, palette, fontRegular, fontBold)
+                  renderChronologySection(
+                    key,
+                    data,
+                    palette,
+                    fontRegular,
+                    fontBold,
+                    false,
+                    metrics
+                  )
                 )
               : null}
 
@@ -1108,7 +1215,9 @@ function PdfBannerOrFramedPage({
                   data,
                   palette,
                   fontRegular,
-                  fontBold
+                  fontBold,
+                  false,
+                  metrics
                 )
               : null}
           </View>
@@ -1116,10 +1225,15 @@ function PdfBannerOrFramedPage({
           <View
             style={{
               width: "67%",
-              paddingTop: isTopBanner ? 18 : 0,
-              paddingBottom: 16,
-              paddingLeft: isTopBanner ? 18 : 14,
-              paddingRight: isTopBanner ? 20 : 0,
+              paddingTop: isTopBanner ? scaleValue(18, metrics.marginScale) : 0,
+              paddingBottom: scaleValue(16, metrics.marginScale),
+              paddingLeft: scaleValue(
+                isTopBanner ? 18 : 14,
+                metrics.marginScale
+              ),
+              paddingRight: isTopBanner
+                ? scaleValue(20, metrics.marginScale)
+                : 0,
             }}
           >
             {(isSplitTimeline
@@ -1132,7 +1246,8 @@ function PdfBannerOrFramedPage({
                 palette,
                 fontRegular,
                 fontBold,
-                preset.showTimeline
+                preset.showTimeline,
+                metrics
               )
             )}
           </View>
@@ -1146,9 +1261,15 @@ export function ResumePdfDocument({
   data,
   templateId = "white-minimalist-timeline",
   accentColor,
+  designConfig,
 }: ResumePdfDocumentProps) {
   const preset = getTemplateFromRegistry(templateId);
-  const palette = resolveEffectivePalette(preset, accentColor);
+  const palette = resolveEffectivePalette(
+    preset,
+    accentColor ?? designConfig?.accentColor
+  );
+  const filteredData = filterResumeDataForDesign(data, designConfig);
+  const metrics = resolveDesignMetrics(preset, designConfig);
 
   const isSingleColumn =
     preset.layoutEngine === "SingleClassicEngine" ||
@@ -1161,16 +1282,31 @@ export function ResumePdfDocument({
 
   return (
     <Document
-      title={`${data.personalInfo.fullName || "Resume"} — Resumix`}
-      author={data.personalInfo.fullName || "Resumix"}
+      title={`${filteredData.personalInfo.fullName || "Resume"} — Resumix`}
+      author={filteredData.personalInfo.fullName || "Resumix"}
       creator="Resumix AI Resume Builder"
     >
       {isSingleColumn ? (
-        <PdfSingleColumnPage data={data} preset={preset} palette={palette} />
+        <PdfSingleColumnPage
+          data={filteredData}
+          preset={preset}
+          palette={palette}
+          metrics={metrics}
+        />
       ) : isLeftOrColorSplit ? (
-        <PdfSidebarPage data={data} preset={preset} palette={palette} />
+        <PdfSidebarPage
+          data={filteredData}
+          preset={preset}
+          palette={palette}
+          metrics={metrics}
+        />
       ) : (
-        <PdfBannerOrFramedPage data={data} preset={preset} palette={palette} />
+        <PdfBannerOrFramedPage
+          data={filteredData}
+          preset={preset}
+          palette={palette}
+          metrics={metrics}
+        />
       )}
     </Document>
   );

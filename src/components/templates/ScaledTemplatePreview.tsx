@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
-import type { ResumeData } from "@/types/resume";
+import type { ResumeData, ResumeDesignConfig } from "@/types/resume";
 import { PresetTemplateRenderer } from "@/components/templates/PresetTemplateRenderer";
 import { getTemplateFromRegistry } from "@/components/templates/registry";
 
@@ -13,6 +13,7 @@ interface ScaledTemplatePreviewProps {
   templateId: string;
   data: ResumeData;
   accentColor?: string | null;
+  designConfig?: Partial<ResumeDesignConfig> | null;
   initialScale?: number;
   className?: string;
 }
@@ -25,6 +26,7 @@ export function ScaledTemplatePreview({
   templateId,
   data,
   accentColor,
+  designConfig,
   initialScale = 0.34,
   className,
 }: ScaledTemplatePreviewProps) {
@@ -71,6 +73,7 @@ export function ScaledTemplatePreview({
           preset={entry}
           data={data}
           accentColor={accentColor}
+          designConfig={designConfig}
         />
       </div>
     </div>

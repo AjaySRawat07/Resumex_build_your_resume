@@ -187,6 +187,103 @@
   color-scheme: light;
 }
 
+/* Live per-resume Design Controls — zero selectors match when all controls are default */
+.resumix-a4-canvas[data-font-pairing="sans"] article {
+  font-family: var(--font-plus-jakarta), system-ui, sans-serif !important;
+}
+
+.resumix-a4-canvas[data-font-pairing="serif"] article {
+  font-family: var(--font-lora), Georgia, serif !important;
+}
+
+.resumix-a4-canvas[data-font-pairing="editorial"] article {
+  font-family: var(--font-plus-jakarta), system-ui, sans-serif !important;
+}
+
+.resumix-a4-canvas[data-font-pairing="editorial"] h1,
+.resumix-a4-canvas[data-font-pairing="editorial"] h2,
+.resumix-a4-canvas[data-font-pairing="editorial"] h3 {
+  font-family: var(--font-display), var(--font-lora), Georgia, serif !important;
+}
+
+.resumix-a4-canvas[data-font-size="compact"] h1 {
+  font-size: 21px !important;
+}
+
+.resumix-a4-canvas[data-font-size="compact"] h2,
+.resumix-a4-canvas[data-font-size="compact"] h3 {
+  font-size: 10px !important;
+}
+
+.resumix-a4-canvas[data-font-size="compact"] p,
+.resumix-a4-canvas[data-font-size="compact"] li {
+  font-size: 10.6px !important;
+}
+
+.resumix-a4-canvas[data-font-size="large"] h1 {
+  font-size: 28px !important;
+}
+
+.resumix-a4-canvas[data-font-size="large"] h2,
+.resumix-a4-canvas[data-font-size="large"] h3 {
+  font-size: 13px !important;
+}
+
+.resumix-a4-canvas[data-font-size="large"] p,
+.resumix-a4-canvas[data-font-size="large"] li {
+  font-size: 13px !important;
+}
+
+.resumix-a4-canvas[data-spacing="compact"] p,
+.resumix-a4-canvas[data-spacing="compact"] li {
+  line-height: 1.32 !important;
+}
+
+.resumix-a4-canvas[data-spacing="compact"] section + section {
+  margin-top: 10px !important;
+}
+
+.resumix-a4-canvas[data-spacing="relaxed"] p,
+.resumix-a4-canvas[data-spacing="relaxed"] li {
+  line-height: 1.66 !important;
+}
+
+.resumix-a4-canvas[data-spacing="relaxed"] section + section {
+  margin-top: 24px !important;
+}
+
+.resumix-a4-canvas[data-margins="narrow"] article[class*="px-"] {
+  padding-left: 24px !important;
+  padding-right: 24px !important;
+  padding-top: 22px !important;
+  padding-bottom: 22px !important;
+}
+
+.resumix-a4-canvas[data-margins="narrow"] article > aside,
+.resumix-a4-canvas[data-margins="narrow"] article > main,
+.resumix-a4-canvas[data-margins="narrow"] article > div[class*="px-"] {
+  padding-left: 18px !important;
+  padding-right: 18px !important;
+  padding-top: 20px !important;
+  padding-bottom: 20px !important;
+}
+
+.resumix-a4-canvas[data-margins="wide"] article[class*="px-"] {
+  padding-left: 52px !important;
+  padding-right: 52px !important;
+  padding-top: 46px !important;
+  padding-bottom: 46px !important;
+}
+
+.resumix-a4-canvas[data-margins="wide"] article > aside,
+.resumix-a4-canvas[data-margins="wide"] article > main,
+.resumix-a4-canvas[data-margins="wide"] article > div[class*="px-"] {
+  padding-left: 34px !important;
+  padding-right: 34px !important;
+  padding-top: 38px !important;
+  padding-bottom: 38px !important;
+}
+
 .font-display {
   font-family: var(--font-display);
 }

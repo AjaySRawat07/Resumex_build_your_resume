@@ -51,6 +51,7 @@ export function PublicShareView({ resume }: PublicShareViewProps) {
             data={resume.content}
             templateId={resume.templateId}
             accentColor={resume.accentColor}
+            designConfig={resume.designConfig}
             label="Download PDF"
           />
         </div>
@@ -61,6 +62,7 @@ export function PublicShareView({ resume }: PublicShareViewProps) {
           templateId={resume.templateId}
           data={resume.content}
           accentColor={resume.accentColor}
+          designConfig={resume.designConfig}
           initialScale={1}
         />
       </main>

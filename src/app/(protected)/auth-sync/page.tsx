@@ -7,7 +7,12 @@ import { Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { importGuestDraftAction } from "@/actions/resume";
 import { useGuestResumeStore } from "@/store/useGuestResumeStore";
-import { PERSONA_SEEDS, type ResumeData } from "@/types/resume";
+import {
+  normalizeResumeDesign,
+  PERSONA_SEEDS,
+  type ResumeData,
+  type ResumeDesignConfig,
+} from "@/types/resume";
 import { Button } from "@/components/ui/button";
 
 interface StoredDraftShape {
@@ -16,6 +21,7 @@ interface StoredDraftShape {
     jobDescription?: string;
     templateId?: string;
     accentColor?: string;
+    designConfig?: Partial<ResumeDesignConfig>;
     resumeData?: ResumeData;
   };
 }
@@ -56,11 +62,18 @@ export default function AuthSyncPage() {
       const candidateName =
         draftState.resumeData.personalInfo.fullName || "My Resume";
 
+      const resolvedAccent = draftState.accentColor || "#334155";
+      const resolvedDesign = normalizeResumeDesign(
+        draftState.designConfig,
+        resolvedAccent
+      );
+
       const result = await importGuestDraftAction({
         title: `${candidateName} — ${roleTitle}`,
         templateId: draftState.templateId || "white-minimalist-timeline",
         themeConfig: {
-          accentColor: draftState.accentColor || "#334155",
+          ...resolvedDesign,
+          accentColor: resolvedAccent,
         },
         targetRole: roleTitle,
         jobDescription: draftState.jobDescription || "",

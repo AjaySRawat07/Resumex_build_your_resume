@@ -4,13 +4,14 @@ import { useState } from "react";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import type { ResumeData } from "@/types/resume";
+import type { ResumeData, ResumeDesignConfig } from "@/types/resume";
 import { downloadResumePdf } from "./generateResumePdf";
 
 interface DownloadPdfButtonProps {
   data: ResumeData;
   templateId?: string;
   accentColor?: string;
+  designConfig?: Partial<ResumeDesignConfig> | null;
   fileName?: string;
   label?: string;
   variant?: "shimmer" | "outline" | "subtle";
@@ -22,6 +23,7 @@ export function DownloadPdfButton({
   data,
   templateId = "white-minimalist-timeline",
   accentColor = "#1E40AF",
+  designConfig,
   fileName,
   label = "Download PDF",
   variant = "shimmer",
@@ -38,6 +40,7 @@ export function DownloadPdfButton({
         data,
         templateId,
         accentColor,
+        designConfig,
         fileName,
       });
       toast.success("ATS-ready vector PDF downloaded", {

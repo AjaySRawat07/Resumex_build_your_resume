@@ -6,13 +6,16 @@ import type { Prisma } from "@/generated/prisma/client";
 import { z } from "zod";
 import { prisma } from "@/server/db/prisma";
 import {
+  normalizeResumeDesign,
   PERSONA_SEEDS,
   resumeDataInputSchema,
+  resumeDesignConfigSchema,
   strictAtsFeedbackSchema,
   type ResumeData,
+  type ResumeDesignConfig,
 } from "@/types/resume";
 
-const themeConfigInputSchema = z.object({
+const themeConfigInputSchema = resumeDesignConfigSchema.extend({
   accentColor: z.string().min(1),
 });
 
@@ -76,6 +79,7 @@ export interface SerializedResumeRecord {
   isPublic: boolean;
   templateId: string;
   accentColor: string;
+  designConfig: ResumeDesignConfig;
   targetRole: string;
   companyName: string;
   jobDescription: string;
@@ -91,6 +95,7 @@ export interface PublicResumeRecord {
   slug: string;
   templateId: string;
   accentColor: string;
+  designConfig: ResumeDesignConfig;
   targetRole: string;
   content: ResumeData;
   updatedAt: string;
@@ -123,6 +128,10 @@ function serializeRecord(row: {
   updatedAt: Date;
 }): SerializedResumeRecord {
   const themeParsed = themeConfigInputSchema.safeParse(row.themeConfig);
+  const accentColor = themeParsed.success
+    ? themeParsed.data.accentColor
+    : "#4F46E5";
+  const designConfig = normalizeResumeDesign(row.themeConfig, accentColor);
   return {
     id: row.id,
     userId: row.userId,
@@ -132,7 +141,8 @@ function serializeRecord(row: {
     slug: row.slug,
     isPublic: row.isPublic,
     templateId: row.templateId,
-    accentColor: themeParsed.success ? themeParsed.data.accentColor : "#4F46E5",
+    accentColor,
+    designConfig,
     targetRole: row.targetRole ?? "",
     companyName: row.companyName ?? "",
     jobDescription: row.jobDescription ?? "",
@@ -574,13 +584,17 @@ export async function getPublicResumeBySlugAction(
     if (!row || !row.slug) return null;
 
     const themeParsed = themeConfigInputSchema.safeParse(row.themeConfig);
+    const accentColor = themeParsed.success
+      ? themeParsed.data.accentColor
+      : "#4F46E5";
 
     return {
       id: row.id,
       title: row.title,
       slug: row.slug,
       templateId: row.templateId,
-      accentColor: themeParsed.success ? themeParsed.data.accentColor : "#4F46E5",
+      accentColor,
+      designConfig: normalizeResumeDesign(row.themeConfig, accentColor),
       targetRole: row.targetRole ?? "",
       content: normalizeResumeContent(row.content),
       updatedAt: row.updatedAt.toISOString(),

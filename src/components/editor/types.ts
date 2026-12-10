@@ -1,7 +1,11 @@
 import type { AtsAnalysisResult } from "@/actions/ai";
-import type { ResumeData, ResumeSectionKey } from "@/types/resume";
+import type {
+  ResumeData,
+  ResumeDesignConfig,
+  ResumeSectionKey,
+} from "@/types/resume";
 
-export type EditorTabMode = ResumeSectionKey | "profile" | "jd-match";
+export type EditorTabMode = ResumeSectionKey | "profile" | "jd-match" | "design";
 
 export type SaveStatus = "idle" | "saving" | "saved" | "error" | "local";
 
@@ -11,6 +15,7 @@ export interface ResumeEditorInitialProps {
   initialTitle: string;
   initialTemplateId: string;
   initialAccentColor: string;
+  initialDesignConfig?: ResumeDesignConfig;
   initialTargetRole: string;
   initialJobDescription: string;
   initialAtsScore: number | null;

@@ -15,6 +15,7 @@ import {
   Loader2,
   Redo2,
   RefreshCw,
+  SlidersHorizontal,
   Sparkles,
   Undo2,
   User,
@@ -36,7 +37,12 @@ import {
   type HistoryState,
 } from "@/lib/editor-history";
 import { useGuestResumeStore } from "@/store/useGuestResumeStore";
-import type { ResumeData } from "@/types/resume";
+import {
+  DEFAULT_RESUME_DESIGN,
+  normalizeResumeDesign,
+  type ResumeData,
+  type ResumeDesignConfig,
+} from "@/types/resume";
 import {
   GALLERY_ACCENT_SWATCHES,
   getTemplateFromRegistry,
@@ -55,6 +61,7 @@ import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { DownloadPdfButton } from "@/components/pdf/DownloadPdfButton";
 import { useClerkMounted } from "@/components/providers/AppProviders";
 import { ScoreRing } from "@/components/shared/ScoreRing";
+import { DesignControlsPanel } from "@/components/editor/DesignControlsPanel";
 import { GuestActionGate } from "@/components/editor/GuestActionGate";
 import { JobDescriptionMatchPanel } from "@/components/editor/JobDescriptionMatchPanel";
 import { SectionForms } from "@/components/editor/SectionForms";
@@ -77,6 +84,7 @@ interface EditorSnapshot {
   title: string;
   templateId: string;
   accentColor: string;
+  designConfig: ResumeDesignConfig;
   data: ResumeData;
 }
 
@@ -86,6 +94,7 @@ export function ResumeEditorWorkspace({
   initialTitle,
   initialTemplateId,
   initialAccentColor,
+  initialDesignConfig,
   initialTargetRole,
   initialJobDescription,
   initialAtsScore,
@@ -101,10 +110,15 @@ export function ResumeEditorWorkspace({
       title: initialTitle,
       templateId: initialTemplateId,
       accentColor: initialAccentColor,
+      designConfig: normalizeResumeDesign(
+        initialDesignConfig,
+        initialAccentColor
+      ),
       data: initialData,
     })
   );
-  const { title, templateId, accentColor, data } = history.present;
+  const { title, templateId, accentColor, designConfig, data } =
+    history.present;
   const canUndo = canUndoHistory(history);
   const canRedo = canRedoHistory(history);
 
@@ -131,7 +145,23 @@ export function ResumeEditorWorkspace({
   const setAccentColor = useCallback(
     (nextAccent: string) =>
       commitSnapshot(
-        (prev) => ({ ...prev, accentColor: nextAccent }),
+        (prev) => ({
+          ...prev,
+          accentColor: nextAccent,
+          designConfig: { ...prev.designConfig, accentColor: nextAccent },
+        }),
+        { forceNewEntry: true }
+      ),
+    [commitSnapshot]
+  );
+
+  const setDesignConfig = useCallback(
+    (nextDesign: ResumeDesignConfig) =>
+      commitSnapshot(
+        (prev) => ({
+          ...prev,
+          designConfig: { ...nextDesign, accentColor: prev.accentColor },
+        }),
         { forceNewEntry: true }
       ),
     [commitSnapshot]
@@ -144,6 +174,7 @@ export function ResumeEditorWorkspace({
           ...prev,
           templateId: nextTemplateId,
           accentColor: nextAccent,
+          designConfig: { ...prev.designConfig, accentColor: nextAccent },
         }),
         { forceNewEntry: true }
       ),
@@ -228,6 +259,10 @@ export function ResumeEditorWorkspace({
             : initialTitle,
           templateId: snap.templateId,
           accentColor: snap.accentColor,
+          designConfig: normalizeResumeDesign(
+            snap.designConfig,
+            snap.accentColor
+          ),
           data: snap.resumeData,
         })
       );
@@ -257,6 +292,7 @@ export function ResumeEditorWorkspace({
       const store = useGuestResumeStore.getState();
       store.setTemplateId(templateId);
       store.setAccentColor(accentColor);
+      store.setDesignConfig(designConfig);
       store.setJobDescription(jobDescription);
       store.setResumeData(data);
       setSaveStatus("local");
@@ -267,7 +303,7 @@ export function ResumeEditorWorkspace({
           "Browser storage may be full or restricted. Click Retry to save locally.",
       });
     }
-  }, [mode, templateId, accentColor, jobDescription, data]);
+  }, [mode, templateId, accentColor, designConfig, jobDescription, data]);
 
   // Persist guest edits back to localStorage with 300ms debounce
   const isFirstGuestPersistRef = useRef(true);
@@ -301,7 +337,10 @@ export function ResumeEditorWorkspace({
       const res = await updateResumeAction(resumeId, {
         title,
         templateId,
-        themeConfig: { accentColor },
+        themeConfig: {
+          ...designConfig,
+          accentColor,
+        },
         jobDescription,
         atsScore,
         atsFeedback,
@@ -336,6 +375,7 @@ export function ResumeEditorWorkspace({
     title,
     templateId,
     accentColor,
+    designConfig,
     jobDescription,
     atsScore,
     atsFeedback,
@@ -460,6 +500,21 @@ export function ResumeEditorWorkspace({
                 </button>
               );
             })}
+            <div className="my-2 border-t border-hairline pt-2">
+              <button
+                type="button"
+                onClick={() => setActiveTab("design")}
+                className={cn(
+                  "flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                  activeTab === "design"
+                    ? "bg-accent-tint font-semibold text-accent-ink"
+                    : "text-ink-muted hover:bg-surface-subtle hover:text-ink"
+                )}
+              >
+                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                <span>Design &amp; layout</span>
+              </button>
+            </div>
           </nav>
         </div>
 
@@ -661,6 +716,18 @@ export function ResumeEditorWorkspace({
                     {sec.label}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("design")}
+                  className={cn(
+                    "cursor-pointer rounded-md border px-3 py-1 text-xs font-semibold transition-colors",
+                    activeTab === "design"
+                      ? "border-accent-ink bg-accent-tint text-accent-ink"
+                      : "border-hairline bg-surface text-ink-muted hover:text-ink"
+                  )}
+                >
+                  Design
+                </button>
               </div>
             )}
 
@@ -674,6 +741,27 @@ export function ResumeEditorWorkspace({
                 onAtsResult={handleAtsResult}
                 onAddKeywordSkill={handleAddKeywordSkill}
                 onApplyFirstBulletRewrite={handleApplyFirstBulletRewrite}
+              />
+            ) : activeTab === "design" ? (
+              <DesignControlsPanel
+                designConfig={designConfig}
+                accentColor={accentColor}
+                templateDefaultAccent={activeTemplate.defaultAccentColor}
+                onChangeDesign={setDesignConfig}
+                onChangeAccent={setAccentColor}
+                onResetAll={() =>
+                  commitSnapshot(
+                    (prev) => ({
+                      ...prev,
+                      accentColor: activeTemplate.defaultAccentColor,
+                      designConfig: {
+                        ...DEFAULT_RESUME_DESIGN,
+                        accentColor: activeTemplate.defaultAccentColor,
+                      },
+                    }),
+                    { forceNewEntry: true }
+                  )
+                }
               />
             ) : (
               <SectionForms
@@ -776,6 +864,7 @@ export function ResumeEditorWorkspace({
                   data={data}
                   templateId={templateId}
                   accentColor={accentColor}
+                  designConfig={designConfig}
                 />
               </div>
             </div>
@@ -786,6 +875,7 @@ export function ResumeEditorWorkspace({
                 templateId={templateId}
                 data={data}
                 accentColor={accentColor}
+                designConfig={designConfig}
                 initialScale={0.68}
               />
             </div>

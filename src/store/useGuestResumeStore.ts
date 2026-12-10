@@ -3,11 +3,13 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import {
+  DEFAULT_RESUME_DESIGN,
   PERSONA_SEEDS,
   type ExperienceLevel,
   type OnboardingGoal,
   type PersonaKey,
   type ResumeData,
+  type ResumeDesignConfig,
   type ResumeSectionKey,
 } from "@/types/resume";
 
@@ -21,6 +23,7 @@ export interface GuestResumeState {
   jobDescription: string;
   templateId: string;
   accentColor: string;
+  designConfig: ResumeDesignConfig;
   resumeData: ResumeData;
   isHydrated: boolean;
 
@@ -31,6 +34,7 @@ export interface GuestResumeState {
   setJobDescription: (jd: string) => void;
   setTemplateId: (templateId: string) => void;
   setAccentColor: (accentColor: string) => void;
+  setDesignConfig: (designConfig: ResumeDesignConfig) => void;
   setResumeData: (data: ResumeData) => void;
   selectPersonaByRole: (role: string) => void;
   applyOnboardingDefaults: (
@@ -149,6 +153,7 @@ export const useGuestResumeStore = create<GuestResumeState>()(
       jobDescription: "",
       templateId: "white-minimalist-timeline",
       accentColor: "#334155",
+      designConfig: DEFAULT_RESUME_DESIGN,
       resumeData: PERSONA_SEEDS["fullstack-engineer"],
       isHydrated: false,
 
@@ -159,6 +164,7 @@ export const useGuestResumeStore = create<GuestResumeState>()(
       setJobDescription: (jobDescription) => set({ jobDescription }),
       setTemplateId: (templateId) => set({ templateId }),
       setAccentColor: (accentColor) => set({ accentColor }),
+      setDesignConfig: (designConfig) => set({ designConfig }),
       setResumeData: (resumeData) => set({ resumeData }),
 
       selectPersonaByRole: (role) => {
@@ -206,6 +212,7 @@ export const useGuestResumeStore = create<GuestResumeState>()(
           jobDescription: "",
           templateId: "white-minimalist-timeline",
           accentColor: "#334155",
+          designConfig: DEFAULT_RESUME_DESIGN,
           resumeData: PERSONA_SEEDS["fullstack-engineer"],
         }),
     }),
@@ -219,6 +226,7 @@ export const useGuestResumeStore = create<GuestResumeState>()(
         jobDescription: state.jobDescription,
         templateId: state.templateId,
         accentColor: state.accentColor,
+        designConfig: state.designConfig,
         resumeData: state.resumeData,
       }),
       onRehydrateStorage: () => (state) => {

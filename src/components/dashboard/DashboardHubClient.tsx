@@ -192,6 +192,7 @@ export function DashboardHubClient({
         data: variant.content,
         templateId: variant.templateId,
         accentColor: variant.accentColor,
+        designConfig: variant.designConfig,
       });
       toast.success("Downloaded tailored PDF", { description: savedName });
     } catch {
@@ -308,6 +309,7 @@ export function DashboardHubClient({
                           templateId={master.templateId}
                           data={master.content}
                           accentColor={master.accentColor}
+                          designConfig={master.designConfig}
                           initialScale={0.12}
                         />
                       </Link>
@@ -372,6 +374,7 @@ export function DashboardHubClient({
                             data={master.content}
                             templateId={master.templateId}
                             accentColor={master.accentColor}
+                            designConfig={master.designConfig}
                             variant="outline"
                             size="sm"
                             label="Export PDF"
@@ -461,6 +464,7 @@ export function DashboardHubClient({
                                   templateId={variant.templateId}
                                   data={variant.content}
                                   accentColor={variant.accentColor}
+                                  designConfig={variant.designConfig}
                                   initialScale={0.093}
                                 />
                               </Link>

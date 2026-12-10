@@ -50,6 +50,7 @@ export default async function CloudResumeEditorPage({
       initialTitle={resume.title}
       initialTemplateId={resume.templateId}
       initialAccentColor={resume.accentColor}
+      initialDesignConfig={resume.designConfig}
       initialTargetRole={resume.targetRole}
       initialJobDescription={resume.jobDescription}
       initialAtsScore={resume.atsScore}
