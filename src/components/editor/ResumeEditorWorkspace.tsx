@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Show, UserButton } from "@clerk/nextjs";
 import {
   ArrowLeft,
@@ -9,22 +10,47 @@ import {
   Check,
   ChevronDown,
   Cloud,
-  Download,
+  Command,
   FileText,
   FolderGit2,
   GraduationCap,
+  Highlighter,
   Loader2,
+  Plus,
+  Redo2,
+  RefreshCw,
+  SlidersHorizontal,
   Sparkles,
+  Undo2,
   User,
   Wrench,
 } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "cn";
 import type { AtsAnalysisResult } from "@/actions/ai";
 import { updateResumeAction } from "@/actions/resume";
 import { EDITOR_SECTIONS, type EditorSectionId } from "@/config/navigation";
-import { EDITOR_CUSTOMIZER_SAMPLE } from "@/config/sample-data";
+import {
+  canRedoHistory,
+  canUndoHistory,
+  createHistoryState,
+  pushHistory,
+  redoHistory,
+  resetHistory,
+  undoHistory,
+  type HistoryState,
+} from "@/lib/editor-history";
+import {
+  analyzeLiveKeywords,
+  type FixBulletTarget,
+} from "@/lib/keyword-highlight";
 import { useGuestResumeStore } from "@/store/useGuestResumeStore";
-import type { ResumeData } from "@/types/resume";
+import {
+  DEFAULT_RESUME_DESIGN,
+  normalizeResumeDesign,
+  type ResumeData,
+  type ResumeDesignConfig,
+} from "@/types/resume";
 import {
   GALLERY_ACCENT_SWATCHES,
   getTemplateFromRegistry,
@@ -38,12 +64,16 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { ShimmerButton } from "@/components/motion/ShimmerButton";
 import { ResumixLogoMark } from "@/components/layout/Navbar";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { DownloadPdfButton } from "@/components/pdf/DownloadPdfButton";
+import { downloadResumePdf } from "@/components/pdf/generateResumePdf";
 import { useClerkMounted } from "@/components/providers/AppProviders";
-import { CircularScore } from "@/components/shared/CircularScore";
+import { ScoreRing } from "@/components/shared/ScoreRing";
+import { AtsXrayPreviewPanel } from "@/components/editor/AtsXrayPreviewPanel";
+import { CommandPalette } from "@/components/editor/CommandPalette";
+import type { AtsXrayReport } from "@/lib/ats-xray-analyzer";
+import { DesignControlsPanel } from "@/components/editor/DesignControlsPanel";
 import { GuestActionGate } from "@/components/editor/GuestActionGate";
 import { JobDescriptionMatchPanel } from "@/components/editor/JobDescriptionMatchPanel";
 import { SectionForms } from "@/components/editor/SectionForms";
@@ -62,33 +92,137 @@ const SECTION_ICONS: Record<EditorSectionId, typeof User> = {
   education: GraduationCap,
 };
 
+interface EditorSnapshot {
+  title: string;
+  templateId: string;
+  accentColor: string;
+  designConfig: ResumeDesignConfig;
+  data: ResumeData;
+}
+
 export function ResumeEditorWorkspace({
   mode,
   resumeId,
   initialTitle,
   initialTemplateId,
   initialAccentColor,
+  initialDesignConfig,
   initialTargetRole,
   initialJobDescription,
   initialAtsScore,
   initialAtsFeedback = null,
   initialData,
 }: ResumeEditorInitialProps) {
+  const router = useRouter();
   const clerkMounted = useClerkMounted();
-  const guestStore = useGuestResumeStore();
+  const guestStoreHydrated = useGuestResumeStore((s) => s.isHydrated);
 
   const [isHydrated, setIsHydrated] = useState(mode === "cloud");
-  const [title, setTitle] = useState(initialTitle);
-  const [templateId, setTemplateId] = useState(initialTemplateId);
-  const [accentColor, setAccentColor] = useState(initialAccentColor);
-  const [jobDescription, setJobDescription] = useState(
-    initialJobDescription || EDITOR_CUSTOMIZER_SAMPLE.jobDescription
+  const [history, setHistory] = useState<HistoryState<EditorSnapshot>>(() =>
+    createHistoryState({
+      title: initialTitle,
+      templateId: initialTemplateId,
+      accentColor: initialAccentColor,
+      designConfig: normalizeResumeDesign(
+        initialDesignConfig,
+        initialAccentColor
+      ),
+      data: initialData,
+    })
   );
-  const [atsScore, setAtsScore] = useState(initialAtsScore);
+  const { title, templateId, accentColor, designConfig, data } =
+    history.present;
+  const canUndo = canUndoHistory(history);
+  const canRedo = canRedoHistory(history);
+
+  const commitSnapshot = useCallback(
+    (
+      updater: (prev: EditorSnapshot) => EditorSnapshot,
+      options?: { forceNewEntry?: boolean }
+    ) => {
+      setHistory((prev) =>
+        pushHistory(prev, updater(prev.present), {
+          forceNewEntry: options?.forceNewEntry,
+        })
+      );
+    },
+    []
+  );
+
+  const setTitle = useCallback(
+    (nextTitle: string) =>
+      commitSnapshot((prev) => ({ ...prev, title: nextTitle })),
+    [commitSnapshot]
+  );
+
+  const setAccentColor = useCallback(
+    (nextAccent: string) =>
+      commitSnapshot(
+        (prev) => ({
+          ...prev,
+          accentColor: nextAccent,
+          designConfig: { ...prev.designConfig, accentColor: nextAccent },
+        }),
+        { forceNewEntry: true }
+      ),
+    [commitSnapshot]
+  );
+
+  const setDesignConfig = useCallback(
+    (nextDesign: ResumeDesignConfig) =>
+      commitSnapshot(
+        (prev) => ({
+          ...prev,
+          designConfig: { ...nextDesign, accentColor: prev.accentColor },
+        }),
+        { forceNewEntry: true }
+      ),
+    [commitSnapshot]
+  );
+
+  const setTemplateAndAccent = useCallback(
+    (nextTemplateId: string, nextAccent: string) =>
+      commitSnapshot(
+        (prev) => ({
+          ...prev,
+          templateId: nextTemplateId,
+          accentColor: nextAccent,
+          designConfig: { ...prev.designConfig, accentColor: nextAccent },
+        }),
+        { forceNewEntry: true }
+      ),
+    [commitSnapshot]
+  );
+
+  const setData = useCallback(
+    (
+      nextData: ResumeData | ((prev: ResumeData) => ResumeData),
+      options?: { forceNewEntry?: boolean }
+    ) =>
+      commitSnapshot(
+        (prev) => ({
+          ...prev,
+          data:
+            typeof nextData === "function" ? nextData(prev.data) : nextData,
+        }),
+        options
+      ),
+    [commitSnapshot]
+  );
+
+  const handleUndo = useCallback(() => {
+    setHistory((prev) => undoHistory(prev));
+  }, []);
+
+  const handleRedo = useCallback(() => {
+    setHistory((prev) => redoHistory(prev));
+  }, []);
+
+  const [jobDescription, setJobDescription] = useState(initialJobDescription);
+  const [atsScore, setAtsScore] = useState<number | null>(initialAtsScore);
   const [atsFeedback, setAtsFeedback] = useState<AtsAnalysisResult | null>(
     initialAtsFeedback
   );
-  const [data, setData] = useState<ResumeData>(initialData);
   const [activeTab, setActiveTab] = useState<EditorTabMode>("jd-match");
   const [mobilePanel, setMobilePanel] = useState<
     "editor" | "ai-match" | "preview"
@@ -96,65 +230,188 @@ export function ResumeEditorWorkspace({
   const [saveStatus, setSaveStatus] = useState<SaveStatus>(
     mode === "cloud" ? "saved" : "local"
   );
+  const [showKeywordHighlights, setShowKeywordHighlights] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [previewViewMode, setPreviewViewMode] = useState<"human" | "xray">(
+    "human"
+  );
+  const [xrayReport, setXrayReport] = useState<AtsXrayReport | null>(null);
+  const [xrayLoading, setXrayLoading] = useState(false);
+  const [xrayError, setXrayError] = useState<string | null>(null);
+  const [xrayScanKey, setXrayScanKey] = useState<string>("");
+  const [selectedBulletTarget, setSelectedBulletTarget] =
+    useState<FixBulletTarget | null>(null);
+  const [fixRequestNonce, setFixRequestNonce] = useState(0);
 
-  // Sync guest store once hydrated on client
-  useEffect(() => {
-    if (mode !== "guest") return;
-    if (guestStore.isHydrated) {
-      setTemplateId(guestStore.templateId);
-      setAccentColor(guestStore.accentColor);
-      setData(guestStore.resumeData);
-      if (guestStore.jobDescription) {
-        setJobDescription(guestStore.jobDescription);
-      }
-      setTitle(
-        guestStore.targetRole
-          ? `${guestStore.targetRole} — Guest Draft`
-          : initialTitle
+  const currentRenderKey = useMemo(
+    () =>
+      JSON.stringify({
+        templateId,
+        accentColor,
+        designConfig,
+        data,
+      }),
+    [templateId, accentColor, designConfig, data]
+  );
+
+  const runXrayScan = useCallback(async () => {
+    setXrayLoading(true);
+    setXrayError(null);
+    const snapshotKey = currentRenderKey;
+    try {
+      // Lazy-load pdfjs-dist ONLY on user action (kept out of initial bundle)
+      const { runBrowserAtsXray } = await import("@/lib/ats-xray-client");
+      const report = await runBrowserAtsXray({
+        data,
+        templateId,
+        accentColor,
+        designConfig,
+      });
+      setXrayReport(report);
+      setXrayScanKey(snapshotKey);
+    } catch {
+      setXrayError(
+        "Could not extract text from the generated PDF. Verify your content and click Retry."
       );
-      setIsHydrated(true);
-    } else {
-      // Fallback hydration tick in case localStorage is empty on first visit
-      const timer = setTimeout(() => setIsHydrated(true), 50);
-      return () => clearTimeout(timer);
+    } finally {
+      setXrayLoading(false);
     }
-  }, [
-    mode,
-    guestStore.isHydrated,
-    guestStore.templateId,
-    guestStore.accentColor,
-    guestStore.resumeData,
-    guestStore.jobDescription,
-    guestStore.targetRole,
-    initialTitle,
-  ]);
+  }, [accentColor, currentRenderKey, data, designConfig, templateId]);
 
-  // Persist guest edits into useGuestResumeStore (guarded by isHydrated)
+  const liveKeywords = useMemo(
+    () => analyzeLiveKeywords(data, jobDescription, atsFeedback),
+    [data, jobDescription, atsFeedback]
+  );
+
+  // Global keyboard shortcuts: Ctrl/Cmd+K (Command Palette), Ctrl/Cmd+Z (Undo), Ctrl/Cmd+Shift+Z / Ctrl+Y (Redo)
   useEffect(() => {
-    if (mode !== "guest" || !isHydrated) return;
-    guestStore.setTemplateId(templateId);
-    guestStore.setAccentColor(accentColor);
-    guestStore.setJobDescription(jobDescription);
-    guestStore.setResumeData(data);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, isHydrated, templateId, accentColor, jobDescription, data]);
+    const onKeyDown = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod || e.altKey) return;
 
-  // Debounced auto-save (800ms) to Supabase in Cloud Mode (guarded by isHydrated)
-  const isFirstCloudRender = useRef(true);
+      const key = e.key.toLowerCase();
+      if (key === "k") {
+        e.preventDefault();
+        setCommandPaletteOpen((prev) => !prev);
+        return;
+      }
+
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-native-undo="true"]')) return;
+
+      if (key === "z" && !e.shiftKey) {
+        if (!canUndo) return;
+        e.preventDefault();
+        handleUndo();
+      } else if ((key === "z" && e.shiftKey) || (key === "y" && !e.shiftKey)) {
+        if (!canRedo) return;
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [canUndo, canRedo, handleUndo, handleRedo]);
+
+  // Hydrate guest draft from Zustand store exactly once
+  const hasHydratedGuestRef = useRef(false);
   useEffect(() => {
-    if (mode !== "cloud" || !resumeId || !isHydrated) return;
+    if (mode !== "guest" || hasHydratedGuestRef.current) return;
 
-    if (isFirstCloudRender.current) {
-      isFirstCloudRender.current = false;
+    const applySnapshot = () => {
+      if (hasHydratedGuestRef.current) return;
+      const snap = useGuestResumeStore.getState();
+      hasHydratedGuestRef.current = true;
+      setHistory(
+        resetHistory({
+          title: snap.targetRole
+            ? `${snap.targetRole} — Guest Draft`
+            : initialTitle,
+          templateId: snap.templateId,
+          accentColor: snap.accentColor,
+          designConfig: normalizeResumeDesign(
+            snap.designConfig,
+            snap.accentColor
+          ),
+          data: snap.resumeData,
+        })
+      );
+      setJobDescription(snap.jobDescription || "");
+      setIsHydrated(true);
+    };
+
+    if (guestStoreHydrated) {
+      applySnapshot();
       return;
     }
 
+    const unsub = useGuestResumeStore.persist.onFinishHydration(() => {
+      applySnapshot();
+    });
+    const fallbackTimer = setTimeout(applySnapshot, 300);
+
+    return () => {
+      unsub();
+      clearTimeout(fallbackTimer);
+    };
+  }, [mode, guestStoreHydrated, initialTitle]);
+
+  const persistGuestDraft = useCallback(() => {
+    if (mode !== "guest") return;
+    try {
+      const store = useGuestResumeStore.getState();
+      store.setTemplateId(templateId);
+      store.setAccentColor(accentColor);
+      store.setDesignConfig(designConfig);
+      store.setJobDescription(jobDescription);
+      store.setResumeData(data);
+      setSaveStatus("local");
+    } catch {
+      setSaveStatus("error");
+      toast.error("Local save failed", {
+        description:
+          "Browser storage may be full or restricted. Click Retry to save locally.",
+      });
+    }
+  }, [mode, templateId, accentColor, designConfig, jobDescription, data]);
+
+  // Persist guest edits back to localStorage with 300ms debounce
+  const isFirstGuestPersistRef = useRef(true);
+  useEffect(() => {
+    if (mode !== "guest" || !isHydrated) return;
+
+    if (isFirstGuestPersistRef.current) {
+      isFirstGuestPersistRef.current = false;
+      return;
+    }
+
+    const savingTimer = setTimeout(() => {
+      setSaveStatus("saving");
+    }, 0);
+    const timer = setTimeout(() => {
+      persistGuestDraft();
+    }, 300);
+
+    return () => {
+      clearTimeout(savingTimer);
+      clearTimeout(timer);
+    };
+  }, [mode, isHydrated, persistGuestDraft]);
+
+  const persistCloudDraftRef = useRef<() => Promise<void>>(async () => {});
+
+  const persistCloudDraft = useCallback(async () => {
+    if (mode !== "cloud" || !resumeId) return;
     setSaveStatus("saving");
-    const timer = setTimeout(async () => {
+    try {
       const res = await updateResumeAction(resumeId, {
         title,
         templateId,
-        themeConfig: { accentColor },
+        themeConfig: {
+          ...designConfig,
+          accentColor,
+        },
         jobDescription,
         atsScore,
         atsFeedback,
@@ -165,22 +422,58 @@ export function ResumeEditorWorkspace({
         setSaveStatus("saved");
       } else {
         setSaveStatus("error");
+        toast.error("Auto-save failed", {
+          description: res.error || "Click Retry to save your latest changes.",
+          action: {
+            label: "Retry",
+            onClick: () => void persistCloudDraftRef.current(),
+          },
+        });
       }
-    }, 800);
-
-    return () => clearTimeout(timer);
+    } catch {
+      setSaveStatus("error");
+      toast.error("Auto-save failed", {
+        description: "Network issue while saving. Click Retry to sync.",
+        action: {
+          label: "Retry",
+          onClick: () => void persistCloudDraftRef.current(),
+        },
+      });
+    }
   }, [
     mode,
     resumeId,
-    isHydrated,
     title,
     templateId,
     accentColor,
+    designConfig,
     jobDescription,
     atsScore,
     atsFeedback,
     data,
   ]);
+
+  useEffect(() => {
+    persistCloudDraftRef.current = persistCloudDraft;
+  }, [persistCloudDraft]);
+
+  // Debounced auto-save (800ms) to Supabase in Cloud Mode
+  const isFirstCloudRender = useRef(true);
+  useEffect(() => {
+    if (mode !== "cloud" || !resumeId || !isHydrated) return;
+
+    if (isFirstCloudRender.current) {
+      isFirstCloudRender.current = false;
+      return;
+    }
+
+    setSaveStatus("saving");
+    const timer = setTimeout(() => {
+      void persistCloudDraft();
+    }, 800);
+
+    return () => clearTimeout(timer);
+  }, [mode, resumeId, isHydrated, persistCloudDraft]);
 
   const activeTemplate = getTemplateFromRegistry(templateId);
 
@@ -190,46 +483,106 @@ export function ResumeEditorWorkspace({
     );
     if (!exists) {
       if (data.skills.length === 0) {
-        setData({
-          ...data,
-          skills: [
-            {
-              id: `sk-${Date.now()}`,
-              category: "Added from JD",
-              items: [keyword],
-            },
-          ],
-        });
+        setData(
+          {
+            ...data,
+            skills: [
+              {
+                id: `sk-${Date.now()}`,
+                category: "Added from JD",
+                items: [keyword],
+              },
+            ],
+          },
+          { forceNewEntry: true }
+        );
       } else {
-        setData({
-          ...data,
-          skills: data.skills.map((group, idx) =>
-            idx === 0 ? { ...group, items: [...group.items, keyword] } : group
-          ),
-        });
+        setData(
+          {
+            ...data,
+            skills: data.skills.map((group, idx) =>
+              idx === 0 ? { ...group, items: [...group.items, keyword] } : group
+            ),
+          },
+          { forceNewEntry: true }
+        );
       }
     }
-    setAtsScore((s) => Math.min(100, s + 2));
   };
 
-  const handleApplyFirstBulletRewrite = (newText: string) => {
-    if (data.experience.length === 0) return;
-    setData({
-      ...data,
-      experience: data.experience.map((exp, idx) =>
-        idx === 0
-          ? {
-              ...exp,
-              bullets:
-                exp.bullets.length > 0
-                  ? [newText, ...exp.bullets.slice(1)]
-                  : [newText],
-            }
-          : exp
-      ),
-    });
-    setAtsScore((s) => Math.min(100, s + 2));
+  const handleApplyBulletRewrite = (
+    target: FixBulletTarget | null,
+    newText: string
+  ) => {
+    if (!target) {
+      if (data.experience.length === 0) return;
+      setData(
+        {
+          ...data,
+          experience: data.experience.map((exp, idx) =>
+            idx === 0
+              ? {
+                  ...exp,
+                  bullets:
+                    exp.bullets.length > 0
+                      ? [newText, ...exp.bullets.slice(1)]
+                      : [newText],
+                }
+              : exp
+          ),
+        },
+        { forceNewEntry: true }
+      );
+      return;
+    }
+
+    if (target.section === "experience") {
+      setData(
+        {
+          ...data,
+          experience: data.experience.map((exp) =>
+            exp.id === target.itemId
+              ? {
+                  ...exp,
+                  bullets: exp.bullets.map((b, i) =>
+                    i === target.bulletIndex ? newText : b
+                  ),
+                }
+              : exp
+          ),
+        },
+        { forceNewEntry: true }
+      );
+      return;
+    }
+
+    setData(
+      {
+        ...data,
+        projects: data.projects.map((proj) =>
+          proj.id === target.itemId
+            ? {
+                ...proj,
+                bullets: proj.bullets.map((b, i) =>
+                  i === target.bulletIndex ? newText : b
+                ),
+              }
+            : proj
+        ),
+      },
+      { forceNewEntry: true }
+    );
   };
+
+  const handleFixBulletFromPreview = useCallback((target: FixBulletTarget) => {
+    setSelectedBulletTarget(target);
+    setFixRequestNonce((n) => n + 1);
+    setActiveTab("jd-match");
+    setMobilePanel("ai-match");
+    toast.info(`Loaded bullet #${target.bulletIndex + 1} into AI rewriter`, {
+      description: target.roleOrProject,
+    });
+  }, []);
 
   const handleAtsResult = (result: AtsAnalysisResult) => {
     setAtsFeedback(result);
@@ -237,35 +590,21 @@ export function ResumeEditorWorkspace({
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#FAF9F6] lg:flex-row dark:bg-background">
-      {/* Left Narrow Sidebar (~220px) */}
-      <aside className="hidden w-[220px] shrink-0 flex-col justify-between border-r border-zinc-200/80 bg-[#FAF9F6] print:hidden lg:flex dark:border-zinc-800 dark:bg-sidebar">
+    <div className="flex min-h-screen flex-col bg-canvas text-ink lg:flex-row">
+      {/* Left Narrow Sidebar (~224px) */}
+      <aside className="hidden w-56 shrink-0 flex-col justify-between border-r border-hairline bg-sidebar print:hidden lg:flex">
         <div>
-          <div className="flex h-16 items-center px-5">
+          <div className="flex h-16 items-center border-b border-hairline px-5">
             <Link href="/" className="flex items-center gap-2.5">
               <ResumixLogoMark />
-              <span className="text-[17px] font-extrabold tracking-[-0.03em] text-[#0F172A] dark:text-white">
-                Resumix <span className="text-[#4F46E5]">AI</span>
+              <span className="font-display text-lg font-semibold tracking-tight text-ink">
+                Resumix
               </span>
             </Link>
           </div>
 
-          <nav aria-label="Resume Sections" className="space-y-1 px-3 py-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab("profile")}
-              className={cn(
-                "flex w-full cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13.5px] font-medium transition-colors",
-                activeTab === "profile"
-                  ? "bg-[#EEF2FF] font-semibold text-[#4F46E5] dark:bg-indigo-950/60 dark:text-indigo-300"
-                  : "text-[#1E293B] hover:bg-[#F0ECE3]/70 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-white"
-              )}
-            >
-              <User className="h-4 w-4" />
-              <span>Profile</span>
-            </button>
-
-            {EDITOR_SECTIONS.filter((s) => s.id !== "profile").map((sec) => {
+          <nav aria-label="Resume sections" className="space-y-1 px-3 py-3">
+            {EDITOR_SECTIONS.map((sec) => {
               const Icon = SECTION_ICONS[sec.id];
               const isActive = activeTab === sec.id;
               return (
@@ -274,32 +613,42 @@ export function ResumeEditorWorkspace({
                   type="button"
                   onClick={() => setActiveTab(sec.id)}
                   className={cn(
-                    "flex w-full cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13.5px] font-medium transition-colors",
+                    "flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
                     isActive
-                      ? "bg-[#EEF2FF] font-semibold text-[#4F46E5] dark:bg-indigo-950/60 dark:text-indigo-300"
-                      : "text-[#1E293B] hover:bg-[#F0ECE3]/70 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-white"
+                      ? "bg-accent-tint font-semibold text-accent-ink"
+                      : "text-ink-muted hover:bg-surface-subtle hover:text-ink"
                   )}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-4 w-4" aria-hidden="true" />
                   <span>{sec.label}</span>
                 </button>
               );
             })}
+            <div className="my-2 border-t border-hairline pt-2">
+              <button
+                type="button"
+                onClick={() => setActiveTab("design")}
+                className={cn(
+                  "flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                  activeTab === "design"
+                    ? "bg-accent-tint font-semibold text-accent-ink"
+                    : "text-ink-muted hover:bg-surface-subtle hover:text-ink"
+                )}
+              >
+                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                <span>Design &amp; layout</span>
+              </button>
+            </div>
           </nav>
         </div>
 
-        <div className="p-3.5">
+        <div className="border-t border-hairline p-3.5">
           <Button
-            type="button"
-            variant="outline"
+            variant={activeTab === "jd-match" ? "accent" : "outline"}
             onClick={() => setActiveTab("jd-match")}
-            className={cn(
-              "h-11 w-full cursor-pointer justify-center gap-2 rounded-xl border-[#4F46E5]/40 bg-white text-xs font-semibold text-[#4F46E5] shadow-[0_6px_18px_-6px_rgba(79,70,229,0.22)] hover:bg-[#EEF2FF] dark:bg-zinc-900 dark:text-indigo-300",
-              activeTab === "jd-match" &&
-                "bg-[#EEF2FF] ring-2 ring-[#4F46E5]/20"
-            )}
+            className="w-full justify-center"
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             Job Description Match
           </Button>
         </div>
@@ -308,59 +657,136 @@ export function ResumeEditorWorkspace({
       {/* Main Studio Shell */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Editor Bar */}
-        <header className="flex h-16 items-center justify-between gap-2 border-b border-zinc-200/80 bg-[#FAF9F6]/90 px-3 backdrop-blur-md print:hidden sm:gap-3 sm:px-6 dark:border-zinc-800 dark:bg-background/90">
+        <header className="flex h-16 items-center justify-between gap-2 border-b border-hairline bg-canvas/95 px-3 backdrop-blur-md print:hidden sm:gap-3 sm:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
-            <Link
-              href={mode === "cloud" ? "/dashboard" : "/templates"}
-              className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-600 shadow-2xs hover:text-[#0F172A] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              {mode === "cloud" ? "Hub" : "Templates"}
-            </Link>
+            <Button asChild variant="outline" size="sm" className="shrink-0">
+              <Link href={mode === "cloud" ? "/dashboard" : "/templates"}>
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                {mode === "cloud" ? "Hub" : "Templates"}
+              </Link>
+            </Button>
 
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               aria-label="Document Name"
-              className="h-8 min-w-0 max-w-[130px] border-transparent bg-transparent px-1.5 text-sm font-bold text-[#0F172A] hover:border-zinc-200 focus:border-zinc-300 focus:bg-white sm:max-w-[220px] sm:px-2 dark:text-white dark:focus:bg-zinc-900"
+              className="h-8 min-w-0 max-w-[140px] border-transparent bg-transparent px-2 text-sm font-semibold text-ink hover:border-hairline focus-visible:border-accent-ink focus-visible:bg-surface sm:max-w-[230px]"
             />
-            <span className="hidden text-zinc-400 sm:inline">/</span>
-            <span className="hidden text-xs font-medium text-zinc-500 sm:inline">
-              Resume Editor
+            <span className="hidden text-ink-muted sm:inline" aria-hidden="true">
+              /
+            </span>
+            <span className="hidden text-xs font-medium text-ink-muted sm:inline">
+              Resume editor
             </span>
 
-            {/* Auto-Save Status Pill */}
-            <span className="hidden items-center gap-1 rounded-full border border-zinc-200/80 bg-white px-2.5 py-0.5 text-[11px] font-medium text-zinc-600 sm:inline-flex dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+            {/* Auto-Save Status Pill (visible on all viewports, accessible live region) */}
+            <span
+              role="status"
+              aria-live="polite"
+              data-testid="autosave-status"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-xs)] border border-hairline bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-muted sm:px-2.5 sm:text-xs"
+            >
               {saveStatus === "saving" ? (
                 <>
-                  <Loader2 className="h-3 w-3 animate-spin text-[#4F46E5]" />
-                  Saving...
+                  <Loader2
+                    className="h-3 w-3 animate-spin text-accent-ink"
+                    aria-hidden="true"
+                  />
+                  <span>Saving...</span>
                 </>
               ) : saveStatus === "saved" ? (
                 <>
-                  <Check className="h-3 w-3 text-[#10B981]" />
-                  Saved
+                  <Check className="h-3 w-3 text-signal" aria-hidden="true" />
+                  <span>Saved</span>
                 </>
               ) : saveStatus === "error" ? (
-                <span className="text-red-500">Save failed</span>
+                <>
+                  <span className="text-danger">Save failed</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (mode === "cloud") {
+                        void persistCloudDraft();
+                      } else {
+                        persistGuestDraft();
+                      }
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-0.5 rounded-[var(--radius-xs)] bg-danger-tint px-1.5 py-0.5 text-[11px] font-semibold text-danger hover:bg-danger/15"
+                  >
+                    <RefreshCw className="h-2.5 w-2.5" aria-hidden="true" />
+                    Retry
+                  </button>
+                </>
               ) : (
                 <>
-                  <Cloud className="h-3 w-3 text-zinc-400" />
-                  Guest Draft
+                  <Check className="h-3 w-3 text-signal" aria-hidden="true" />
+                  <span className="hidden sm:inline">Saved locally</span>
+                  <span className="sm:hidden">Saved</span>
                 </>
               )}
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label="Open command palette (Ctrl+K)"
+              onClick={() => setCommandPaletteOpen(true)}
+              className="h-8 gap-1.5 px-2 text-xs text-ink-muted hover:text-ink"
+            >
+              <Command className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden md:inline">Commands</span>
+              <kbd className="hidden rounded-[var(--radius-xs)] border border-hairline bg-canvas px-1 font-mono text-[10px] sm:inline">
+                ⌘K
+              </kbd>
+            </Button>
+
+            {/* Undo / Redo History Controls */}
+            <div
+              className="inline-flex items-center rounded-md border border-hairline bg-surface p-0.5"
+              role="group"
+              aria-label="Edit history"
+            >
+              <button
+                type="button"
+                onClick={handleUndo}
+                disabled={!canUndo}
+                aria-label="Undo (Ctrl+Z)"
+                title={
+                  canUndo
+                    ? `Undo (${history.past.length} step${history.past.length === 1 ? "" : "s"}) — Ctrl+Z`
+                    : "Nothing to undo"
+                }
+                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[var(--radius-xs)] text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={handleRedo}
+                disabled={!canRedo}
+                aria-label="Redo (Ctrl+Shift+Z)"
+                title={
+                  canRedo
+                    ? `Redo (${history.future.length} step${history.future.length === 1 ? "" : "s"}) — Ctrl+Shift+Z`
+                    : "Nothing to redo"
+                }
+                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[var(--radius-xs)] text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <Redo2 className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+
             <ThemeToggle />
             {mode === "guest" ? (
               <GuestActionGate>
-                <ShimmerButton size="sm" className="h-9 rounded-lg px-2.5 sm:px-3.5">
-                  <Cloud className="h-3.5 w-3.5" />
+                <Button variant="accent" size="sm">
+                  <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
                   <span className="hidden sm:inline">Save to Cloud</span>
                   <span className="sm:hidden">Save</span>
-                </ShimmerButton>
+                </Button>
               </GuestActionGate>
             ) : (
               clerkMounted && (
@@ -372,8 +798,8 @@ export function ResumeEditorWorkspace({
           </div>
         </header>
 
-        {/* Mobile < lg Tab Switcher (Editor | AI Match | Live Preview) */}
-        <div className="flex items-center justify-center gap-2 border-b border-zinc-200/80 bg-white px-4 py-2.5 print:hidden lg:hidden dark:border-zinc-800 dark:bg-card">
+        {/* Mobile < lg Tab Switcher */}
+        <div className="flex items-center justify-center gap-2 border-b border-hairline bg-surface px-4 py-2 print:hidden lg:hidden">
           {(
             [
               ["editor", "Editor"],
@@ -391,10 +817,10 @@ export function ResumeEditorWorkspace({
                   setActiveTab("profile");
               }}
               className={cn(
-                "flex-1 cursor-pointer rounded-lg py-1.5 text-xs font-semibold transition-colors",
+                "cursor-pointer rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors",
                 mobilePanel === id
-                  ? "bg-[#4F46E5] text-white"
-                  : "bg-[#FAF9F6] text-zinc-600 dark:bg-zinc-900 dark:text-zinc-300"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-ink-muted hover:bg-surface-subtle hover:text-ink"
               )}
             >
               {label}
@@ -402,46 +828,89 @@ export function ResumeEditorWorkspace({
           ))}
         </div>
 
-        {/* Mobile Section Pills when in Editor tab */}
-        {mobilePanel === "editor" && (
-          <div className="flex gap-1.5 overflow-x-auto border-b border-zinc-200/80 bg-[#FAF9F6] px-4 py-2 print:hidden lg:hidden">
-            {EDITOR_SECTIONS.map((sec) => (
-              <button
-                key={sec.id}
-                type="button"
-                onClick={() => setActiveTab(sec.id)}
-                className={cn(
-                  "shrink-0 cursor-pointer rounded-full px-3 py-1 text-xs font-semibold",
-                  activeTab === sec.id
-                    ? "bg-[#4F46E5] text-white"
-                    : "border border-zinc-200 bg-white text-zinc-600"
-                )}
-              >
-                {sec.label}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* Center + Right Split Workspace */}
-        <main className="grid flex-1 lg:grid-cols-[1fr_1fr] xl:grid-cols-[1.02fr_0.98fr]">
-          {/* Center Panel: Section Forms OR Job Description Match */}
+        {/* Center Form / AI Panel + Right Live A4 Canvas */}
+        <main className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-12">
+          {/* Center Panel */}
           <div
             className={cn(
-              "p-5 print:hidden sm:p-6",
-              mobilePanel === "preview" ? "hidden lg:block" : "block"
+              "overflow-y-auto border-r border-hairline p-4 print:hidden sm:p-6 lg:col-span-6",
+              mobilePanel === "preview" && "hidden lg:block"
             )}
           >
+            {/* Mobile Section Pills */}
+            {mobilePanel === "editor" && (
+              <div className="mb-4 flex flex-wrap gap-1.5 lg:hidden">
+                {EDITOR_SECTIONS.map((sec) => (
+                  <button
+                    key={sec.id}
+                    type="button"
+                    onClick={() => setActiveTab(sec.id)}
+                    className={cn(
+                      "cursor-pointer rounded-md border px-3 py-1 text-xs font-semibold transition-colors",
+                      activeTab === sec.id
+                        ? "border-accent-ink bg-accent-tint text-accent-ink"
+                        : "border-hairline bg-surface text-ink-muted hover:text-ink"
+                    )}
+                  >
+                    {sec.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("design")}
+                  className={cn(
+                    "cursor-pointer rounded-md border px-3 py-1 text-xs font-semibold transition-colors",
+                    activeTab === "design"
+                      ? "border-accent-ink bg-accent-tint text-accent-ink"
+                      : "border-hairline bg-surface text-ink-muted hover:text-ink"
+                  )}
+                >
+                  Design
+                </button>
+              </div>
+            )}
+
             {activeTab === "jd-match" ? (
               <JobDescriptionMatchPanel
                 mode={mode}
                 data={data}
                 jobDescription={jobDescription}
                 atsFeedback={atsFeedback}
+                selectedBulletTarget={selectedBulletTarget}
+                fixRequestNonce={fixRequestNonce}
+                onClearSelectedBullet={() => setSelectedBulletTarget(null)}
                 onJobDescriptionChange={setJobDescription}
                 onAtsResult={handleAtsResult}
                 onAddKeywordSkill={handleAddKeywordSkill}
-                onApplyFirstBulletRewrite={handleApplyFirstBulletRewrite}
+                onApplyBulletRewrite={handleApplyBulletRewrite}
+              />
+            ) : activeTab === "design" ? (
+              <DesignControlsPanel
+                designConfig={designConfig}
+                sectionOrder={data.sectionOrder}
+                accentColor={accentColor}
+                templateDefaultAccent={activeTemplate.defaultAccentColor}
+                onChangeDesign={setDesignConfig}
+                onReorderSections={(nextOrder) =>
+                  setData(
+                    (prev) => ({ ...prev, sectionOrder: nextOrder }),
+                    { forceNewEntry: true }
+                  )
+                }
+                onChangeAccent={setAccentColor}
+                onResetAll={() =>
+                  commitSnapshot(
+                    (prev) => ({
+                      ...prev,
+                      accentColor: activeTemplate.defaultAccentColor,
+                      designConfig: {
+                        ...DEFAULT_RESUME_DESIGN,
+                        accentColor: activeTemplate.defaultAccentColor,
+                      },
+                    }),
+                    { forceNewEntry: true }
+                  )
+                }
               />
             ) : (
               <SectionForms
@@ -456,35 +925,35 @@ export function ResumeEditorWorkspace({
             )}
           </div>
 
-          {/* Right Panel: Floating Controls + Live A4 ScaledTemplatePreview */}
+          {/* Right Panel: Live A4 Canvas & Floating Controls */}
           <div
             className={cn(
-              "border-t border-zinc-200/80 bg-[#EDE8DF]/75 p-5 sm:p-6 lg:border-l lg:border-t-0 dark:border-zinc-800 dark:bg-zinc-950/60 print:block print:border-0 print:bg-white print:p-0",
-              mobilePanel === "preview" ? "block" : "hidden lg:block"
+              "overflow-y-auto bg-surface-subtle/50 p-4 sm:p-6 lg:col-span-6",
+              mobilePanel !== "preview" && "hidden lg:block"
             )}
           >
-            {/* Floating Toolbar matching snapshot */}
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-zinc-200/80 bg-white px-3.5 py-2 shadow-[0_8px_24px_-8px_rgba(15,23,42,0.1)] print:hidden dark:border-zinc-800 dark:bg-card">
-              <CircularScore score={Math.min(100, atsScore)} size="sm" />
+            {/* Floating Control Bar (Level 3) */}
+            <div className="mx-auto mb-5 flex max-w-[560px] flex-wrap items-center justify-between gap-2.5 rounded-lg border border-hairline bg-surface px-3 py-2 shadow-e3 print:hidden">
+              <ScoreRing score={atsScore} size="sm" />
 
-              <div className="flex items-center gap-2">
-                {/* Template & Accent Popover */}
+              <div className="flex flex-wrap items-center gap-2">
                 <Popover>
                   <PopoverTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-9 cursor-pointer rounded-lg border-zinc-200/90 bg-white text-xs font-semibold text-[#0F172A] shadow-2xs dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-                    >
+                    <Button variant="outline" size="sm">
                       <span>{activeTemplate.name}</span>
-                      <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
+                      <ChevronDown
+                        className="h-3.5 w-3.5 text-ink-muted"
+                        aria-hidden="true"
+                      />
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent align="end" className="w-72 rounded-xl p-3">
+                  <PopoverContent
+                    align="end"
+                    className="w-72 rounded-lg border-hairline bg-surface p-3 shadow-e3"
+                  >
                     <div className="space-y-3">
-                      <p className="text-xs font-bold text-[#0F172A] dark:text-white">
-                        Switch Template ({TEMPLATE_REGISTRY.length})
+                      <p className="text-xs font-semibold text-ink">
+                        Switch template ({TEMPLATE_REGISTRY.length})
                       </p>
                       <div className="max-h-64 space-y-1 overflow-y-auto pr-1">
                         {TEMPLATE_REGISTRY.map((tpl) => {
@@ -494,26 +963,30 @@ export function ResumeEditorWorkspace({
                               key={tpl.id}
                               type="button"
                               onClick={() => {
-                                setTemplateId(tpl.id);
-                                setAccentColor(tpl.defaultAccentColor);
+                                setTemplateAndAccent(
+                                  tpl.id,
+                                  tpl.defaultAccentColor
+                                );
                               }}
                               className={cn(
-                                "flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition-colors",
+                                "flex w-full cursor-pointer items-center justify-between rounded-md px-2.5 py-2 text-left text-xs transition-colors",
                                 isCurrent
-                                  ? "bg-[#EEF2FF] font-semibold text-[#4F46E5] dark:bg-indigo-950/60 dark:text-indigo-300"
-                                  : "hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                                  ? "bg-accent-tint font-semibold text-accent-ink"
+                                  : "text-ink hover:bg-surface-subtle"
                               )}
                             >
                               <span>{tpl.name}</span>
-                              {isCurrent && <Check className="h-3.5 w-3.5" />}
+                              {isCurrent && (
+                                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
                             </button>
                           );
                         })}
                       </div>
 
-                      <div className="border-t border-zinc-200/80 pt-2.5 dark:border-zinc-800">
-                        <p className="mb-2 text-[11px] font-semibold text-zinc-500">
-                          Accent Color
+                      <div className="border-t border-hairline pt-2.5">
+                        <p className="mb-2 text-xs font-medium text-ink-muted">
+                          Accent ink
                         </p>
                         <div className="flex items-center gap-2">
                           {GALLERY_ACCENT_SWATCHES.map((sw) => (
@@ -523,9 +996,9 @@ export function ResumeEditorWorkspace({
                               aria-label={`Set accent ${sw.label}`}
                               onClick={() => setAccentColor(sw.hex)}
                               className={cn(
-                                "h-6 w-6 cursor-pointer rounded-full transition-transform hover:scale-110",
+                                "h-6 w-6 cursor-pointer rounded-full border border-hairline transition-transform hover:scale-110",
                                 accentColor === sw.hex &&
-                                  "ring-2 ring-[#4F46E5] ring-offset-2"
+                                  "ring-2 ring-accent-ink ring-offset-2 ring-offset-surface"
                               )}
                               style={{ backgroundColor: sw.hex }}
                             />
@@ -536,35 +1009,224 @@ export function ResumeEditorWorkspace({
                   </PopoverContent>
                 </Popover>
 
-                {mode === "cloud" ? (
-                  <DownloadPdfButton
-                    data={data}
-                    templateId={templateId}
-                    accentColor={accentColor}
-                  />
-                ) : (
-                  <GuestActionGate>
-                    <ShimmerButton size="sm" className="h-9 rounded-lg px-3.5">
-                      <Download className="h-3.5 w-3.5" />
-                      Download PDF
-                    </ShimmerButton>
-                  </GuestActionGate>
-                )}
+                <Button
+                  type="button"
+                  variant={showKeywordHighlights ? "accent" : "outline"}
+                  size="sm"
+                  aria-pressed={showKeywordHighlights}
+                  onClick={() => setShowKeywordHighlights((v) => !v)}
+                  title="Highlight matched vs missing JD keywords in the preview"
+                >
+                  <Highlighter className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Keywords</span>
+                </Button>
+
+                <DownloadPdfButton
+                  data={data}
+                  templateId={templateId}
+                  accentColor={accentColor}
+                  designConfig={designConfig}
+                />
               </div>
             </div>
 
-            {/* Live Scaled A4 Preview */}
-            <div className="mx-auto max-w-[560px] overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-[0_24px_60px_-15px_rgba(15,23,42,0.16)] print:max-w-none print:border-0 print:shadow-none">
-              <ScaledTemplatePreview
-                templateId={templateId}
-                data={data}
-                accentColor={accentColor}
-                initialScale={0.68}
-              />
+            {/* Live Keyword Highlight Legend & Missing Keyword Shortcuts */}
+            {showKeywordHighlights && (
+              <div
+                aria-label="Live keyword highlights legend"
+                className="mx-auto mb-4 max-w-[560px] space-y-2.5 rounded-lg border border-hairline bg-surface p-3.5 text-xs shadow-e1 print:hidden"
+              >
+                {!liveKeywords.hasJobDescription ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-ink-muted">
+                      Paste a target job description to highlight matched &amp;
+                      missing keywords live.
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => {
+                        setActiveTab("jd-match");
+                        setMobilePanel("ai-match");
+                      }}
+                    >
+                      Add job description
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-ink">
+                        Live keyword overlay ({liveKeywords.matched.length}{" "}
+                        matched · {liveKeywords.missing.length} missing)
+                      </span>
+                      <span className="text-[11px] text-ink-muted">
+                        Click &ldquo;Fix this&rdquo; on any bullet to rewrite it
+                      </span>
+                    </div>
+
+                    {liveKeywords.matched.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-medium text-signal">
+                          Matched:
+                        </span>
+                        {liveKeywords.matched.map((kw) => (
+                          <span
+                            key={kw}
+                            className="rounded-[var(--radius-xs)] border border-signal/30 bg-signal-tint px-1.5 py-0.5 text-[11px] font-medium text-signal"
+                          >
+                            {kw}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {liveKeywords.missing.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-medium text-warn">
+                          Missing:
+                        </span>
+                        {liveKeywords.missing.map((kw) => (
+                          <button
+                            key={kw}
+                            type="button"
+                            onClick={() => {
+                              handleAddKeywordSkill(kw);
+                              toast.success(`Added "${kw}" to Skills`);
+                            }}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-xs)] border border-warn/35 bg-warn-tint px-1.5 py-0.5 text-[11px] font-medium text-warn transition-colors hover:bg-warn/20"
+                            title={`Add ${kw} to Skills`}
+                          >
+                            <span>{kw}</span>
+                            <Plus className="h-2.5 w-2.5" aria-hidden="true" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* Preview View Mode Segmented Switch: Human vs Text Extractor (ATS X-Ray) */}
+            <div className="mx-auto mb-4 flex max-w-[560px] items-center justify-between gap-2 print:hidden">
+              <div
+                role="tablist"
+                aria-label="Preview inspection mode"
+                className="inline-flex w-full rounded-lg border border-hairline bg-surface p-1 shadow-e0 sm:w-auto"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={previewViewMode === "human"}
+                  onClick={() => setPreviewViewMode("human")}
+                  className={cn(
+                    "flex-1 cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors sm:flex-initial",
+                    previewViewMode === "human"
+                      ? "bg-primary text-primary-foreground shadow-e0"
+                      : "text-ink-muted hover:text-ink"
+                  )}
+                >
+                  What a person sees
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={previewViewMode === "xray"}
+                  onClick={() => {
+                    setPreviewViewMode("xray");
+                    if (!xrayReport || xrayScanKey !== currentRenderKey) {
+                      void runXrayScan();
+                    }
+                  }}
+                  className={cn(
+                    "flex-1 cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors sm:flex-initial",
+                    previewViewMode === "xray"
+                      ? "bg-accent-ink text-white shadow-e0 dark:text-canvas"
+                      : "text-ink-muted hover:text-ink"
+                  )}
+                >
+                  What a text extractor reads
+                </button>
+              </div>
             </div>
+
+            {previewViewMode === "xray" ? (
+              <AtsXrayPreviewPanel
+                report={xrayReport}
+                loading={xrayLoading}
+                error={xrayError}
+                isStale={Boolean(xrayReport && xrayScanKey !== currentRenderKey)}
+                onRescan={() => void runXrayScan()}
+                onJumpToTab={(tab) => {
+                  setActiveTab(tab);
+                  setMobilePanel(tab === "jd-match" ? "ai-match" : "editor");
+                }}
+              />
+            ) : (
+              /* Sacred White A4 Preview */
+              <div className="a4-paper-sheet mx-auto max-w-[560px] overflow-hidden rounded-sm border border-hairline shadow-e4 print:max-w-none print:border-0 print:shadow-none">
+                <ScaledTemplatePreview
+                  templateId={templateId}
+                  data={data}
+                  accentColor={accentColor}
+                  designConfig={designConfig}
+                  highlightOverlay={
+                    showKeywordHighlights
+                      ? {
+                          enabled: true,
+                          matchedKeywords: liveKeywords.matched,
+                          onFixBullet: handleFixBulletFromPreview,
+                        }
+                      : undefined
+                  }
+                  initialScale={0.68}
+                />
+              </div>
+            )}
           </div>
         </main>
       </div>
+
+      {/* Ctrl/Cmd+K Command Palette */}
+      <CommandPalette
+        open={commandPaletteOpen}
+        onOpenChange={setCommandPaletteOpen}
+        activeTemplateId={activeTemplate.id}
+        activeTab={activeTab}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        showKeywordHighlights={showKeywordHighlights}
+        onJumpToTab={(tab) => {
+          setActiveTab(tab);
+          setMobilePanel(tab === "jd-match" ? "ai-match" : "editor");
+        }}
+        onSelectTemplate={(tplId, defaultAccent) => {
+          setTemplateAndAccent(tplId, defaultAccent);
+          const tpl = getTemplateFromRegistry(tplId);
+          toast.success(`Switched to ${tpl.name}`);
+        }}
+        onExportPdf={async () => {
+          const savedName = await downloadResumePdf({
+            data,
+            templateId,
+            accentColor,
+            designConfig,
+          });
+          toast.success("ATS-ready vector PDF downloaded", {
+            description: savedName,
+          });
+        }}
+        onRunAtsCheck={() => {
+          setActiveTab("jd-match");
+          setMobilePanel("ai-match");
+        }}
+        onToggleKeywordHighlights={() => setShowKeywordHighlights((v) => !v)}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        onOpenDashboard={() => router.push("/dashboard")}
+      />
     </div>
   );
 }

@@ -1,10 +1,23 @@
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
-import { Plus_Jakarta_Sans, JetBrains_Mono, Lora } from "next/font/google";
+import {
+  JetBrains_Mono,
+  Lora,
+  Newsreader,
+  Plus_Jakarta_Sans,
+} from "next/font/google";
 import { AppProviders } from "@/components/providers/AppProviders";
 import { shouldMountClerkProvider } from "@/lib/clerk-config";
 import { getAppBaseUrl } from "@/lib/seo";
 import "./globals.css";
+
+const newsreader = Newsreader({
+  subsets: ["latin"],
+  weight: ["500", "600"],
+  style: ["normal", "italic"],
+  variable: "--font-newsreader",
+  display: "swap",
+});
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -49,16 +62,16 @@ export const metadata: Metadata = {
 
 const clerkAppearance = {
   variables: {
-    colorPrimary: "#4F46E5",
-    borderRadius: "0.75rem",
+    colorPrimary: "#1E40AF",
+    borderRadius: "0.5rem",
     fontFamily: "var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif",
   },
   elements: {
     formButtonPrimary:
-      "bg-[#4F46E5] hover:bg-[#4338CA] text-white shadow-sm transition-colors",
-    card: "shadow-[0_8px_30px_rgba(15,23,42,0.08)] border border-border rounded-xl",
-    footerActionLink: "text-[#4F46E5] hover:text-[#4338CA] font-medium",
-    headerTitle: "font-semibold tracking-tight",
+      "bg-ink hover:bg-ink/90 text-ink-invert shadow-e1 transition-colors",
+    card: "shadow-e3 border border-hairline rounded-xl bg-surface",
+    footerActionLink: "text-accent-ink hover:text-accent-ink-hover font-medium",
+    headerTitle: "font-display font-semibold tracking-tight",
   },
 };
 
@@ -73,10 +86,10 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${plusJakartaSans.variable} ${jetbrainsMono.variable} ${lora.variable}`}
+      className={`${newsreader.variable} ${plusJakartaSans.variable} ${jetbrainsMono.variable} ${lora.variable}`}
     >
       <body
-        className={`${plusJakartaSans.className} min-h-screen bg-background font-sans text-foreground antialiased`}
+        className={`${plusJakartaSans.className} min-h-screen bg-canvas font-sans text-ink antialiased`}
       >
         <AppProviders clerkMounted={clerkMounted}>{children}</AppProviders>
       </body>

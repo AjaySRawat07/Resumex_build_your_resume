@@ -1,4 +1,8 @@
 import type { ResumeData, ResumeSectionKey } from "@/types/resume";
+import {
+  HighlightedBullet,
+  HighlightedText,
+} from "../HighlightContext";
 import type { EngineRenderProps, TemplatePalette } from "../types";
 import {
   collectContacts,
@@ -7,8 +11,6 @@ import {
   ProfileAvatar,
   SkillProficiencyBar,
 } from "./shared";
-
-const PROFICIENCY = [92, 86, 80, 76];
 
 function renderMainChronologySection(
   key: ResumeSectionKey,
@@ -31,7 +33,7 @@ function renderMainChronologySection(
             Profile
           </h2>
           <p className="text-[11.8px] leading-[1.56]" style={{ color: palette.text }}>
-            {summary}
+            <HighlightedText text={summary} />
           </p>
         </section>
       );
@@ -82,7 +84,18 @@ function renderMainChronologySection(
                       style={{ color: palette.text }}
                     >
                       <span style={{ color: accent }}>•</span>
-                      <span>{b}</span>
+                      <span>
+                        <HighlightedBullet
+                          text={b}
+                          target={{
+                            section: "experience",
+                            itemId: exp.id,
+                            bulletIndex: i,
+                            text: b,
+                            roleOrProject: exp.role || exp.company,
+                          }}
+                        />
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -124,7 +137,17 @@ function renderMainChronologySection(
                     className="text-[11px] leading-snug"
                     style={{ color: palette.text }}
                   >
-                    • {b}
+                    •{" "}
+                    <HighlightedBullet
+                      text={b}
+                      target={{
+                        section: "projects",
+                        itemId: proj.id,
+                        bulletIndex: i,
+                        text: b,
+                        roleOrProject: proj.name,
+                      }}
+                    />
                   </p>
                 ))}
               </div>
@@ -249,22 +272,43 @@ export function LeftSidebarEngine({
             >
               Skills
             </h3>
-            {preset.showSkillBars ? (
-              <div className="space-y-2">
-                {skills.slice(0, 4).map((group, idx) => (
+            <div className="space-y-2.5">
+              {skills.map((group) =>
+                preset.showSkillBars && typeof group.level === "number" ? (
                   <SkillProficiencyBar
                     key={group.id}
                     label={group.category}
-                    percent={PROFICIENCY[idx % PROFICIENCY.length]}
+                    percent={group.level}
                     color={isDarkRail ? palette.secondary : palette.primary}
                     trackColor={isDarkRail ? "rgba(255,255,255,0.18)" : "#CBD5E1"}
                     textColor={railText}
                   />
-                ))}
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {skills.map((group) => (
+                ) : preset.showSkillBars ? (
+                  <div key={group.id} className="space-y-1">
+                    <p
+                      className="text-[10.5px] font-bold"
+                      style={{ color: isDarkRail ? "#F8FAFC" : "#0F172A" }}
+                    >
+                      {group.category}
+                    </p>
+                    <div className="flex flex-wrap gap-1">
+                      {group.items.map((item) => (
+                        <span
+                          key={item}
+                          className="rounded px-1.5 py-0.5 text-[9.5px] font-medium"
+                          style={{
+                            backgroundColor: isDarkRail
+                              ? "rgba(255,255,255,0.12)"
+                              : palette.secondary,
+                            color: isDarkRail ? "#F8FAFC" : "#1E293B",
+                          }}
+                        >
+                          {item}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
                   <div key={group.id}>
                     <p
                       className="text-[10.5px] font-bold"
@@ -276,9 +320,9 @@ export function LeftSidebarEngine({
                       {group.items.join(" · ")}
                     </p>
                   </div>
-                ))}
-              </div>
-            )}
+                )
+              )}
+            </div>
           </div>
         )}
 

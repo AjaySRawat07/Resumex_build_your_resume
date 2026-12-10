@@ -24,7 +24,7 @@ Designed around a warm, paper-crisp aesthetic (`#FAF9F6` Warm Paper, `#0F172A` M
 - **Database & Storage:** Supabase PostgreSQL + Prisma ORM (`Resume`, `AiUsageLog`) + private Supabase Storage (`resume-uploads`)
 - **Authentication:** Clerk (`clerkMiddleware` protecting private routes & server actions with per-user `userId` isolation)
 - **AI Engine:** `@google/genai` (`gemini-2.5-flash`) with strict JSON `responseSchema` + Zod output validation
-- **Rate Limiting:** Optional distributed **Upstash Redis** (`@upstash/ratelimit`) when `UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN` are configured, gracefully falling back to Prisma `AiUsageLog` (`25/day` authenticated) and in-memory IP tracking (`5/hr` guest PDF scans)
+- **Rate Limiting:** **Upstash Redis** (`@upstash/ratelimit`) is **required in production** (multi-instance / serverless deployments) via `UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN`. Local single-instance dev falls back to Prisma `AiUsageLog` (`25/day` authenticated) and an in-memory IP limiter (`5/hr` guest PDF scans).
 - **UI, Motion & PDF:** Tailwind CSS v4, `shadcn/ui`, `framer-motion`, `@react-pdf/renderer`, `lucide-react`, `sonner`
 
 ### Project Structure
@@ -80,6 +80,7 @@ src/
 
 ## Production Hardening & Security
 
-- **Security Headers:** Configured globally in `next.config.ts` (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`).
+- **Security Headers:** Configured globally in `next.config.ts` (`Strict-Transport-Security`, `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`).
+- **Production Rate Limiting:** Configure `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` before deploying to Vercel/serverless hosting. The in-memory IP fallback is only suitable for single-process local development.
 - **Zero Client Key Leakage:** `GEMINI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CLERK_SECRET_KEY`, `DATABASE_URL`, `DIRECT_URL`, and Upstash Redis credentials live strictly in server-only modules (`import "server-only"`).
 - **Safe File Ingestion:** Uploaded PDFs are validated on the server for size (`<= 5 MB`), `application/pdf` MIME type, and `%PDF-` magic header bytes before reaching Gemini or storage.

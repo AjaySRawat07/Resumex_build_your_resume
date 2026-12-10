@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { AtsAnalysisResult } from "@/actions/ai";
 import { getResumeByIdAction } from "@/actions/resume";
-import { EDITOR_CUSTOMIZER_SAMPLE } from "@/config/sample-data";
 import { ResumeEditorWorkspace } from "@/components/editor/ResumeEditorWorkspace";
 import { Button } from "@/components/ui/button";
 
@@ -22,16 +21,14 @@ export default async function CloudResumeEditorPage({
     }
 
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#FAF9F6] px-6 dark:bg-background">
-        <div className="max-w-md space-y-4 rounded-2xl border border-zinc-200/80 bg-white p-6 text-center shadow-card dark:border-zinc-800 dark:bg-card">
-          <h1 className="text-lg font-bold text-[#0F172A] dark:text-white">
+      <main className="flex min-h-screen items-center justify-center bg-canvas px-6 text-ink">
+        <div className="max-w-md space-y-4 rounded-xl border border-hairline bg-surface p-6 text-center shadow-e2">
+          <h1 className="font-display text-2xl font-semibold text-ink">
             Unable to load resume
           </h1>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            {result.error}
-          </p>
+          <p className="text-sm text-ink-muted">{result.error}</p>
           <Button asChild variant="outline">
-            <Link href="/dashboard">Back to Resume Hub</Link>
+            <Link href="/dashboard">Back to resume hub</Link>
           </Button>
         </div>
       </main>
@@ -53,11 +50,10 @@ export default async function CloudResumeEditorPage({
       initialTitle={resume.title}
       initialTemplateId={resume.templateId}
       initialAccentColor={resume.accentColor}
+      initialDesignConfig={resume.designConfig}
       initialTargetRole={resume.targetRole}
       initialJobDescription={resume.jobDescription}
-      initialAtsScore={
-        resume.atsScore ?? EDITOR_CUSTOMIZER_SAMPLE.atsScore
-      }
+      initialAtsScore={resume.atsScore}
       initialAtsFeedback={initialFeedback}
       initialData={resume.content}
     />

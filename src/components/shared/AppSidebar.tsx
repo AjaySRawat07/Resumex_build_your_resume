@@ -35,19 +35,17 @@ export function AppSidebar() {
   const clerkMounted = useClerkMounted();
 
   return (
-    <aside className="hidden w-60 shrink-0 flex-col border-r border-zinc-200/80 bg-[#FAF9F6] md:flex dark:border-zinc-800 dark:bg-sidebar">
-      {/* Brand */}
-      <div className="flex h-16 items-center gap-2.5 px-5 pt-1">
+    <aside className="hidden w-60 shrink-0 flex-col border-r border-hairline bg-sidebar md:flex">
+      <div className="flex h-16 items-center border-b border-hairline px-5">
         <Link href="/" className="flex items-center gap-2.5">
           <ResumixLogoMark />
-          <span className="text-[18px] font-extrabold tracking-[-0.03em] text-[#0F172A] dark:text-white">
-            Resumix <span className="text-[#4F46E5]">AI</span>
+          <span className="font-display text-lg font-semibold tracking-tight text-ink">
+            Resumix
           </span>
         </Link>
       </div>
 
-      {/* Config-driven Nav Items */}
-      <nav aria-label="Workspace" className="flex-1 space-y-1.5 px-3 py-4">
+      <nav aria-label="Workspace" className="flex-1 space-y-1 px-3 py-4">
         {DASHBOARD_SIDEBAR_ITEMS.map((item) => {
           const Icon = ICON_MAP[item.icon];
           const isActive =
@@ -59,26 +57,26 @@ export function AppSidebar() {
             <Link
               key={item.id}
               href={item.href}
+              aria-current={isActive ? "page" : undefined}
               className={cn(
-                "relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[14px] font-medium transition-all",
+                "relative flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
                 isActive
-                  ? "bg-[#EEF2FF] font-semibold text-[#4F46E5] shadow-2xs dark:bg-indigo-950/60 dark:text-indigo-300"
-                  : "text-[#1E293B] hover:bg-[#F0ECE3]/70 hover:text-[#0F172A] dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-white"
+                  ? "bg-accent-tint font-semibold text-accent-ink"
+                  : "text-ink-muted hover:bg-surface-subtle hover:text-ink"
               )}
             >
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className="absolute right-0 top-1.5 bottom-1.5 w-1 rounded-l-full bg-[#4F46E5]"
+                  className="absolute bottom-1.5 right-0 top-1.5 w-0.5 rounded-l-full bg-accent-ink"
                 />
               )}
               <Icon
                 className={cn(
                   "h-4 w-4",
-                  isActive
-                    ? "text-[#4F46E5] dark:text-indigo-300"
-                    : "text-slate-500 dark:text-zinc-400"
+                  isActive ? "text-accent-ink" : "text-ink-muted"
                 )}
+                aria-hidden="true"
               />
               <span>{item.label}</span>
             </Link>
@@ -86,22 +84,21 @@ export function AppSidebar() {
         })}
       </nav>
 
-      {/* Bottom Settings + Theme + Clerk User */}
-      <div className="space-y-2.5 border-t border-zinc-200/80 p-3 dark:border-zinc-800">
+      <div className="space-y-2 border-t border-hairline p-3">
         <button
           type="button"
           onClick={() =>
             toast.info("Workspace settings", {
-              description: "Theme & profile settings are available below.",
+              description: "Theme and profile controls are shown below.",
             })
           }
-          className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2 text-[14px] font-medium text-[#1E293B] transition-colors hover:bg-[#F0ECE3]/70 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-white"
+          className="flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
         >
-          <Settings className="h-4 w-4 text-slate-500" />
+          <Settings className="h-4 w-4" aria-hidden="true" />
           <span>Settings</span>
         </button>
 
-        <div className="flex items-center justify-between rounded-xl border border-zinc-200/80 bg-white px-3 py-2 shadow-2xs dark:border-zinc-800 dark:bg-card">
+        <div className="flex items-center justify-between rounded-md border border-hairline bg-surface px-3 py-2 shadow-e0">
           <ThemeToggle />
           {clerkMounted && (
             <Show when="signed-in">

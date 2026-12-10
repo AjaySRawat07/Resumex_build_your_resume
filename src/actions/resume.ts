@@ -2,16 +2,20 @@
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@clerk/nextjs/server";
-import type { Prisma } from "@prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
 import { z } from "zod";
 import { prisma } from "@/server/db/prisma";
 import {
+  normalizeResumeDesign,
   PERSONA_SEEDS,
   resumeDataInputSchema,
+  resumeDesignConfigSchema,
+  strictAtsFeedbackSchema,
   type ResumeData,
+  type ResumeDesignConfig,
 } from "@/types/resume";
 
-const themeConfigInputSchema = z.object({
+const themeConfigInputSchema = resumeDesignConfigSchema.extend({
   accentColor: z.string().min(1),
 });
 
@@ -32,7 +36,7 @@ const updateResumePatchSchema = z.object({
   companyName: z.string().optional(),
   jobDescription: z.string().optional(),
   atsScore: z.number().int().min(0).max(100).nullable().optional(),
-  atsFeedback: z.unknown().nullable().optional(),
+  atsFeedback: strictAtsFeedbackSchema.nullable().optional(),
   content: resumeDataInputSchema.optional(),
 });
 
@@ -44,11 +48,11 @@ const createVariantInputSchema = z.object({
 
 const createFromParsedInputSchema = z.object({
   title: z.string().min(1).max(160).optional(),
-  templateId: z.string().min(1).default("modern-minimal"),
-  accentColor: z.string().min(1).default("#4F46E5"),
+  templateId: z.string().min(1).default("white-minimalist-timeline"),
+  accentColor: z.string().min(1).default("#334155"),
   jobDescription: z.string().optional().default(""),
   atsScore: z.number().int().min(0).max(100).optional(),
-  atsFeedback: z.unknown().optional(),
+  atsFeedback: strictAtsFeedbackSchema.optional(),
   resumeData: resumeDataInputSchema,
 });
 
@@ -75,6 +79,7 @@ export interface SerializedResumeRecord {
   isPublic: boolean;
   templateId: string;
   accentColor: string;
+  designConfig: ResumeDesignConfig;
   targetRole: string;
   companyName: string;
   jobDescription: string;
@@ -90,6 +95,7 @@ export interface PublicResumeRecord {
   slug: string;
   templateId: string;
   accentColor: string;
+  designConfig: ResumeDesignConfig;
   targetRole: string;
   content: ResumeData;
   updatedAt: string;
@@ -122,6 +128,10 @@ function serializeRecord(row: {
   updatedAt: Date;
 }): SerializedResumeRecord {
   const themeParsed = themeConfigInputSchema.safeParse(row.themeConfig);
+  const accentColor = themeParsed.success
+    ? themeParsed.data.accentColor
+    : "#4F46E5";
+  const designConfig = normalizeResumeDesign(row.themeConfig, accentColor);
   return {
     id: row.id,
     userId: row.userId,
@@ -131,7 +141,8 @@ function serializeRecord(row: {
     slug: row.slug,
     isPublic: row.isPublic,
     templateId: row.templateId,
-    accentColor: themeParsed.success ? themeParsed.data.accentColor : "#4F46E5",
+    accentColor,
+    designConfig,
     targetRole: row.targetRole ?? "",
     companyName: row.companyName ?? "",
     jobDescription: row.jobDescription ?? "",
@@ -301,8 +312,8 @@ export async function getResumeByIdAction(
             userId,
             title: `Master Resume — ${seed.personalInfo.fullName}`,
             isMaster: true,
-            templateId: "modern-minimal",
-            themeConfig: toJsonValue({ accentColor: "#4F46E5" }),
+            templateId: "white-minimalist-timeline",
+            themeConfig: toJsonValue({ accentColor: "#334155" }),
             targetRole: seed.personalInfo.role,
             content: toJsonValue(seed),
           },
@@ -573,13 +584,17 @@ export async function getPublicResumeBySlugAction(
     if (!row || !row.slug) return null;
 
     const themeParsed = themeConfigInputSchema.safeParse(row.themeConfig);
+    const accentColor = themeParsed.success
+      ? themeParsed.data.accentColor
+      : "#4F46E5";
 
     return {
       id: row.id,
       title: row.title,
       slug: row.slug,
       templateId: row.templateId,
-      accentColor: themeParsed.success ? themeParsed.data.accentColor : "#4F46E5",
+      accentColor,
+      designConfig: normalizeResumeDesign(row.themeConfig, accentColor),
       targetRole: row.targetRole ?? "",
       content: normalizeResumeContent(row.content),
       updatedAt: row.updatedAt.toISOString(),

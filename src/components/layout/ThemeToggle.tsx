@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,13 +10,15 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
+const emptySubscribe = () => () => {};
+
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
   const isDark = mounted && resolvedTheme === "dark";
 
@@ -28,12 +30,12 @@ export function ThemeToggle() {
           size="icon-sm"
           aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
           onClick={() => setTheme(isDark ? "light" : "dark")}
-          className="h-8 w-8 cursor-pointer rounded-lg text-slate-500 transition-colors hover:bg-zinc-200/60 hover:text-[#0F172A] dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white"
+          className="text-ink-muted hover:text-ink"
         >
           {isDark ? (
-            <Sun className="h-4 w-4 text-amber-400" />
+            <Sun className="h-4 w-4 text-warn" aria-hidden="true" />
           ) : (
-            <Moon className="h-4 w-4" />
+            <Moon className="h-4 w-4" aria-hidden="true" />
           )}
         </Button>
       </TooltipTrigger>

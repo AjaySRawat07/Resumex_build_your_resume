@@ -1,11 +1,10 @@
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider = "postgresql"
 }
 
 model Resume {
@@ -18,7 +17,7 @@ model Resume {
   variants       Resume[] @relation("ResumeVariants")
   slug           String?  @unique
   isPublic       Boolean  @default(false)
-  templateId     String   @default("modern-minimal")
+  templateId     String   @default("white-minimalist-timeline")
   themeConfig    Json?
   targetRole     String?
   companyName    String?
@@ -39,6 +38,8 @@ model AiUsageLog {
   userId    String
   action    String
   tokens    Int      @default(0)
+  latencyMs Int      @default(0)
+  status    String   @default("ok")
   createdAt DateTime @default(now())
 
   @@index([userId, createdAt])

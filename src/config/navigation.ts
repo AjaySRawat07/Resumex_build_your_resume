@@ -66,8 +66,8 @@ export interface ColorThemeSwatch {
 }
 
 export const HERO_COLOR_THEMES: ColorThemeSwatch[] = [
-  { id: "indigo", label: "Indigo", hex: "#4F46E5" },
-  { id: "emerald", label: "Emerald", hex: "#10B981" },
-  { id: "midnight", label: "Midnight", hex: "#0F172A" },
-  { id: "charcoal", label: "Charcoal", hex: "#3F4651" },
+  { id: "cobalt", label: "Editorial Cobalt", hex: "#1E40AF" },
+  { id: "signal", label: "ATS Signal Green", hex: "#047857" },
+  { id: "carbon", label: "Carbon Ink", hex: "#121417" },
+  { id: "slate", label: "Slate Charcoal", hex: "#334155" },
 ];

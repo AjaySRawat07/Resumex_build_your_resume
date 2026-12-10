@@ -158,6 +158,7 @@ export async function enforceAuthenticatedAiQuota(
     where: {
       userId,
       createdAt: { gte: since },
+      status: { in: ["ok", "repaired"] },
     },
   });
 

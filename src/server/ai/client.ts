@@ -1,7 +1,13 @@
 import "server-only";
 import { GoogleGenAI } from "@google/genai";
 
-export const AI_MODEL = "gemini-2.5-flash" as const;
+/**
+ * Active Gemini Flash model ID. Defaults to `gemini-3.5-flash-lite` (Google's
+ * recommended successor after `gemini-2.5-flash` retirement for new keys) and
+ * can be overridden via `GEMINI_MODEL` in server env vars.
+ */
+export const AI_MODEL =
+  process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
 
 let cachedGeminiClient: GoogleGenAI | null = null;
 

@@ -1,18 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { Download, Loader2 } from "lucide-react";
+import { Download } from "lucide-react";
 import { toast } from "sonner";
-import { ShimmerButton } from "@/components/motion/ShimmerButton";
 import { Button } from "@/components/ui/button";
-import { cn } from "cn";
-import type { ResumeData } from "@/types/resume";
+import type { ResumeData, ResumeDesignConfig } from "@/types/resume";
 import { downloadResumePdf } from "./generateResumePdf";
 
 interface DownloadPdfButtonProps {
   data: ResumeData;
   templateId?: string;
   accentColor?: string;
+  designConfig?: Partial<ResumeDesignConfig> | null;
   fileName?: string;
   label?: string;
   variant?: "shimmer" | "outline" | "subtle";
@@ -22,8 +21,9 @@ interface DownloadPdfButtonProps {
 
 export function DownloadPdfButton({
   data,
-  templateId = "harvard-ats",
-  accentColor = "#4F46E5",
+  templateId = "white-minimalist-timeline",
+  accentColor = "#1E40AF",
+  designConfig,
   fileName,
   label = "Download PDF",
   variant = "shimmer",
@@ -40,6 +40,7 @@ export function DownloadPdfButton({
         data,
         templateId,
         accentColor,
+        designConfig,
         fileName,
       });
       toast.success("ATS-ready vector PDF downloaded", {
@@ -47,52 +48,30 @@ export function DownloadPdfButton({
       });
     } catch {
       toast.error("Could not generate PDF", {
-        description: "Please verify your resume content and try again.",
+        description: "Verify your resume content and try again.",
       });
     } finally {
       setIsExporting(false);
     }
   };
 
-  if (variant === "outline" || variant === "subtle") {
-    return (
-      <Button
-        type="button"
-        variant={variant === "outline" ? "outline" : "ghost"}
-        size={size}
-        disabled={isExporting}
-        onClick={handleClick}
-        className={cn(
-          variant === "outline"
-            ? "border-zinc-200 bg-white text-slate-700 hover:bg-slate-50"
-            : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
-          className
-        )}
-      >
-        {isExporting ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-        ) : (
-          <Download className="h-3.5 w-3.5" />
-        )}
-        {isExporting ? "Exporting..." : label}
-      </Button>
-    );
-  }
+  const buttonVariant =
+    variant === "outline"
+      ? "outline"
+      : variant === "subtle"
+        ? "ghost"
+        : "default";
 
   return (
-    <ShimmerButton
-      type="button"
-      size={size === "sm" ? "sm" : "md"}
-      disabled={isExporting}
+    <Button
+      variant={buttonVariant}
+      size={size === "sm" ? "sm" : "default"}
+      loading={isExporting}
       onClick={handleClick}
-      className={cn("h-9 rounded-lg px-3.5", className)}
+      className={className}
     >
-      {isExporting ? (
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-      ) : (
-        <Download className="h-3.5 w-3.5" />
-      )}
-      {isExporting ? "Generating PDF..." : label}
-    </ShimmerButton>
+      {!isExporting && <Download className="h-3.5 w-3.5" aria-hidden="true" />}
+      {isExporting ? "Exporting..." : label}
+    </Button>
   );
 }
