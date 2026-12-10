@@ -16,6 +16,15 @@ import {
   buildSummaryPrompt,
 } from "@/server/ai/prompts";
 import {
+  buildQuantifyQuestionsPrompt,
+  buildQuantifyWritePrompt,
+  quantifyBulletOutputSchema,
+  quantifyQuestionsOutputSchema,
+  validateQuantifyRewrite,
+  type QuantifyAnswerItem,
+  type QuantifyQuestion,
+} from "@/server/ai/quantify-it";
+import {
   enforceAuthenticatedAiQuota,
   USER_DAILY_AI_LIMIT,
 } from "@/server/ai/rateLimit";
@@ -497,5 +506,167 @@ export async function generateCoverLetterAction(input: {
       ...result.data,
       fullText,
     },
+  };
+}
+
+export async function askQuantifyQuestionsAction(input: {
+  bullet: string;
+  role: string;
+  jobDescription?: string;
+}): Promise<
+  { ok: true; questions: QuantifyQuestion[] } | { ok: false; error: string }
+> {
+  const guard = await requireAuthAndQuota("quantify_questions");
+  if (!guard.ok) return guard;
+
+  const validated = z
+    .object({
+      bullet: z.string().trim().min(4).max(1000),
+      role: z.string().trim().min(1).max(160),
+      jobDescription: z.string().max(10_000).optional(),
+    })
+    .safeParse(input);
+
+  if (!validated.success) {
+    return {
+      ok: false,
+      error: "Write a bullet first before starting Quantify-It.",
+    };
+  }
+
+  const prompt = buildQuantifyQuestionsPrompt(validated.data);
+  const responseSchema: Schema = {
+    type: Type.OBJECT,
+    properties: {
+      questions: {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            id: { type: Type.STRING },
+            dimension: { type: Type.STRING },
+            prompt: { type: Type.STRING },
+            placeholder: { type: Type.STRING },
+          },
+          required: ["id", "dimension", "prompt", "placeholder"],
+        },
+      },
+    },
+    required: ["questions"],
+  };
+
+  const result = await runStructuredGeminiJson({
+    userId: guard.userId,
+    feature: "quantify_questions",
+    prompt,
+    responseSchema,
+    zodSchema: quantifyQuestionsOutputSchema,
+    temperature: 0.3,
+  });
+
+  if (!result.ok) return result;
+  return { ok: true, questions: result.data.questions };
+}
+
+export async function writeQuantifiedBulletAction(input: {
+  bullet: string;
+  role: string;
+  answers: QuantifyAnswerItem[];
+  jobDescription?: string;
+}): Promise<{ ok: true; bullet: string } | { ok: false; error: string }> {
+  const guard = await requireAuthAndQuota("quantify_write");
+  if (!guard.ok) return guard;
+
+  const validated = z
+    .object({
+      bullet: z.string().trim().min(4).max(1000),
+      role: z.string().trim().min(1).max(160),
+      answers: z
+        .array(
+          z.object({
+            questionId: z.string().trim().min(1).max(40),
+            dimension: z.enum(["scale", "before_after", "tools", "result"]),
+            question: z.string().trim().min(1).max(200),
+            answer: z.string().max(300),
+          })
+        )
+        .min(1)
+        .max(4),
+      jobDescription: z.string().max(10_000).optional(),
+    })
+    .safeParse(input);
+
+  if (!validated.success) {
+    return { ok: false, error: "Invalid Quantify-It answers provided." };
+  }
+
+  const responseSchema: Schema = {
+    type: Type.OBJECT,
+    properties: {
+      bullet: { type: Type.STRING },
+    },
+    required: ["bullet"],
+  };
+
+  const invokeAndValidate = async (forbiddenNumbersHint?: readonly string[]) => {
+    const prompt = buildQuantifyWritePrompt({
+      bullet: validated.data.bullet,
+      role: validated.data.role,
+      answers: validated.data.answers,
+      jobDescription: validated.data.jobDescription,
+      forbiddenNumbersHint,
+    });
+
+    const result = await runStructuredGeminiJson({
+      userId: guard.userId,
+      feature: "quantify_write",
+      prompt,
+      responseSchema,
+      zodSchema: quantifyBulletOutputSchema,
+      temperature: 0.25,
+    });
+
+    if (!result.ok) {
+      return { ok: false as const, transportError: result.error };
+    }
+
+    const cleanBullet = result.data.bullet.replace(/^[-•*]\s*/, "").trim();
+    const check = validateQuantifyRewrite({
+      originalBullet: validated.data.bullet,
+      answers: validated.data.answers,
+      rewrittenBullet: cleanBullet,
+    });
+
+    return {
+      ok: true as const,
+      bullet: cleanBullet,
+      check,
+    };
+  };
+
+  const firstAttempt = await invokeAndValidate();
+  if (!firstAttempt.ok) {
+    return { ok: false, error: firstAttempt.transportError };
+  }
+  if (firstAttempt.check.valid) {
+    return { ok: true, bullet: firstAttempt.bullet };
+  }
+
+  // One bounded repair retry telling Gemini exact unverified numbers to strip
+  const secondAttempt = await invokeAndValidate(
+    firstAttempt.check.inventedNumbers
+  );
+  if (!secondAttempt.ok) {
+    return { ok: false, error: secondAttempt.transportError };
+  }
+  if (secondAttempt.check.valid) {
+    return { ok: true, bullet: secondAttempt.bullet };
+  }
+
+  return {
+    ok: false,
+    error:
+      secondAttempt.check.reason ||
+      "Rejected AI draft because it included unverified numbers. Try adding your real metrics or click Retry.",
   };
 }

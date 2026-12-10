@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Sparkles,
   Square,
+  Target,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -21,6 +22,7 @@ import { streamAiText } from "@/lib/ai-stream-client";
 import type { FixBulletTarget } from "@/lib/keyword-highlight";
 import type { ResumeData } from "@/types/resume";
 import { GuestActionGate } from "@/components/editor/GuestActionGate";
+import { QuantifyItDialog } from "@/components/editor/QuantifyItDialog";
 import { AiUsageMeter } from "@/components/shared/AiUsageMeter";
 import { ScoreRing } from "@/components/shared/ScoreRing";
 import { WordDiffView } from "@/components/shared/WordDiffView";
@@ -74,6 +76,7 @@ export function JobDescriptionMatchPanel({
     target: FixBulletTarget | null;
     text: string;
   } | null>(null);
+  const [quantifyOpen, setQuantifyOpen] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -405,7 +408,7 @@ export function JobDescriptionMatchPanel({
               <Info className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {undoState && (
                 <Button variant="ghost" size="xs" onClick={handleUndoRewrite}>
                   <RotateCcw className="h-3 w-3" aria-hidden="true" />
@@ -424,28 +427,53 @@ export function JobDescriptionMatchPanel({
                   Stop
                 </Button>
               ) : (
-                <Button
-                  variant="outline"
-                  size="xs"
-                  disabled={!beforeBullet}
-                  onClick={() => void handleStreamBullet()}
-                  className="border-accent-ink/30 bg-accent-tint text-accent-ink hover:bg-accent-tint/80"
-                >
-                  <Sparkles className="h-3 w-3" aria-hidden="true" />
-                  Stream rewrite
-                </Button>
+                <>
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    disabled={!beforeBullet}
+                    onClick={() => setQuantifyOpen(true)}
+                  >
+                    <Target
+                      className="h-3 w-3 text-accent-ink"
+                      aria-hidden="true"
+                    />
+                    Quantify-It
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    disabled={!beforeBullet}
+                    onClick={() => void handleStreamBullet()}
+                    className="border-accent-ink/30 bg-accent-tint text-accent-ink hover:bg-accent-tint/80"
+                  >
+                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                    Stream rewrite
+                  </Button>
+                </>
               )
             ) : (
-              <GuestActionGate>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  className="border-accent-ink/30 bg-accent-tint text-accent-ink"
-                >
-                  <Sparkles className="h-3 w-3" aria-hidden="true" />
-                  Sign in to rewrite
-                </Button>
-              </GuestActionGate>
+              <>
+                <GuestActionGate>
+                  <Button variant="outline" size="xs">
+                    <Target
+                      className="h-3 w-3 text-accent-ink"
+                      aria-hidden="true"
+                    />
+                    Quantify-It
+                  </Button>
+                </GuestActionGate>
+                <GuestActionGate>
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    className="border-accent-ink/30 bg-accent-tint text-accent-ink"
+                  >
+                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                    Sign in to rewrite
+                  </Button>
+                </GuestActionGate>
+              </>
             )}
           </div>
         </CardHeader>
@@ -604,6 +632,23 @@ export function JobDescriptionMatchPanel({
           </CardContent>
         </Card>
       )}
+
+      <QuantifyItDialog
+        open={quantifyOpen}
+        onOpenChange={setQuantifyOpen}
+        originalBullet={beforeBullet}
+        role={
+          selectedBulletTarget?.roleOrProject ||
+          data.personalInfo.role ||
+          "Software Engineer"
+        }
+        jobDescription={jobDescription}
+        onApplyBullet={(newBullet) => {
+          setUndoState({ target: selectedBulletTarget, text: beforeBullet });
+          onApplyBulletRewrite(selectedBulletTarget, newBullet);
+          setUsageRefreshKey((k) => k + 1);
+        }}
+      />
     </div>
   );
 }

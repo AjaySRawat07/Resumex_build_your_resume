@@ -8,12 +8,14 @@ import {
   Plus,
   RotateCcw,
   Sparkles,
+  Target,
   Trash2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { enhanceBulletAction, type BulletRewriteOption } from "@/actions/ai";
 import { GuestActionGate } from "@/components/editor/GuestActionGate";
+import { QuantifyItDialog } from "@/components/editor/QuantifyItDialog";
 import {
   DragHandleButton,
   SortableItemWrapper,
@@ -45,6 +47,12 @@ export function ExperienceForm({
     Record<string, BulletRewriteOption[]>
   >({});
   const [undoMap, setUndoMap] = useState<Record<string, string>>({});
+  const [quantifyTarget, setQuantifyTarget] = useState<{
+    expId: string;
+    bIdx: number;
+    bullet: string;
+    role: string;
+  } | null>(null);
 
   const handlePolish = async (bulletKey: string, text: string) => {
     if (!text.trim()) {
@@ -421,29 +429,70 @@ export function ExperienceForm({
 
                         <div className="flex flex-col gap-1.5 pt-6">
                           {mode === "cloud" ? (
-                            <Button
-                              variant="outline"
-                              size="xs"
-                              loading={isLoading}
-                              onClick={() => handlePolish(bulletKey, bullet)}
-                              className="border-accent-ink/30 bg-accent-tint text-accent-ink hover:bg-accent-tint/80"
-                            >
-                              {!isLoading && (
-                                <Sparkles className="h-3 w-3" aria-hidden="true" />
-                              )}
-                              Polish
-                            </Button>
-                          ) : (
-                            <GuestActionGate>
+                            <>
                               <Button
                                 variant="outline"
                                 size="xs"
-                                className="border-accent-ink/30 bg-accent-tint text-accent-ink"
+                                loading={isLoading}
+                                onClick={() => handlePolish(bulletKey, bullet)}
+                                className="border-accent-ink/30 bg-accent-tint text-accent-ink hover:bg-accent-tint/80"
                               >
-                                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                                {!isLoading && (
+                                  <Sparkles
+                                    className="h-3 w-3"
+                                    aria-hidden="true"
+                                  />
+                                )}
                                 Polish
                               </Button>
-                            </GuestActionGate>
+                              <Button
+                                variant="outline"
+                                size="xs"
+                                onClick={() =>
+                                  setQuantifyTarget({
+                                    expId: exp.id,
+                                    bIdx,
+                                    bullet,
+                                    role:
+                                      exp.role ||
+                                      targetRole ||
+                                      data.personalInfo.role ||
+                                      "Software Engineer",
+                                  })
+                                }
+                              >
+                                <Target
+                                  className="h-3 w-3 text-accent-ink"
+                                  aria-hidden="true"
+                                />
+                                Quantify
+                              </Button>
+                            </>
+                          ) : (
+                            <>
+                              <GuestActionGate>
+                                <Button
+                                  variant="outline"
+                                  size="xs"
+                                  className="border-accent-ink/30 bg-accent-tint text-accent-ink"
+                                >
+                                  <Sparkles
+                                    className="h-3 w-3"
+                                    aria-hidden="true"
+                                  />
+                                  Polish
+                                </Button>
+                              </GuestActionGate>
+                              <GuestActionGate>
+                                <Button variant="outline" size="xs">
+                                  <Target
+                                    className="h-3 w-3 text-accent-ink"
+                                    aria-hidden="true"
+                                  />
+                                  Quantify
+                                </Button>
+                              </GuestActionGate>
+                            </>
                           )}
 
                           <Button
@@ -594,6 +643,42 @@ export function ExperienceForm({
           </div>
         </SortableListContainer>
       )}
+
+      <QuantifyItDialog
+        open={Boolean(quantifyTarget)}
+        onOpenChange={(open) => {
+          if (!open) setQuantifyTarget(null);
+        }}
+        originalBullet={quantifyTarget?.bullet ?? ""}
+        role={
+          quantifyTarget?.role ||
+          targetRole ||
+          data.personalInfo.role ||
+          "Software Engineer"
+        }
+        jobDescription={jobDescription}
+        onApplyBullet={(newBullet) => {
+          if (!quantifyTarget) return;
+          const bKey = `${quantifyTarget.expId}-${quantifyTarget.bIdx}`;
+          setUndoMap((prev) => ({
+            ...prev,
+            [bKey]: quantifyTarget.bullet,
+          }));
+          onChange({
+            ...data,
+            experience: data.experience.map((item) =>
+              item.id === quantifyTarget.expId
+                ? {
+                    ...item,
+                    bullets: item.bullets.map((b, i) =>
+                      i === quantifyTarget.bIdx ? newBullet : b
+                    ),
+                  }
+                : item
+            ),
+          });
+        }}
+      />
     </div>
   );
 }
