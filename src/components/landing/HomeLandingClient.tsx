@@ -62,7 +62,7 @@ const CAPABILITY_LEDGER = [
   },
   {
     metric: "AI",
-    label: "Gemini 2.5 Flash tailoring",
+    label: "Hybrid + Gemini Flash AI",
     detail: "Schema-validated keyword gaps, XYZ rewrites, and job-specific variants.",
   },
 ] as const;

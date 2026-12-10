@@ -1,7 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Plus, Sparkles, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { enhanceBulletAction, type BulletRewriteOption } from "@/actions/ai";
 import { GuestActionGate } from "@/components/editor/GuestActionGate";
@@ -10,12 +19,13 @@ import {
   moveItem,
   type SectionFormBaseProps,
 } from "@/components/editor/sections/helpers";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { WordDiffView } from "@/components/shared/WordDiffView";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { EmptyState } from "@/components/shared/EmptyState";
 
 export function ProjectsForm({
   mode,
@@ -28,6 +38,7 @@ export function ProjectsForm({
   const [optionsMap, setOptionsMap] = useState<
     Record<string, BulletRewriteOption[]>
   >({});
+  const [undoMap, setUndoMap] = useState<Record<string, string>>({});
 
   const handlePolish = async (bulletKey: string, text: string) => {
     if (!text.trim()) {
@@ -296,43 +307,109 @@ export function ProjectsForm({
                         </div>
                       </div>
 
+                      {undoMap[bulletKey] && (
+                        <div className="flex items-center justify-end">
+                          <Button
+                            variant="ghost"
+                            size="xs"
+                            onClick={() => {
+                              const prevText = undoMap[bulletKey];
+                              onChange({
+                                ...data,
+                                projects: data.projects.map((item) =>
+                                  item.id === proj.id
+                                    ? {
+                                        ...item,
+                                        bullets: item.bullets.map((b, i) =>
+                                          i === bIdx ? prevText : b
+                                        ),
+                                      }
+                                    : item
+                                ),
+                              });
+                              setUndoMap((prev) => {
+                                const copy = { ...prev };
+                                delete copy[bulletKey];
+                                return copy;
+                              });
+                              toast.info("Restored previous project highlight");
+                            }}
+                          >
+                            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                            Undo rewrite
+                          </Button>
+                        </div>
+                      )}
+
                       {options && options.length > 0 && (
-                        <div className="space-y-1.5 rounded-md border border-signal/25 bg-signal-tint p-3">
-                          <p className="text-xs font-semibold text-signal">
-                            Choose a rewrite to apply
-                          </p>
-                          {options.map((opt) => (
-                            <button
-                              key={opt.tone}
-                              type="button"
-                              onClick={() => {
-                                onChange({
-                                  ...data,
-                                  projects: data.projects.map((item) =>
-                                    item.id === proj.id
-                                      ? {
-                                          ...item,
-                                          bullets: item.bullets.map((b, i) =>
-                                            i === bIdx ? opt.text : b
-                                          ),
-                                        }
-                                      : item
-                                  ),
-                                });
+                        <div className="space-y-2.5 rounded-md border border-signal/25 bg-canvas p-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs font-semibold text-signal">
+                              Review word-level diff &amp; choose a rewrite
+                            </p>
+                            <Button
+                              variant="ghost"
+                              size="xs"
+                              onClick={() =>
                                 setOptionsMap((prev) => {
                                   const copy = { ...prev };
                                   delete copy[bulletKey];
                                   return copy;
-                                });
-                                toast.success(`Applied ${opt.tone} rewrite`);
-                              }}
-                              className="flex w-full cursor-pointer items-start gap-2 rounded-sm border border-signal/20 bg-surface p-2.5 text-left text-xs text-ink transition-colors hover:border-accent-ink"
+                                })
+                              }
                             >
-                              <Badge variant="pass" className="mt-0.5 capitalize">
-                                {opt.tone}
-                              </Badge>
-                              <span className="leading-relaxed">{opt.text}</span>
-                            </button>
+                              <X className="h-3 w-3" aria-hidden="true" />
+                              Reject all
+                            </Button>
+                          </div>
+                          {options.map((opt) => (
+                            <div
+                              key={opt.tone}
+                              className="space-y-2 rounded-sm border border-hairline bg-surface p-2.5"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <Badge variant="pass" className="capitalize">
+                                  {opt.tone}
+                                </Badge>
+                                <Button
+                                  variant="default"
+                                  size="xs"
+                                  onClick={() => {
+                                    setUndoMap((prev) => ({
+                                      ...prev,
+                                      [bulletKey]: bullet,
+                                    }));
+                                    onChange({
+                                      ...data,
+                                      projects: data.projects.map((item) =>
+                                        item.id === proj.id
+                                          ? {
+                                              ...item,
+                                              bullets: item.bullets.map(
+                                                (b, i) =>
+                                                  i === bIdx ? opt.text : b
+                                              ),
+                                            }
+                                          : item
+                                      ),
+                                    });
+                                    setOptionsMap((prev) => {
+                                      const copy = { ...prev };
+                                      delete copy[bulletKey];
+                                      return copy;
+                                    });
+                                    toast.success(`Applied ${opt.tone} rewrite`);
+                                  }}
+                                >
+                                  <Check
+                                    className="h-3 w-3"
+                                    aria-hidden="true"
+                                  />
+                                  Accept
+                                </Button>
+                              </div>
+                              <WordDiffView before={bullet} after={opt.text} />
+                            </div>
                           ))}
                         </div>
                       )}

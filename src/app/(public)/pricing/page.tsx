@@ -32,7 +32,7 @@ const PRICING_TIERS = [
     featured: true,
     features: [
       "Unlimited job-tailored resume variants",
-      "Gemini 2.5 Flash JD keyword customizer",
+      "Hybrid deterministic + Gemini Flash JD keyword customizer",
       "AI bullet impact enhancer with 1-click apply",
       "All 20 templates unlocked in preview",
     ],

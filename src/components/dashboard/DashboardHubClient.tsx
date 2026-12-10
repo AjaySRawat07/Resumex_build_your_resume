@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Show, UserButton } from "@clerk/nextjs";
 import {
@@ -15,13 +15,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  generateCoverLetterAction,
-  type GeneratedCoverLetter,
-} from "@/actions/ai";
-import {
   togglePublicShareAction,
   type SerializedResumeRecord,
 } from "@/actions/resume";
+import { streamAiText } from "@/lib/ai-stream-client";
 import { CoverLetterDialog } from "@/components/dashboard/CoverLetterDialog";
 import { DeleteResumeDialog } from "@/components/dashboard/DeleteResumeDialog";
 import { TailorVariantDialog } from "@/components/dashboard/TailorVariantDialog";
@@ -79,16 +76,23 @@ export function DashboardHubClient({
     useState<SerializedResumeRecord[]>(initialVariants);
   const [togglingShare, setTogglingShare] = useState(false);
 
+  const coverAbortRef = useRef<AbortController | null>(null);
   const [tailorOpen, setTailorOpen] = useState(false);
   const [coverModalOpen, setCoverModalOpen] = useState(false);
   const [coverVariant, setCoverVariant] =
     useState<SerializedResumeRecord | null>(null);
   const [coverLetterText, setCoverLetterText] = useState("");
   const [coverSubject, setCoverSubject] = useState("");
+  const [coverError, setCoverError] = useState<string | null>(null);
   const [isGeneratingCover, setIsGeneratingCover] = useState(false);
+  const [usageRefreshKey, setUsageRefreshKey] = useState(0);
   const [downloadingPdfId, setDownloadingPdfId] = useState<string | null>(null);
   const [variantToDelete, setVariantToDelete] =
     useState<SerializedResumeRecord | null>(null);
+
+  useEffect(() => {
+    return () => coverAbortRef.current?.abort();
+  }, []);
 
   const handleTogglePublicShare = async (checked: boolean) => {
     if (!master || togglingShare) return;
@@ -139,30 +143,44 @@ export function DashboardHubClient({
   };
 
   const handleOpenCoverLetter = async (variant: SerializedResumeRecord) => {
+    coverAbortRef.current?.abort();
+    const controller = new AbortController();
+    coverAbortRef.current = controller;
+
     setCoverVariant(variant);
     setCoverModalOpen(true);
     setIsGeneratingCover(true);
+    setCoverError(null);
     setCoverLetterText("");
-    setCoverSubject("");
+    setCoverSubject(
+      `Application: ${variant.targetRole || variant.title}${
+        variant.companyName ? ` — ${variant.companyName}` : ""
+      }`
+    );
 
-    try {
-      const result = await generateCoverLetterAction({ resumeId: variant.id });
-      if (!result.ok) {
-        toast.error("Could not generate cover letter", {
-          description: result.error,
-        });
-        setIsGeneratingCover(false);
-        return;
+    const result = await streamAiText(
+      { feature: "cover_letter", resumeId: variant.id },
+      {
+        signal: controller.signal,
+        onChunk: (accumulated) => setCoverLetterText(accumulated),
       }
+    );
 
-      const generated: GeneratedCoverLetter = result.coverLetter;
-      setCoverSubject(generated.subjectLine);
-      setCoverLetterText(generated.fullText);
+    setIsGeneratingCover(false);
+    setUsageRefreshKey((k) => k + 1);
+
+    if (!result.ok) {
+      setCoverError(result.error);
+      toast.error("Could not generate cover letter", {
+        description: result.error,
+      });
+      return;
+    }
+
+    if (result.aborted) {
+      toast.info("Stopped streaming cover letter");
+    } else {
       toast.success("Cover letter drafted");
-    } catch {
-      toast.error("Could not generate cover letter. Try again.");
-    } finally {
-      setIsGeneratingCover(false);
     }
   };
 
@@ -528,7 +546,10 @@ export function DashboardHubClient({
         subject={coverSubject}
         text={coverLetterText}
         isGenerating={isGeneratingCover}
+        error={coverError}
+        usageRefreshKey={usageRefreshKey}
         onTextChange={setCoverLetterText}
+        onStop={() => coverAbortRef.current?.abort()}
         onRegenerate={handleOpenCoverLetter}
       />
 

@@ -5,12 +5,17 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { AI_MODEL, getGeminiClient } from "@/server/ai/client";
 import {
+  blendHybridAtsScore,
+  computeDeterministicAtsScore,
+} from "@/server/ai/ats-scorer";
+import { fenceXmlData, RESUMIX_SYSTEM_INSTRUCTION } from "@/server/ai/prompts";
+import {
   enforceAuthenticatedAiQuota,
   enforceGuestScanRateLimit,
   GUEST_HOURLY_SCAN_LIMIT,
   USER_DAILY_AI_LIMIT,
 } from "@/server/ai/rateLimit";
-import { prisma } from "@/server/db/prisma";
+import { logAiUsage } from "@/server/ai/telemetry";
 import { sanitizeServerError } from "@/server/security/sanitize-error";
 import { uploadResumeFile } from "@/server/supabase/admin";
 import {
@@ -247,6 +252,7 @@ function clampScore(value: number): number {
 }
 
 export async function POST(request: Request) {
+  const startedAt = Date.now();
   try {
     const formData = await request.formData();
     const uploaded = formData.get("file");
@@ -319,13 +325,12 @@ export async function POST(request: Request) {
 
     const client = getGeminiClient();
     const prompt = [
-      "You are Resumix AI, an expert technical recruiter and ATS resume parser.",
-      "Read the attached PDF resume thoroughly and do TWO tasks:",
-      "1) Extract ALL structured resume content accurately into parsedResume without inventing fake jobs or degrees. Leave unknown fields as empty strings. Split skills into clean logical categories (e.g., Languages, Frameworks, Cloud & Tools).",
-      "2) Audit the resume honestly against standard Applicant Tracking Systems (and the Target Job Description below if provided) to produce atsReport.",
+      "Read the attached PDF resume thoroughly and perform two tasks:",
+      "1) Extract ALL structured resume content accurately into parsedResume without inventing jobs, companies, tools, or degrees. Leave unknown fields as empty strings. Group skills into clean categories.",
+      "2) Audit the resume honestly against Applicant Tracking Systems (and the target job description below if provided) to produce atsReport.",
       jobDescription
-        ? `Target Job Description:\n"""\n${jobDescription}\n"""`
-        : "No Target Job Description was provided — score general software/product/corporate ATS readiness, keyword clarity, layout parseability, and quantified XYZ impact.",
+        ? fenceXmlData("job_description", jobDescription)
+        : "No Target Job Description was provided — score general ATS readiness, keyword clarity, layout parseability, and quantified XYZ impact.",
       "For actionableFixes, return 3 to 5 concise, high-impact improvements starting with action verbs.",
       "For verdictLabel, pick one short phrase: 'Strong Match', 'Good Foundation', or 'Needs Tailoring'.",
     ].join("\n\n");
@@ -342,6 +347,7 @@ export async function POST(request: Request) {
         prompt,
       ],
       config: {
+        systemInstruction: RESUMIX_SYSTEM_INSTRUCTION,
         responseMimeType: "application/json",
         responseSchema: geminiResponseSchema,
         temperature: 0.2,
@@ -416,14 +422,36 @@ export async function POST(request: Request) {
       sectionOrder: DEFAULT_SECTION_ORDER,
     });
 
-    const overallScore = clampScore(structured.atsReport.overallScore);
-    const keywordMatch = clampScore(structured.atsReport.keywordMatch);
-    const atsFormatting = clampScore(structured.atsReport.atsFormatting);
-    const quantifiedImpact = clampScore(structured.atsReport.quantifiedImpact);
-    const missingKeywords = structured.atsReport.missingKeywords
-      .map((k) => k.trim())
-      .filter(Boolean)
-      .slice(0, 10);
+    const deterministic = computeDeterministicAtsScore(
+      normalizedResume,
+      jobDescription
+    );
+    const hybrid = blendHybridAtsScore(deterministic, {
+      score: clampScore(structured.atsReport.overallScore),
+      keywordScore: clampScore(structured.atsReport.keywordMatch),
+      formattingScore: clampScore(structured.atsReport.atsFormatting),
+      impactScore: clampScore(structured.atsReport.quantifiedImpact),
+      matchedKeywords: [],
+      missingKeywords: structured.atsReport.missingKeywords
+        .map((k) => k.trim())
+        .filter(Boolean)
+        .slice(0, 10),
+      fixes: structured.atsReport.actionableFixes
+        .map((f) => f.trim())
+        .filter(Boolean)
+        .slice(0, 5)
+        .map((suggestion) => ({
+          section: "ATS Audit",
+          issue: suggestion,
+          suggestion,
+        })),
+    });
+
+    const overallScore = hybrid.score;
+    const keywordMatch = hybrid.keywordScore;
+    const atsFormatting = hybrid.formattingScore;
+    const quantifiedImpact = hybrid.impactScore;
+    const missingKeywords = hybrid.missingKeywords;
     const actionableFixes = structured.atsReport.actionableFixes
       .map((f) => f.trim())
       .filter(Boolean)
@@ -438,11 +466,7 @@ export async function POST(request: Request) {
       actionableFixes:
         actionableFixes.length > 0
           ? actionableFixes
-          : [
-              "Add concrete quantified metrics (%, $, ms, scale) to your most recent bullet points.",
-              "Mirror key role skills and domain tools in your top summary and experience bullets.",
-              "Keep headings standard (Summary, Experience, Projects, Skills, Education) for ATS parsing.",
-            ],
+          : deterministic.fixes.map((f) => f.suggestion).slice(0, 4),
       verdictLabel:
         structured.atsReport.verdictLabel.trim() ||
         (overallScore >= 85
@@ -453,12 +477,12 @@ export async function POST(request: Request) {
     };
 
     if (userId) {
-      await prisma.aiUsageLog.create({
-        data: {
-          userId,
-          action: "parse_resume_pdf",
-          tokens: aiResponse.usageMetadata?.totalTokenCount ?? 0,
-        },
+      await logAiUsage({
+        userId,
+        feature: "parse_resume_pdf",
+        latencyMs: Date.now() - startedAt,
+        tokens: aiResponse.usageMetadata?.totalTokenCount ?? 0,
+        status: "ok",
       });
 
       // Best-effort archive in private Supabase Storage bucket using UUID filename

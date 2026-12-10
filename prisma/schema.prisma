@@ -38,6 +38,8 @@ model AiUsageLog {
   userId    String
   action    String
   tokens    Int      @default(0)
+  latencyMs Int      @default(0)
+  status    String   @default("ok")
   createdAt DateTime @default(now())
 
   @@index([userId, createdAt])

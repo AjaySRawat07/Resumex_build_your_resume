@@ -450,7 +450,7 @@ export default function AtsCheckerPage() {
                     Parsing PDF sections &amp; scoring ATS match...
                   </p>
                   <p className="max-w-xs text-xs text-ink-muted">
-                    Gemini 2.5 Flash is extracting your work history, projects,
+                    Gemini Flash is extracting your work history, projects,
                     and missing role keywords.
                   </p>
                 </div>
@@ -464,7 +464,7 @@ export default function AtsCheckerPage() {
                     <p className="max-w-xs text-xs leading-relaxed text-ink-muted">
                       Attach your resume on the left and click{" "}
                       <span className="font-semibold text-ink">Scan resume</span>{" "}
-                      to receive a real Gemini 2.5 Flash breakdown.
+                      to receive a hybrid deterministic + Gemini Flash breakdown.
                     </p>
                   </div>
                   <Button

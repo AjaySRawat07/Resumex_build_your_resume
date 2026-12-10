@@ -5,7 +5,7 @@ import { buildResumixMetadata } from "@/lib/seo";
 export const metadata: Metadata = buildResumixMetadata({
   title: "Resumix — Build an ATS-Ready Resume in Minutes",
   description:
-    "Create ATS-optimized resumes without signing up. Tailor job-specific variants with Gemini 2.5 Flash AI, switch between 6 market-tested templates, and export crisp vector PDFs.",
+    "Create ATS-optimized resumes without signing up. Tailor job-specific variants with hybrid deterministic + Gemini Flash AI scoring, switch between 20 templates, and export crisp vector PDFs.",
   path: "/",
 });
 

@@ -31,11 +31,24 @@ export const avatarUrlSchema = z
   .transform((val) => (val === "" ? undefined : val))
   .optional();
 
+export const atsBreakdownSchema = z.object({
+  keywordMatch: z.number().min(0).max(100),
+  sectionCompleteness: z.number().min(0).max(100),
+  quantifiedBullets: z.number().min(0).max(100),
+  actionVerbs: z.number().min(0).max(100),
+  lengthDensity: z.number().min(0).max(100),
+  contactInfo: z.number().min(0).max(100),
+  formattingSafety: z.number().min(0).max(100),
+});
+
 export const strictAtsFeedbackSchema = z.object({
   score: z.number().min(0).max(100),
+  deterministicScore: z.number().min(0).max(100).optional(),
+  semanticScore: z.number().min(0).max(100).optional(),
   keywordScore: z.number().min(0).max(100),
   formattingScore: z.number().min(0).max(100),
   impactScore: z.number().min(0).max(100),
+  breakdown: atsBreakdownSchema.optional(),
   matchedKeywords: z.array(z.string().max(80)).max(50).optional(),
   missingKeywords: z.array(z.string().max(80)).max(50),
   fixes: z

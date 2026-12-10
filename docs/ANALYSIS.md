@@ -102,5 +102,32 @@ Fixes addressed: **F-10, F-11, F-19, F-22, F-25** (following approved `docs/DESI
    - **Files:** `src/components/editor/SectionForms.tsx`, `src/components/editor/sections/{helpers,ProfileForm,SummaryForm,ExperienceForm,ProjectsForm,SkillsForm,EducationForm}.tsx`, `src/components/dashboard/{DashboardHubClient,TailorVariantDialog,CoverLetterDialog,DeleteResumeDialog}.tsx`.
    - **Before → After:** Two 900–1,340 line monoliths → Focused, independently maintainable section forms and dialogs.
 
+---
+
+## Phase 4 — Production-Grade AI Engine
+
+Fixes addressed: **F-17** (and live-verified model retirement fix for `gemini-2.5-flash` → `gemini-3.5-flash-lite`).
+
+1. **Hybrid Deterministic + Semantic ATS Scoring Engine (`F-17`):**
+   - **What & Why:** Built a pure TypeScript deterministic ATS scorer (`src/server/ai/ats-scorer.ts`) with simple stemming, canonical synonym matching, and 7 reproducible checks (keyword & phrase match, section completeness, quantified bullet ratio, action-verb strength, length/density, contact completeness, and risky formatting detection). Blended deterministic output `60/40` with Gemini semantic gap analysis via `blendHybridAtsScore`, extended `strictAtsFeedbackSchema` with `deterministicScore`, `semanticScore`, and `breakdown`, and wired breakdown category bars alongside `ScoreRing` in `JobDescriptionMatchPanel.tsx` and `/api/ai/parse-resume`.
+   - **Files:** `src/server/ai/ats-scorer.ts`, `src/server/ai/__tests__/ats-scorer.test.ts`, `src/types/resume.ts`, `src/actions/ai.ts`, `src/app/api/ai/parse-resume/route.ts`, `src/components/editor/JobDescriptionMatchPanel.tsx`.
+   - **Before → After:** 100% LLM-guessed non-reproducible ATS scores with no breakdown → Reproducible 60/40 hybrid score (10/10 identical across repeated runs) with 7 transparent category bars.
+
+2. **Safe XML-Fenced Prompting, Grounding Guard, Model Upgrade & Bounded Structured Runner (`F-17`):**
+   - **What & Why:** Added `src/server/ai/prompts.ts` with strict `RESUMIX_SYSTEM_INSTRUCTION`, XML data fencing (`fenceXmlData` escaping closing tags), literal `[add metric]` grounding rules (zero invented employers/tools/numbers), and deterministic `checkNoNewFacts` validator. Built `runStructuredGeminiJson` (`src/server/ai/structured-runner.ts`) with `20s` hard timeout, 1 transient `503` retry, Zod validation + 1 bounded repair retry, and non-blocking `AiUsageLog` telemetry. During live eval verification, discovered Google's API returned `404` for retired `gemini-2.5-flash` on this key; migrated default `AI_MODEL` to Google's recommended `gemini-3.5-flash-lite` (configurable via server-only `GEMINI_MODEL` env var).
+   - **Files:** `src/server/ai/prompts.ts`, `src/server/ai/structured-runner.ts`, `src/server/ai/client.ts`, `src/server/ai/__tests__/prompts.test.ts`, `.env.example`, plus UI copy updates in `page.tsx`, `ats-checker/page.tsx`, `pricing/page.tsx`, `CoverLetterDialog.tsx`, `JobDescriptionMatchPanel.tsx`, `HomeLandingClient.tsx`.
+   - **Before → After:** Unfenced prompts, no timeouts or schema repair, deprecated model returning `404` on live calls → XML-fenced prompts with `systemInstruction`, 20s timeout + repair retry, and `10/10` live schema-pass + `10/10` prompt-injection safety on `gemini-3.5-flash-lite`.
+
+3. **Live Streaming Route, Word-Level Diff, Accept/Reject/Undo & Usage Telemetry (`F-17`):**
+   - **What & Why:** Added `POST /api/ai/stream` (`generateContentStream` for `summary`, `bullet`, and `cover_letter`) with Clerk `auth()`, Zod discriminated union, rate limits, `request.signal` abort handling, and `AiUsageLog` telemetry. Added `GET /api/ai/usage` + `AiUsageMeter` (`"N free AI actions left today"`). Added `latencyMs` and `status` (`ok | repaired | schema_error | timeout | aborted | error`) columns to `AiUsageLog` (metadata only — never resume text) and synced live Supabase Postgres via `npx prisma db push`. Built LCS word-level diff (`src/lib/word-diff.ts`, `WordDiffView.tsx`), Stop/Retry streaming client (`src/lib/ai-stream-client.ts`), and Accept/Reject/Undo controls across `JobDescriptionMatchPanel.tsx`, `SummaryForm.tsx`, `ExperienceForm.tsx`, `ProjectsForm.tsx`, and `CoverLetterDialog.tsx`.
+   - **Files:** `prisma/schema.prisma`, `src/server/ai/telemetry.ts`, `src/server/ai/rateLimit.ts`, `src/proxy.ts`, `src/app/api/ai/stream/route.ts`, `src/app/api/ai/usage/route.ts`, `src/lib/word-diff.ts`, `src/lib/ai-stream-client.ts`, `src/lib/__tests__/{word-diff,ai-stream-client}.test.ts`, `src/components/shared/{WordDiffView,AiUsageMeter}.tsx`, `src/components/editor/{JobDescriptionMatchPanel,sections/SummaryForm,sections/ExperienceForm,sections/ProjectsForm}.tsx`, `src/components/dashboard/{CoverLetterDialog,DashboardHubClient}.tsx`.
+   - **Before → After:** Blocking single-shot Server Actions with no cancel button, no diff, no undo, and no latency/status observability → Real-time token streaming with Stop/Retry, inline word-level diff + Accept/Reject/Undo, per-call `AiUsageLog` telemetry, and live daily quota meter.
+
+4. **Reproducible AI Evaluation Suite & CI Integration (`F-17`):**
+   - **What & Why:** Created `evals/cases.ts` (10 fictional resume + JD pairs spanning strong match, frontend, backend, PM, data analyst, fresher, career switcher, DevOps, sparse unquantified resume, and dual resume+JD prompt-injection case) and `evals/run-evals.ts` (`npm run eval` for live Gemini with polite pacing + 429/503 backoff writing `evals/results/latest.md`; `npm run eval:mock` for offline deterministic CI). Added `npm run eval:mock` to `.github/workflows/ci.yml`.
+   - **Files:** `evals/cases.ts`, `evals/run-evals.ts`, `evals/results/latest.md`, `package.json`, `.github/workflows/ci.yml`.
+   - **Before → After:** Zero AI evals → Live `gemini-3.5-flash-lite` report recorded in `evals/results/latest.md`: `10/10` schema-pass, `10/10` determinism, `10/10` expected score-band accuracy, `10/10` no-new-facts grounding, `10/10` prompt-injection resistance, `p50: 5216 ms`, `p95: 70005 ms` (includes transient 503 retries); CI runs mocked deterministic suite with zero live API calls.
+
+
 
 

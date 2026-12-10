@@ -1,17 +1,29 @@
 "use client";
 
-import { useState } from "react";
-import { Info, Plus, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  Check,
+  Info,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Sparkles,
+  Square,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import {
   analyzeAtsMatchAction,
-  enhanceBulletAction,
   type AtsAnalysisResult,
-  type BulletRewriteOption,
 } from "@/actions/ai";
+import { streamAiText } from "@/lib/ai-stream-client";
 import type { ResumeData } from "@/types/resume";
 import { GuestActionGate } from "@/components/editor/GuestActionGate";
+import { AiUsageMeter } from "@/components/shared/AiUsageMeter";
+import { ScoreRing } from "@/components/shared/ScoreRing";
+import { WordDiffView } from "@/components/shared/WordDiffView";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -38,19 +50,28 @@ export function JobDescriptionMatchPanel({
   onApplyFirstBulletRewrite,
 }: JobDescriptionMatchPanelProps) {
   const [analyzing, setAnalyzing] = useState(false);
-  const [polishing, setPolishing] = useState(false);
+  const [usageRefreshKey, setUsageRefreshKey] = useState(0);
   const [addedKeywords, setAddedKeywords] = useState<string[]>([]);
-  const [rewrites, setRewrites] = useState<BulletRewriteOption[]>([]);
+
+  // Streaming bullet rewrite + Accept/Reject/Undo state
+  const abortRef = useRef<AbortController | null>(null);
+  const [streaming, setStreaming] = useState(false);
+  const [streamError, setStreamError] = useState<string | null>(null);
+  const [streamedRewrite, setStreamedRewrite] = useState("");
   const [selectedTone, setSelectedTone] = useState<
     "impact" | "concise" | "leadership"
   >("impact");
-  const [applied, setApplied] = useState(false);
+  const [undoSnapshot, setUndoSnapshot] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
 
   const missingKeywords = atsFeedback?.missingKeywords ?? [];
   const firstExp = data.experience[0];
   const beforeBullet = firstExp?.bullets?.[0]?.trim() || "";
-  const activeRewrite =
-    rewrites.find((r) => r.tone === selectedTone) ?? rewrites[0] ?? null;
 
   const handleRunAtsMatch = async () => {
     const jd = jobDescription.trim();
@@ -67,6 +88,7 @@ export function JobDescriptionMatchPanel({
       jobDescription: jd,
     });
     setAnalyzing(false);
+    setUsageRefreshKey((k) => k + 1);
 
     if (!res.ok) {
       toast.error("AI ATS match failed", { description: res.error });
@@ -74,33 +96,84 @@ export function JobDescriptionMatchPanel({
     }
 
     onAtsResult(res.data);
-    toast.success(`ATS match: ${res.data.score}%`, {
+    toast.success(`Hybrid ATS match: ${res.data.score}%`, {
       description: `${res.data.missingKeywords.length} missing keywords identified.`,
     });
   };
 
-  const handleGenerateBulletRewrites = async () => {
+  const handleStreamBullet = async (
+    toneOverride?: "impact" | "concise" | "leadership"
+  ) => {
     if (!beforeBullet) {
       toast.error("Add an experience bullet first before rewriting.");
       return;
     }
 
-    setPolishing(true);
-    const res = await enhanceBulletAction({
-      bullet: beforeBullet,
-      role: data.personalInfo.role || "Software Engineer",
-      jobDescription: jobDescription || undefined,
-    });
-    setPolishing(false);
+    const toneToUse = toneOverride ?? selectedTone;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
 
-    if (!res.ok) {
-      toast.error("Bullet rewrite failed", { description: res.error });
+    setStreaming(true);
+    setStreamError(null);
+    setStreamedRewrite("");
+
+    const result = await streamAiText(
+      {
+        feature: "bullet",
+        bullet: beforeBullet,
+        role: data.personalInfo.role || "Software Engineer",
+        tone: toneToUse,
+        jobDescription: jobDescription || undefined,
+      },
+      {
+        signal: controller.signal,
+        onChunk: (accumulated) => {
+          setStreamedRewrite(accumulated.replace(/^[-•*]\s*/, ""));
+        },
+      }
+    );
+
+    setStreaming(false);
+    setUsageRefreshKey((k) => k + 1);
+
+    if (!result.ok) {
+      setStreamError(result.error);
+      toast.error("Bullet rewrite failed", { description: result.error });
       return;
     }
 
-    setRewrites(res.rewrites);
-    setApplied(false);
-    toast.success("Generated 3 grounded bullet rewrites");
+    if (result.aborted) {
+      toast.info("Stopped streaming rewrite");
+    }
+  };
+
+  const handleStopStream = () => {
+    abortRef.current?.abort();
+  };
+
+  const handleAcceptRewrite = () => {
+    const clean = streamedRewrite.trim();
+    if (!clean) return;
+    setUndoSnapshot(beforeBullet);
+    onApplyFirstBulletRewrite(clean);
+    setStreamedRewrite("");
+    toast.success("Rewrite applied", {
+      description: "Use Undo anytime to restore the original bullet.",
+    });
+  };
+
+  const handleRejectRewrite = () => {
+    abortRef.current?.abort();
+    setStreamedRewrite("");
+    setStreamError(null);
+  };
+
+  const handleUndoRewrite = () => {
+    if (!undoSnapshot) return;
+    onApplyFirstBulletRewrite(undoSnapshot);
+    setUndoSnapshot(null);
+    toast.info("Restored previous bullet");
   };
 
   const handleClickMissingKeyword = (kw: string) => {
@@ -112,18 +185,39 @@ export function JobDescriptionMatchPanel({
     });
   };
 
-  const handleApply = () => {
-    if (!activeRewrite) return;
-    onApplyFirstBulletRewrite(activeRewrite.text);
-    setApplied(true);
-    toast.success("Rewrite applied", {
-      description: "Your first experience bullet is updated in the live preview.",
-    });
-  };
+  const breakdownBars = atsFeedback
+    ? [
+        { label: "Keyword match", value: atsFeedback.keywordScore, tone: "accent" },
+        { label: "ATS formatting", value: atsFeedback.formattingScore, tone: "signal" },
+        { label: "Quantified impact", value: atsFeedback.impactScore, tone: "warn" },
+        ...(atsFeedback.breakdown
+          ? [
+              {
+                label: "Action verbs",
+                value: atsFeedback.breakdown.actionVerbs,
+                tone: "accent",
+              },
+              {
+                label: "Section completeness",
+                value: atsFeedback.breakdown.sectionCompleteness,
+                tone: "signal",
+              },
+              {
+                label: "Length & density",
+                value: atsFeedback.breakdown.lengthDensity,
+                tone: "signal",
+              },
+            ]
+          : []),
+      ]
+    : [];
 
   return (
     <div className="space-y-5">
-      {/* Card 1: Job Description Customizer */}
+      {/* Live Daily AI Usage Meter */}
+      <AiUsageMeter refreshKey={usageRefreshKey} />
+
+      {/* Card 1: Job Description Customizer & Hybrid ATS Breakdown */}
       <Card elevation="1">
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3.5">
           <CardTitle>Job description customizer</CardTitle>
@@ -158,6 +252,53 @@ export function JobDescriptionMatchPanel({
             onChange={(e) => onJobDescriptionChange(e.target.value)}
             placeholder="Paste the target job posting here to compare keywords and score ATS alignment..."
           />
+
+          {/* Hybrid Breakdown (60% deterministic + 40% Gemini semantic) */}
+          {atsFeedback && (
+            <div className="space-y-3 rounded-md border border-hairline bg-canvas p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <ScoreRing score={atsFeedback.score} size="sm" />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {typeof atsFeedback.deterministicScore === "number" && (
+                    <Badge variant="secondary" className="font-mono">
+                      Rules 60%: {atsFeedback.deterministicScore}%
+                    </Badge>
+                  )}
+                  {typeof atsFeedback.semanticScore === "number" && (
+                    <Badge variant="accent" className="font-mono">
+                      Gemini 40%: {atsFeedback.semanticScore}%
+                    </Badge>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {breakdownBars.map((bar) => (
+                  <div key={bar.label}>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-ink-muted">{bar.label}</span>
+                      <span className="font-mono font-semibold tabular-nums text-ink">
+                        {bar.value}%
+                      </span>
+                    </div>
+                    <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-surface-subtle">
+                      <div
+                        className={cn(
+                          "h-full rounded-full transition-[width] duration-300",
+                          bar.tone === "signal"
+                            ? "bg-signal"
+                            : bar.tone === "warn"
+                              ? "bg-warn"
+                              : "bg-accent-ink"
+                        )}
+                        style={{ width: `${bar.value}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="space-y-2.5">
             <h3 className="text-xs font-semibold text-ink">Missing keywords</h3>
@@ -198,7 +339,7 @@ export function JobDescriptionMatchPanel({
         </CardContent>
       </Card>
 
-      {/* Card 2: AI Bullet Enhancer */}
+      {/* Card 2: Streaming AI Bullet Enhancer with Word Diff + Accept/Reject/Undo */}
       <Card elevation="1">
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3.5">
           <div className="flex items-center gap-1.5">
@@ -206,37 +347,54 @@ export function JobDescriptionMatchPanel({
             <Info className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
           </div>
 
-          {mode === "cloud" ? (
-            <Button
-              variant="outline"
-              size="xs"
-              loading={polishing}
-              disabled={!beforeBullet}
-              onClick={handleGenerateBulletRewrites}
-              className="border-accent-ink/30 bg-accent-tint text-accent-ink hover:bg-accent-tint/80"
-            >
-              {!polishing && (
-                <Sparkles className="h-3 w-3" aria-hidden="true" />
-              )}
-              Generate with Gemini
-            </Button>
-          ) : (
-            <GuestActionGate>
-              <Button
-                variant="outline"
-                size="xs"
-                className="border-accent-ink/30 bg-accent-tint text-accent-ink"
-              >
-                <Sparkles className="h-3 w-3" aria-hidden="true" />
-                Sign in to rewrite
+          <div className="flex items-center gap-1.5">
+            {undoSnapshot && (
+              <Button variant="ghost" size="xs" onClick={handleUndoRewrite}>
+                <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                Undo
               </Button>
-            </GuestActionGate>
-          )}
+            )}
+
+            {mode === "cloud" ? (
+              streaming ? (
+                <Button
+                  variant="destructive"
+                  size="xs"
+                  onClick={handleStopStream}
+                >
+                  <Square className="h-3 w-3" aria-hidden="true" />
+                  Stop
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="xs"
+                  disabled={!beforeBullet}
+                  onClick={() => void handleStreamBullet()}
+                  className="border-accent-ink/30 bg-accent-tint text-accent-ink hover:bg-accent-tint/80"
+                >
+                  <Sparkles className="h-3 w-3" aria-hidden="true" />
+                  Stream rewrite
+                </Button>
+              )
+            ) : (
+              <GuestActionGate>
+                <Button
+                  variant="outline"
+                  size="xs"
+                  className="border-accent-ink/30 bg-accent-tint text-accent-ink"
+                >
+                  <Sparkles className="h-3 w-3" aria-hidden="true" />
+                  Sign in to rewrite
+                </Button>
+              </GuestActionGate>
+            )}
+          </div>
         </CardHeader>
 
         <CardContent className="space-y-4 pt-4">
           <div className="space-y-1">
-            <h3 className="text-xs font-semibold text-ink">Before</h3>
+            <h3 className="text-xs font-semibold text-ink">Current bullet</h3>
             <p className="text-xs leading-relaxed text-ink-muted">
               {beforeBullet
                 ? `• ${beforeBullet}`
@@ -247,21 +405,23 @@ export function JobDescriptionMatchPanel({
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xs font-semibold text-ink">
-                AI suggested impact rewrite
+                Tone &amp; live before/after diff
               </h3>
               <div className="flex items-center gap-1.5">
                 {(["impact", "concise", "leadership"] as const).map((tone) => (
                   <button
                     key={tone}
                     type="button"
-                    disabled={rewrites.length === 0}
+                    disabled={streaming}
                     onClick={() => {
                       setSelectedTone(tone);
-                      setApplied(false);
+                      if (mode === "cloud" && streamedRewrite) {
+                        void handleStreamBullet(tone);
+                      }
                     }}
                     className={cn(
-                      "cursor-pointer rounded-[var(--radius-xs)] border px-2 py-0.5 text-xs font-medium capitalize transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-                      selectedTone === tone && rewrites.length > 0
+                      "cursor-pointer rounded-[var(--radius-xs)] border px-2 py-0.5 text-xs font-medium capitalize transition-colors disabled:opacity-50",
+                      selectedTone === tone
                         ? "border-accent-ink bg-accent-ink text-white dark:text-canvas"
                         : "border-hairline bg-canvas text-ink-muted hover:text-ink"
                     )}
@@ -272,31 +432,73 @@ export function JobDescriptionMatchPanel({
               </div>
             </div>
 
-            {activeRewrite ? (
-              <div className="rounded-md border border-signal/30 bg-signal-tint p-3.5 text-xs leading-relaxed text-ink">
-                • {activeRewrite.text}
+            {streamError && (
+              <div
+                role="alert"
+                className="flex items-center justify-between gap-2 rounded-md border border-danger/25 bg-danger-tint px-3 py-2 text-xs text-danger"
+              >
+                <span>{streamError}</span>
+                <Button
+                  variant="outline"
+                  size="xs"
+                  onClick={() => void handleStreamBullet()}
+                >
+                  <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                  Retry
+                </Button>
+              </div>
+            )}
+
+            {streamedRewrite ? (
+              <div className="space-y-2.5">
+                <WordDiffView before={beforeBullet} after={streamedRewrite} />
+                {streaming && (
+                  <p className="font-mono text-[11px] text-accent-ink">
+                    Streaming from Gemini Flash...
+                  </p>
+                )}
               </div>
             ) : (
               <div className="rounded-md border border-dashed border-hairline bg-canvas p-3.5 text-xs leading-relaxed text-ink-muted">
                 No rewrite generated yet. Click{" "}
                 <span className="font-semibold text-ink">
-                  {mode === "cloud"
-                    ? "Generate with Gemini"
-                    : "Sign in to rewrite"}
+                  {mode === "cloud" ? "Stream rewrite" : "Sign in to rewrite"}
                 </span>{" "}
-                to create 3 grounded XYZ options for your first bullet.
+                to stream a grounded XYZ rewrite (uses <code>[add metric]</code>{" "}
+                instead of inventing numbers).
               </div>
             )}
           </div>
 
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {streamedRewrite && !streaming && (
+              <>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void handleStreamBullet()}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Retry
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleRejectRewrite}
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  Reject
+                </Button>
+              </>
+            )}
             <Button
               variant="default"
               size="sm"
-              onClick={handleApply}
-              disabled={!activeRewrite || applied}
+              onClick={handleAcceptRewrite}
+              disabled={!streamedRewrite.trim() || streaming}
             >
-              {applied ? "Applied" : "Apply"}
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              Apply
             </Button>
           </div>
         </CardContent>
