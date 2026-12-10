@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Show, UserButton } from "@clerk/nextjs";
 import {
   ArrowLeft,
@@ -9,6 +10,7 @@ import {
   Check,
   ChevronDown,
   Cloud,
+  Command,
   FileText,
   FolderGit2,
   GraduationCap,
@@ -65,8 +67,10 @@ import {
 import { ResumixLogoMark } from "@/components/layout/Navbar";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { DownloadPdfButton } from "@/components/pdf/DownloadPdfButton";
+import { downloadResumePdf } from "@/components/pdf/generateResumePdf";
 import { useClerkMounted } from "@/components/providers/AppProviders";
 import { ScoreRing } from "@/components/shared/ScoreRing";
+import { CommandPalette } from "@/components/editor/CommandPalette";
 import { DesignControlsPanel } from "@/components/editor/DesignControlsPanel";
 import { GuestActionGate } from "@/components/editor/GuestActionGate";
 import { JobDescriptionMatchPanel } from "@/components/editor/JobDescriptionMatchPanel";
@@ -107,6 +111,7 @@ export function ResumeEditorWorkspace({
   initialAtsFeedback = null,
   initialData,
 }: ResumeEditorInitialProps) {
+  const router = useRouter();
   const clerkMounted = useClerkMounted();
   const guestStoreHydrated = useGuestResumeStore((s) => s.isHydrated);
 
@@ -224,6 +229,7 @@ export function ResumeEditorWorkspace({
     mode === "cloud" ? "saved" : "local"
   );
   const [showKeywordHighlights, setShowKeywordHighlights] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [selectedBulletTarget, setSelectedBulletTarget] =
     useState<FixBulletTarget | null>(null);
   const [fixRequestNonce, setFixRequestNonce] = useState(0);
@@ -233,16 +239,22 @@ export function ResumeEditorWorkspace({
     [data, jobDescription, atsFeedback]
   );
 
-  // Global keyboard shortcuts: Ctrl/Cmd+Z (Undo) & Ctrl/Cmd+Shift+Z / Ctrl+Y (Redo)
+  // Global keyboard shortcuts: Ctrl/Cmd+K (Command Palette), Ctrl/Cmd+Z (Undo), Ctrl/Cmd+Shift+Z / Ctrl+Y (Redo)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target?.closest('[data-native-undo="true"]')) return;
-
       const mod = e.ctrlKey || e.metaKey;
       if (!mod || e.altKey) return;
 
       const key = e.key.toLowerCase();
+      if (key === "k") {
+        e.preventDefault();
+        setCommandPaletteOpen((prev) => !prev);
+        return;
+      }
+
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-native-undo="true"]')) return;
+
       if (key === "z" && !e.shiftKey) {
         if (!canUndo) return;
         e.preventDefault();
@@ -672,6 +684,21 @@ export function ResumeEditorWorkspace({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label="Open command palette (Ctrl+K)"
+              onClick={() => setCommandPaletteOpen(true)}
+              className="h-8 gap-1.5 px-2 text-xs text-ink-muted hover:text-ink"
+            >
+              <Command className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden md:inline">Commands</span>
+              <kbd className="hidden rounded-[var(--radius-xs)] border border-hairline bg-canvas px-1 font-mono text-[10px] sm:inline">
+                ⌘K
+              </kbd>
+            </Button>
+
             {/* Undo / Redo History Controls */}
             <div
               className="inline-flex items-center rounded-md border border-hairline bg-surface p-0.5"
@@ -1060,6 +1087,45 @@ export function ResumeEditorWorkspace({
           </div>
         </main>
       </div>
+
+      {/* Ctrl/Cmd+K Command Palette */}
+      <CommandPalette
+        open={commandPaletteOpen}
+        onOpenChange={setCommandPaletteOpen}
+        activeTemplateId={activeTemplate.id}
+        activeTab={activeTab}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        showKeywordHighlights={showKeywordHighlights}
+        onJumpToTab={(tab) => {
+          setActiveTab(tab);
+          setMobilePanel(tab === "jd-match" ? "ai-match" : "editor");
+        }}
+        onSelectTemplate={(tplId, defaultAccent) => {
+          setTemplateAndAccent(tplId, defaultAccent);
+          const tpl = getTemplateFromRegistry(tplId);
+          toast.success(`Switched to ${tpl.name}`);
+        }}
+        onExportPdf={async () => {
+          const savedName = await downloadResumePdf({
+            data,
+            templateId,
+            accentColor,
+            designConfig,
+          });
+          toast.success("ATS-ready vector PDF downloaded", {
+            description: savedName,
+          });
+        }}
+        onRunAtsCheck={() => {
+          setActiveTab("jd-match");
+          setMobilePanel("ai-match");
+        }}
+        onToggleKeywordHighlights={() => setShowKeywordHighlights((v) => !v)}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        onOpenDashboard={() => router.push("/dashboard")}
+      />
     </div>
   );
 }
