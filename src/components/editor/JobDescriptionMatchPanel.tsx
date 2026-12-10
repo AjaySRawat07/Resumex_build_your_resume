@@ -247,6 +247,7 @@ export function JobDescriptionMatchPanel({
         <CardContent className="space-y-4 pt-4">
           <Textarea
             label="Target job description"
+            data-native-undo="true"
             rows={5}
             value={jobDescription}
             onChange={(e) => onJobDescriptionChange(e.target.value)}

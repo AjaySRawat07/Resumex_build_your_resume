@@ -13,8 +13,10 @@ import {
   FolderGit2,
   GraduationCap,
   Loader2,
+  Redo2,
   RefreshCw,
   Sparkles,
+  Undo2,
   User,
   Wrench,
 } from "lucide-react";
@@ -23,6 +25,16 @@ import { cn } from "cn";
 import type { AtsAnalysisResult } from "@/actions/ai";
 import { updateResumeAction } from "@/actions/resume";
 import { EDITOR_SECTIONS, type EditorSectionId } from "@/config/navigation";
+import {
+  canRedoHistory,
+  canUndoHistory,
+  createHistoryState,
+  pushHistory,
+  redoHistory,
+  resetHistory,
+  undoHistory,
+  type HistoryState,
+} from "@/lib/editor-history";
 import { useGuestResumeStore } from "@/store/useGuestResumeStore";
 import type { ResumeData } from "@/types/resume";
 import {
@@ -61,6 +73,13 @@ const SECTION_ICONS: Record<EditorSectionId, typeof User> = {
   education: GraduationCap,
 };
 
+interface EditorSnapshot {
+  title: string;
+  templateId: string;
+  accentColor: string;
+  data: ResumeData;
+}
+
 export function ResumeEditorWorkspace({
   mode,
   resumeId,
@@ -77,15 +96,89 @@ export function ResumeEditorWorkspace({
   const guestStoreHydrated = useGuestResumeStore((s) => s.isHydrated);
 
   const [isHydrated, setIsHydrated] = useState(mode === "cloud");
-  const [title, setTitle] = useState(initialTitle);
-  const [templateId, setTemplateId] = useState(initialTemplateId);
-  const [accentColor, setAccentColor] = useState(initialAccentColor);
+  const [history, setHistory] = useState<HistoryState<EditorSnapshot>>(() =>
+    createHistoryState({
+      title: initialTitle,
+      templateId: initialTemplateId,
+      accentColor: initialAccentColor,
+      data: initialData,
+    })
+  );
+  const { title, templateId, accentColor, data } = history.present;
+  const canUndo = canUndoHistory(history);
+  const canRedo = canRedoHistory(history);
+
+  const commitSnapshot = useCallback(
+    (
+      updater: (prev: EditorSnapshot) => EditorSnapshot,
+      options?: { forceNewEntry?: boolean }
+    ) => {
+      setHistory((prev) =>
+        pushHistory(prev, updater(prev.present), {
+          forceNewEntry: options?.forceNewEntry,
+        })
+      );
+    },
+    []
+  );
+
+  const setTitle = useCallback(
+    (nextTitle: string) =>
+      commitSnapshot((prev) => ({ ...prev, title: nextTitle })),
+    [commitSnapshot]
+  );
+
+  const setAccentColor = useCallback(
+    (nextAccent: string) =>
+      commitSnapshot(
+        (prev) => ({ ...prev, accentColor: nextAccent }),
+        { forceNewEntry: true }
+      ),
+    [commitSnapshot]
+  );
+
+  const setTemplateAndAccent = useCallback(
+    (nextTemplateId: string, nextAccent: string) =>
+      commitSnapshot(
+        (prev) => ({
+          ...prev,
+          templateId: nextTemplateId,
+          accentColor: nextAccent,
+        }),
+        { forceNewEntry: true }
+      ),
+    [commitSnapshot]
+  );
+
+  const setData = useCallback(
+    (
+      nextData: ResumeData | ((prev: ResumeData) => ResumeData),
+      options?: { forceNewEntry?: boolean }
+    ) =>
+      commitSnapshot(
+        (prev) => ({
+          ...prev,
+          data:
+            typeof nextData === "function" ? nextData(prev.data) : nextData,
+        }),
+        options
+      ),
+    [commitSnapshot]
+  );
+
+  const handleUndo = useCallback(() => {
+    setHistory((prev) => undoHistory(prev));
+  }, []);
+
+  const handleRedo = useCallback(() => {
+    setHistory((prev) => redoHistory(prev));
+  }, []);
+
   const [jobDescription, setJobDescription] = useState(initialJobDescription);
   const [atsScore, setAtsScore] = useState<number | null>(initialAtsScore);
   const [atsFeedback, setAtsFeedback] = useState<AtsAnalysisResult | null>(
     initialAtsFeedback
   );
-  const [data, setData] = useState<ResumeData>(initialData);
   const [activeTab, setActiveTab] = useState<EditorTabMode>("jd-match");
   const [mobilePanel, setMobilePanel] = useState<
     "editor" | "ai-match" | "preview"
@@ -93,6 +186,31 @@ export function ResumeEditorWorkspace({
   const [saveStatus, setSaveStatus] = useState<SaveStatus>(
     mode === "cloud" ? "saved" : "local"
   );
+
+  // Global keyboard shortcuts: Ctrl/Cmd+Z (Undo) & Ctrl/Cmd+Shift+Z / Ctrl+Y (Redo)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-native-undo="true"]')) return;
+
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod || e.altKey) return;
+
+      const key = e.key.toLowerCase();
+      if (key === "z" && !e.shiftKey) {
+        if (!canUndo) return;
+        e.preventDefault();
+        handleUndo();
+      } else if ((key === "z" && e.shiftKey) || (key === "y" && !e.shiftKey)) {
+        if (!canRedo) return;
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [canUndo, canRedo, handleUndo, handleRedo]);
 
   // Hydrate guest draft from Zustand store exactly once
   const hasHydratedGuestRef = useRef(false);
@@ -103,13 +221,17 @@ export function ResumeEditorWorkspace({
       if (hasHydratedGuestRef.current) return;
       const snap = useGuestResumeStore.getState();
       hasHydratedGuestRef.current = true;
-      setTemplateId(snap.templateId);
-      setAccentColor(snap.accentColor);
-      setData(snap.resumeData);
-      setJobDescription(snap.jobDescription || "");
-      setTitle(
-        snap.targetRole ? `${snap.targetRole} — Guest Draft` : initialTitle
+      setHistory(
+        resetHistory({
+          title: snap.targetRole
+            ? `${snap.targetRole} — Guest Draft`
+            : initialTitle,
+          templateId: snap.templateId,
+          accentColor: snap.accentColor,
+          data: snap.resumeData,
+        })
       );
+      setJobDescription(snap.jobDescription || "");
       setIsHydrated(true);
     };
 
@@ -129,6 +251,24 @@ export function ResumeEditorWorkspace({
     };
   }, [mode, guestStoreHydrated, initialTitle]);
 
+  const persistGuestDraft = useCallback(() => {
+    if (mode !== "guest") return;
+    try {
+      const store = useGuestResumeStore.getState();
+      store.setTemplateId(templateId);
+      store.setAccentColor(accentColor);
+      store.setJobDescription(jobDescription);
+      store.setResumeData(data);
+      setSaveStatus("local");
+    } catch {
+      setSaveStatus("error");
+      toast.error("Local save failed", {
+        description:
+          "Browser storage may be full or restricted. Click Retry to save locally.",
+      });
+    }
+  }, [mode, templateId, accentColor, jobDescription, data]);
+
   // Persist guest edits back to localStorage with 300ms debounce
   const isFirstGuestPersistRef = useRef(true);
   useEffect(() => {
@@ -139,16 +279,18 @@ export function ResumeEditorWorkspace({
       return;
     }
 
+    const savingTimer = setTimeout(() => {
+      setSaveStatus("saving");
+    }, 0);
     const timer = setTimeout(() => {
-      const store = useGuestResumeStore.getState();
-      store.setTemplateId(templateId);
-      store.setAccentColor(accentColor);
-      store.setJobDescription(jobDescription);
-      store.setResumeData(data);
+      persistGuestDraft();
     }, 300);
 
-    return () => clearTimeout(timer);
-  }, [mode, isHydrated, templateId, accentColor, jobDescription, data]);
+    return () => {
+      clearTimeout(savingTimer);
+      clearTimeout(timer);
+    };
+  }, [mode, isHydrated, persistGuestDraft]);
 
   const persistCloudDraftRef = useRef<() => Promise<void>>(async () => {});
 
@@ -230,43 +372,52 @@ export function ResumeEditorWorkspace({
     );
     if (!exists) {
       if (data.skills.length === 0) {
-        setData({
-          ...data,
-          skills: [
-            {
-              id: `sk-${Date.now()}`,
-              category: "Added from JD",
-              items: [keyword],
-            },
-          ],
-        });
+        setData(
+          {
+            ...data,
+            skills: [
+              {
+                id: `sk-${Date.now()}`,
+                category: "Added from JD",
+                items: [keyword],
+              },
+            ],
+          },
+          { forceNewEntry: true }
+        );
       } else {
-        setData({
-          ...data,
-          skills: data.skills.map((group, idx) =>
-            idx === 0 ? { ...group, items: [...group.items, keyword] } : group
-          ),
-        });
+        setData(
+          {
+            ...data,
+            skills: data.skills.map((group, idx) =>
+              idx === 0 ? { ...group, items: [...group.items, keyword] } : group
+            ),
+          },
+          { forceNewEntry: true }
+        );
       }
     }
   };
 
   const handleApplyFirstBulletRewrite = (newText: string) => {
     if (data.experience.length === 0) return;
-    setData({
-      ...data,
-      experience: data.experience.map((exp, idx) =>
-        idx === 0
-          ? {
-              ...exp,
-              bullets:
-                exp.bullets.length > 0
-                  ? [newText, ...exp.bullets.slice(1)]
-                  : [newText],
-            }
-          : exp
-      ),
-    });
+    setData(
+      {
+        ...data,
+        experience: data.experience.map((exp, idx) =>
+          idx === 0
+            ? {
+                ...exp,
+                bullets:
+                  exp.bullets.length > 0
+                    ? [newText, ...exp.bullets.slice(1)]
+                    : [newText],
+              }
+            : exp
+        ),
+      },
+      { forceNewEntry: true }
+    );
   };
 
   const handleAtsResult = (result: AtsAnalysisResult) => {
@@ -349,12 +500,12 @@ export function ResumeEditorWorkspace({
               Resume editor
             </span>
 
-            {/* Auto-Save Status Pill */}
+            {/* Auto-Save Status Pill (visible on all viewports, accessible live region) */}
             <span
-              className={cn(
-                "items-center gap-1.5 rounded-[var(--radius-xs)] border border-hairline bg-surface px-2.5 py-0.5 text-xs font-medium text-ink-muted",
-                saveStatus === "error" ? "inline-flex" : "hidden sm:inline-flex"
-              )}
+              role="status"
+              aria-live="polite"
+              data-testid="autosave-status"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-xs)] border border-hairline bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-muted sm:px-2.5 sm:text-xs"
             >
               {saveStatus === "saving" ? (
                 <>
@@ -362,19 +513,25 @@ export function ResumeEditorWorkspace({
                     className="h-3 w-3 animate-spin text-accent-ink"
                     aria-hidden="true"
                   />
-                  Saving...
+                  <span>Saving...</span>
                 </>
               ) : saveStatus === "saved" ? (
                 <>
                   <Check className="h-3 w-3 text-signal" aria-hidden="true" />
-                  Saved
+                  <span>Saved</span>
                 </>
               ) : saveStatus === "error" ? (
                 <>
                   <span className="text-danger">Save failed</span>
                   <button
                     type="button"
-                    onClick={() => void persistCloudDraft()}
+                    onClick={() => {
+                      if (mode === "cloud") {
+                        void persistCloudDraft();
+                      } else {
+                        persistGuestDraft();
+                      }
+                    }}
                     className="inline-flex cursor-pointer items-center gap-0.5 rounded-[var(--radius-xs)] bg-danger-tint px-1.5 py-0.5 text-[11px] font-semibold text-danger hover:bg-danger/15"
                   >
                     <RefreshCw className="h-2.5 w-2.5" aria-hidden="true" />
@@ -383,14 +540,51 @@ export function ResumeEditorWorkspace({
                 </>
               ) : (
                 <>
-                  <Cloud className="h-3 w-3 text-ink-muted" aria-hidden="true" />
-                  Guest Draft
+                  <Check className="h-3 w-3 text-signal" aria-hidden="true" />
+                  <span className="hidden sm:inline">Saved locally</span>
+                  <span className="sm:hidden">Saved</span>
                 </>
               )}
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {/* Undo / Redo History Controls */}
+            <div
+              className="inline-flex items-center rounded-md border border-hairline bg-surface p-0.5"
+              role="group"
+              aria-label="Edit history"
+            >
+              <button
+                type="button"
+                onClick={handleUndo}
+                disabled={!canUndo}
+                aria-label="Undo (Ctrl+Z)"
+                title={
+                  canUndo
+                    ? `Undo (${history.past.length} step${history.past.length === 1 ? "" : "s"}) — Ctrl+Z`
+                    : "Nothing to undo"
+                }
+                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[var(--radius-xs)] text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={handleRedo}
+                disabled={!canRedo}
+                aria-label="Redo (Ctrl+Shift+Z)"
+                title={
+                  canRedo
+                    ? `Redo (${history.future.length} step${history.future.length === 1 ? "" : "s"}) — Ctrl+Shift+Z`
+                    : "Nothing to redo"
+                }
+                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[var(--radius-xs)] text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <Redo2 className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+
             <ThemeToggle />
             {mode === "guest" ? (
               <GuestActionGate>
@@ -532,8 +726,10 @@ export function ResumeEditorWorkspace({
                               key={tpl.id}
                               type="button"
                               onClick={() => {
-                                setTemplateId(tpl.id);
-                                setAccentColor(tpl.defaultAccentColor);
+                                setTemplateAndAccent(
+                                  tpl.id,
+                                  tpl.defaultAccentColor
+                                );
                               }}
                               className={cn(
                                 "flex w-full cursor-pointer items-center justify-between rounded-md px-2.5 py-2 text-left text-xs transition-colors",
