@@ -44,8 +44,8 @@ const createVariantInputSchema = z.object({
 
 const createFromParsedInputSchema = z.object({
   title: z.string().min(1).max(160).optional(),
-  templateId: z.string().min(1).default("modern-minimal"),
-  accentColor: z.string().min(1).default("#4F46E5"),
+  templateId: z.string().min(1).default("white-minimalist-timeline"),
+  accentColor: z.string().min(1).default("#334155"),
   jobDescription: z.string().optional().default(""),
   atsScore: z.number().int().min(0).max(100).optional(),
   atsFeedback: z.unknown().optional(),
@@ -301,8 +301,8 @@ export async function getResumeByIdAction(
             userId,
             title: `Master Resume — ${seed.personalInfo.fullName}`,
             isMaster: true,
-            templateId: "modern-minimal",
-            themeConfig: toJsonValue({ accentColor: "#4F46E5" }),
+            templateId: "white-minimalist-timeline",
+            themeConfig: toJsonValue({ accentColor: "#334155" }),
             targetRole: seed.personalInfo.role,
             content: toJsonValue(seed),
           },

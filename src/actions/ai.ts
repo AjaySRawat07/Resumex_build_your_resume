@@ -8,6 +8,7 @@ import {
   enforceAuthenticatedAiQuota,
   USER_DAILY_AI_LIMIT,
 } from "@/server/ai/rateLimit";
+import { sanitizeResumeForPrompt } from "@/server/ai/sanitize-prompt-data";
 import { prisma } from "@/server/db/prisma";
 import { resumeDataInputSchema, type ResumeData } from "@/types/resume";
 
@@ -176,7 +177,11 @@ export async function analyzeAtsMatchAction(input: {
   const validatedInput = z
     .object({
       resumeData: resumeDataInputSchema,
-      jobDescription: z.string().min(10, "Paste a longer job description."),
+      jobDescription: z
+        .string()
+        .trim()
+        .min(10, "Paste a longer job description.")
+        .max(10_000, "Job description must be under 10,000 characters."),
     })
     .safeParse(input);
 
@@ -189,6 +194,8 @@ export async function analyzeAtsMatchAction(input: {
     };
   }
 
+  const promptSafeResume = sanitizeResumeForPrompt(validatedInput.data.resumeData);
+
   const prompt = [
     "You are an expert ATS (Applicant Tracking System) technical recruiter.",
     "Evaluate the candidate's JSON resume strictly against the target job description.",
@@ -197,7 +204,7 @@ export async function analyzeAtsMatchAction(input: {
     "",
     `TARGET JOB DESCRIPTION:\n${validatedInput.data.jobDescription}`,
     "",
-    `CANDIDATE RESUME JSON:\n${JSON.stringify(validatedInput.data.resumeData)}`,
+    `CANDIDATE RESUME JSON:\n${JSON.stringify(promptSafeResume)}`,
   ].join("\n");
 
   const responseSchema: Schema = {
@@ -254,9 +261,13 @@ export async function enhanceBulletAction(input: {
 
   const validated = z
     .object({
-      bullet: z.string().min(4, "Provide a bullet point to enhance."),
-      role: z.string().min(1),
-      jobDescription: z.string().optional(),
+      bullet: z
+        .string()
+        .trim()
+        .min(4, "Provide a bullet point to enhance.")
+        .max(1000, "Bullet point must be under 1,000 characters."),
+      role: z.string().trim().min(1).max(160),
+      jobDescription: z.string().max(10_000).optional(),
     })
     .safeParse(input);
 
@@ -324,14 +335,16 @@ export async function generateSummaryAction(input: {
   const validated = z
     .object({
       resumeData: resumeDataInputSchema,
-      targetRole: z.string().min(1),
-      jobDescription: z.string().optional(),
+      targetRole: z.string().trim().min(1).max(160),
+      jobDescription: z.string().max(10_000).optional(),
     })
     .safeParse(input);
 
   if (!validated.success) {
     return { ok: false, error: "Invalid summary generation input." };
   }
+
+  const promptSafeResume = sanitizeResumeForPrompt(validated.data.resumeData);
 
   const prompt = [
     "Write exactly 2 concise, ATS-friendly professional resume summaries (2–3 sentences each, under 55 words each).",
@@ -340,7 +353,7 @@ export async function generateSummaryAction(input: {
     validated.data.jobDescription
       ? `Target Job Description: ${validated.data.jobDescription.slice(0, 1200)}`
       : "",
-    `Resume Data: ${JSON.stringify(validated.data.resumeData)}`,
+    `Resume Data: ${JSON.stringify(promptSafeResume)}`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -381,14 +394,16 @@ export async function suggestSkillsAction(input: {
   const validated = z
     .object({
       resumeData: resumeDataInputSchema,
-      targetRole: z.string().min(1),
-      jobDescription: z.string().optional(),
+      targetRole: z.string().trim().min(1).max(160),
+      jobDescription: z.string().max(10_000).optional(),
     })
     .safeParse(input);
 
   if (!validated.success) {
     return { ok: false, error: "Invalid skill suggestion input." };
   }
+
+  const promptSafeResume = sanitizeResumeForPrompt(validated.data.resumeData);
 
   const prompt = [
     "Suggest missing, high-value, role-relevant technical and domain skills not already listed in the candidate's resume.",
@@ -397,7 +412,7 @@ export async function suggestSkillsAction(input: {
     validated.data.jobDescription
       ? `Target Job Description: ${validated.data.jobDescription.slice(0, 1200)}`
       : "",
-    `Existing Skills: ${JSON.stringify(validated.data.resumeData.skills)}`,
+    `Existing Skills: ${JSON.stringify(promptSafeResume.skills)}`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -441,7 +456,7 @@ export async function generateCoverLetterAction(input: {
   if (!guard.ok) return guard;
 
   const validated = z
-    .object({ resumeId: z.string().min(1) })
+    .object({ resumeId: z.string().trim().min(1).max(80) })
     .safeParse(input);
 
   if (!validated.success) {
@@ -463,6 +478,8 @@ export async function generateCoverLetterAction(input: {
     return { ok: false, error: "Resume not found or access denied." };
   }
 
+  const promptSafeResume = sanitizeResumeForPrompt(resume.content);
+
   const prompt = [
     "Write a crisp, high-impact, tailored cover letter grounded strictly in the candidate's real resume achievements and the target job description.",
     "Return 3 cohesive body paragraphs (concise, natural human tone, quantified outcomes from the resume, zero cliché filler).",
@@ -471,7 +488,7 @@ export async function generateCoverLetterAction(input: {
     resume.jobDescription
       ? `Target Job Description:\n${resume.jobDescription.slice(0, 1800)}`
       : "",
-    `Candidate Resume JSON:\n${JSON.stringify(resume.content)}`,
+    `Candidate Resume JSON:\n${JSON.stringify(promptSafeResume)}`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -498,8 +515,6 @@ export async function generateCoverLetterAction(input: {
   if (!result.ok) return result;
 
   const fullText = [
-    `Subject: ${result.data.subjectLine}`,
-    "",
     result.data.greeting,
     "",
     ...result.data.paragraphs.flatMap((p) => [p, ""]),

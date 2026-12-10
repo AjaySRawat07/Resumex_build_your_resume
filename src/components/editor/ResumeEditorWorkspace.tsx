@@ -22,7 +22,6 @@ import { cn } from "cn";
 import type { AtsAnalysisResult } from "@/actions/ai";
 import { updateResumeAction } from "@/actions/resume";
 import { EDITOR_SECTIONS, type EditorSectionId } from "@/config/navigation";
-import { EDITOR_CUSTOMIZER_SAMPLE } from "@/config/sample-data";
 import { useGuestResumeStore } from "@/store/useGuestResumeStore";
 import type { ResumeData } from "@/types/resume";
 import {
@@ -75,16 +74,14 @@ export function ResumeEditorWorkspace({
   initialData,
 }: ResumeEditorInitialProps) {
   const clerkMounted = useClerkMounted();
-  const guestStore = useGuestResumeStore();
+  const guestStoreHydrated = useGuestResumeStore((s) => s.isHydrated);
 
   const [isHydrated, setIsHydrated] = useState(mode === "cloud");
   const [title, setTitle] = useState(initialTitle);
   const [templateId, setTemplateId] = useState(initialTemplateId);
   const [accentColor, setAccentColor] = useState(initialAccentColor);
-  const [jobDescription, setJobDescription] = useState(
-    initialJobDescription || EDITOR_CUSTOMIZER_SAMPLE.jobDescription
-  );
-  const [atsScore, setAtsScore] = useState(initialAtsScore);
+  const [jobDescription, setJobDescription] = useState(initialJobDescription);
+  const [atsScore, setAtsScore] = useState<number | null>(initialAtsScore);
   const [atsFeedback, setAtsFeedback] = useState<AtsAnalysisResult | null>(
     initialAtsFeedback
   );
@@ -97,46 +94,53 @@ export function ResumeEditorWorkspace({
     mode === "cloud" ? "saved" : "local"
   );
 
-  // Sync guest store once hydrated on client
+  // Hydrate guest draft from Zustand store exactly once (prevents write-back loops)
+  const hasHydratedGuestRef = useRef(false);
   useEffect(() => {
-    if (mode !== "guest") return;
-    if (guestStore.isHydrated) {
-      setTemplateId(guestStore.templateId);
-      setAccentColor(guestStore.accentColor);
-      setData(guestStore.resumeData);
-      if (guestStore.jobDescription) {
-        setJobDescription(guestStore.jobDescription);
-      }
+    if (mode !== "guest" || hasHydratedGuestRef.current) return;
+
+    const applySnapshot = () => {
+      if (hasHydratedGuestRef.current) return;
+      const snap = useGuestResumeStore.getState();
+      hasHydratedGuestRef.current = true;
+      setTemplateId(snap.templateId);
+      setAccentColor(snap.accentColor);
+      setData(snap.resumeData);
+      setJobDescription(snap.jobDescription || "");
       setTitle(
-        guestStore.targetRole
-          ? `${guestStore.targetRole} — Guest Draft`
-          : initialTitle
+        snap.targetRole ? `${snap.targetRole} — Guest Draft` : initialTitle
       );
       setIsHydrated(true);
-    } else {
-      // Fallback hydration tick in case localStorage is empty on first visit
-      const timer = setTimeout(() => setIsHydrated(true), 50);
-      return () => clearTimeout(timer);
-    }
-  }, [
-    mode,
-    guestStore.isHydrated,
-    guestStore.templateId,
-    guestStore.accentColor,
-    guestStore.resumeData,
-    guestStore.jobDescription,
-    guestStore.targetRole,
-    initialTitle,
-  ]);
+    };
 
-  // Persist guest edits into useGuestResumeStore (guarded by isHydrated)
+    if (guestStoreHydrated) {
+      applySnapshot();
+      return;
+    }
+
+    const timer = setTimeout(applySnapshot, 60);
+    return () => clearTimeout(timer);
+  }, [mode, guestStoreHydrated, initialTitle]);
+
+  // Debounced persist of guest edits back to Zustand store (300ms)
+  const isFirstGuestWrite = useRef(true);
   useEffect(() => {
     if (mode !== "guest" || !isHydrated) return;
-    guestStore.setTemplateId(templateId);
-    guestStore.setAccentColor(accentColor);
-    guestStore.setJobDescription(jobDescription);
-    guestStore.setResumeData(data);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
+    if (isFirstGuestWrite.current) {
+      isFirstGuestWrite.current = false;
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      const store = useGuestResumeStore.getState();
+      store.setTemplateId(templateId);
+      store.setAccentColor(accentColor);
+      store.setJobDescription(jobDescription);
+      store.setResumeData(data);
+    }, 300);
+
+    return () => clearTimeout(timer);
   }, [mode, isHydrated, templateId, accentColor, jobDescription, data]);
 
   // Debounced auto-save (800ms) to Supabase in Cloud Mode (guarded by isHydrated)
@@ -209,7 +213,6 @@ export function ResumeEditorWorkspace({
         });
       }
     }
-    setAtsScore((s) => Math.min(100, s + 2));
   };
 
   const handleApplyFirstBulletRewrite = (newText: string) => {
@@ -228,7 +231,6 @@ export function ResumeEditorWorkspace({
           : exp
       ),
     });
-    setAtsScore((s) => Math.min(100, s + 2));
   };
 
   const handleAtsResult = (result: AtsAnalysisResult) => {
@@ -465,7 +467,13 @@ export function ResumeEditorWorkspace({
           >
             {/* Floating Toolbar matching snapshot */}
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-zinc-200/80 bg-white px-3.5 py-2 shadow-[0_8px_24px_-8px_rgba(15,23,42,0.1)] print:hidden dark:border-zinc-800 dark:bg-card">
-              <CircularScore score={Math.min(100, atsScore)} size="sm" />
+              {atsScore !== null ? (
+                <CircularScore score={Math.min(100, atsScore)} size="sm" />
+              ) : (
+                <span className="inline-flex items-center gap-2 rounded-lg border border-zinc-200/90 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+                  Not scored yet
+                </span>
+              )}
 
               <div className="flex items-center gap-2">
                 {/* Template & Accent Popover */}

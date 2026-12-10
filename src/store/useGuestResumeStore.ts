@@ -106,21 +106,33 @@ export function getOnboardingRecommendation(
   };
 }
 
-function inferPersonaKey(role: string): PersonaKey {
+export function inferPersonaKey(role: string): PersonaKey {
   const lower = role.toLowerCase();
-  if (lower.includes("frontend") || lower.includes("ui/ux")) {
+  if (
+    lower.includes("frontend") ||
+    lower.includes("front-end") ||
+    lower.includes("react") ||
+    lower.includes("ui/ux")
+  ) {
     return "frontend-engineer";
   }
-  if (lower.includes("backend") || lower.includes("api")) {
+  if (
+    lower.includes("backend") ||
+    lower.includes("back-end") ||
+    lower.includes("node") ||
+    lower.includes("api")
+  ) {
     return "backend-developer";
   }
-  if (lower.includes("product") || lower.includes("pm")) {
+  if (lower.includes("product") || /\bpm\b/.test(lower)) {
     return "product-manager";
   }
   if (
     lower.includes("data") ||
     lower.includes("analyst") ||
-    lower.includes("systems")
+    lower.includes("database") ||
+    lower.includes("systems") ||
+    /\bbi\b/.test(lower)
   ) {
     return "data-analyst";
   }

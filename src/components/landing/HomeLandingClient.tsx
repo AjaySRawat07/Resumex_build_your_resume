@@ -15,7 +15,6 @@ import {
   Plus,
   Sparkles,
   Target,
-  TrendingUp,
   Upload,
   Wand2,
 } from "lucide-react";
@@ -34,13 +33,12 @@ import { FadeIn } from "@/components/motion/FadeIn";
 import { NumberTicker } from "@/components/motion/NumberTicker";
 import { ShimmerButton } from "@/components/motion/ShimmerButton";
 
-const TRUSTED_COMPANIES = [
-  "Google",
-  "Stripe",
-  "Amazon",
-  "Microsoft",
-  "Atlassian",
-  "Razorpay",
+const PRODUCT_HIGHLIGHTS = [
+  "20 A4 Templates",
+  "Selectable Vector PDF",
+  "Gemini 2.5 Flash",
+  "Zero-Login Sandbox",
+  "Shareable /r/ Links",
 ] as const;
 
 const HOME_SHOWCASE_CATEGORIES: TemplateGalleryCategory[] = [
@@ -266,11 +264,11 @@ export function HomeLandingClient() {
               className="absolute right-2 top-14 z-20 rounded-xl bg-[#10B981] px-4 py-2 text-white shadow-[0_14px_30px_-6px_rgba(16,185,129,0.45)] sm:-right-8"
             >
               <div className="flex items-center gap-1.5 text-[11px] font-medium text-white/95">
-                <span>ATS Score</span>
-                <TrendingUp className="h-3.5 w-3.5" />
+                <span>Live A4 Preview</span>
+                <LayoutTemplate className="h-3.5 w-3.5" />
               </div>
-              <div className="mt-0.5 text-[24px] font-extrabold leading-none tracking-tight">
-                <NumberTicker value={94} suffix="/100" />
+              <div className="mt-0.5 text-[22px] font-extrabold leading-none tracking-tight">
+                <NumberTicker value={TEMPLATE_REGISTRY.length} suffix=" Templates" />
               </div>
             </motion.div>
 
@@ -333,19 +331,19 @@ export function HomeLandingClient() {
         </div>
       </section>
 
-      {/* 2. Trusted-By Monochrome Logo Strip */}
+      {/* 2. Factual Capabilities Strip */}
       <section className="border-y border-zinc-200/70 bg-white/60 dark:border-zinc-800/80 dark:bg-zinc-950/40">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-5 px-4 py-7 sm:px-6 md:flex-row">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-zinc-500">
-            Built for candidates interviewing at
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600 dark:text-zinc-400">
+            Built into every workspace
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 sm:gap-x-11">
-            {TRUSTED_COMPANIES.map((company) => (
+          <div className="flex flex-wrap items-center justify-center gap-x-7 gap-y-3 sm:gap-x-10">
+            {PRODUCT_HIGHLIGHTS.map((item) => (
               <span
-                key={company}
-                className="text-base font-extrabold tracking-tight text-slate-400 transition-colors hover:text-slate-600 dark:text-zinc-600 dark:hover:text-zinc-400"
+                key={item}
+                className="text-sm font-bold tracking-tight text-slate-600 dark:text-zinc-300"
               >
-                {company}
+                {item}
               </span>
             ))}
           </div>
@@ -492,10 +490,10 @@ export function HomeLandingClient() {
                   <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 dark:border-emerald-900 dark:bg-emerald-950/40">
                     <div className="min-w-0">
                       <p className="truncate font-mono text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-300">
-                        /r/aarav-sharma
+                        /r/maya-patel
                       </p>
                       <p className="text-[10px] text-emerald-600/80">
-                        Public Link Active
+                        Sample Share Link
                       </p>
                     </div>
                     <span className="h-2.5 w-2.5 rounded-full bg-[#10B981]" />
@@ -538,15 +536,15 @@ export function HomeLandingClient() {
             <div className="rounded-2xl border border-zinc-200/90 bg-white p-5 shadow-[0_24px_60px_-18px_rgba(15,23,42,0.12)] sm:p-6 dark:border-zinc-800 dark:bg-card">
               <div className="flex items-center justify-between border-b border-zinc-100 pb-4 dark:border-zinc-800">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full border-4 border-[#10B981] bg-emerald-50 font-mono text-sm font-extrabold text-[#10B981] dark:bg-emerald-950/50">
-                    92%
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full border-4 border-[#10B981] bg-emerald-50 font-mono text-xs font-extrabold text-[#10B981] dark:bg-emerald-950/50">
+                    ATS
                   </div>
                   <div>
                     <p className="text-sm font-extrabold text-[#0F172A] dark:text-white">
-                      Strong ATS Match
+                      Sample AI Workflow Preview
                     </p>
                     <p className="text-xs text-slate-500">
-                      Stripe — Senior Frontend Engineer
+                      Northstar Cloud — Full-Stack Engineer (Sample)
                     </p>
                   </div>
                 </div>
@@ -558,11 +556,11 @@ export function HomeLandingClient() {
 
               <div className="mt-4 space-y-3">
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    Missing Keywords Found
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Sample Keyword Gap Pills
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {["Kubernetes +", "CI/CD +", "System Design +"].map(
+                    {["Playwright +", "PostgreSQL +", "CI/CD +"].map(
                       (kw) => (
                         <span
                           key={kw}
@@ -577,11 +575,12 @@ export function HomeLandingClient() {
 
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 dark:border-emerald-900/60 dark:bg-emerald-950/30">
                   <p className="text-[10.5px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                    AI XYZ Impact Rewrite
+                    Sample Grounded XYZ Rewrite
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-[#0F172A] dark:text-zinc-200">
-                    “Architected and automated CI/CD release gates, cutting
-                    deployment latency by 40% across 14 production services.”
+                    “Automated CI/CD deployment checks in GitHub Actions,
+                    cutting release turnaround by [X%] without fabricating
+                    unverified metrics.”
                   </p>
                 </div>
               </div>

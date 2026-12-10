@@ -58,9 +58,9 @@ export default function AuthSyncPage() {
 
       const result = await importGuestDraftAction({
         title: `${candidateName} — ${roleTitle}`,
-        templateId: draftState.templateId || "modern-minimal",
+        templateId: draftState.templateId || "white-minimalist-timeline",
         themeConfig: {
-          accentColor: draftState.accentColor || "#4F46E5",
+          accentColor: draftState.accentColor || "#334155",
         },
         targetRole: roleTitle,
         jobDescription: draftState.jobDescription || "",

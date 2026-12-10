@@ -28,7 +28,7 @@ import { CircularScore } from "@/components/shared/CircularScore";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { ATS_CHECKER_SAMPLE } from "@/config/sample-data";
+import { ATS_CHECKER_SAMPLE_PREVIEW } from "@/config/sample-data";
 import { useGuestResumeStore } from "@/store/useGuestResumeStore";
 import type { ResumeData } from "@/types/resume";
 
@@ -45,17 +45,17 @@ interface AtsReportState {
   isLiveScan: boolean;
 }
 
-const DEFAULT_REPORT_STATE: AtsReportState = {
-  overallScore: ATS_CHECKER_SAMPLE.overallScore,
+const SAMPLE_REPORT_STATE: AtsReportState = {
+  overallScore: ATS_CHECKER_SAMPLE_PREVIEW.overallScore,
   keywordMatch:
-    ATS_CHECKER_SAMPLE.metrics.find((m) => m.id === "keywords")?.score ?? 85,
+    ATS_CHECKER_SAMPLE_PREVIEW.metrics.find((m) => m.id === "keywords")?.score ?? 82,
   atsFormatting:
-    ATS_CHECKER_SAMPLE.metrics.find((m) => m.id === "formatting")?.score ?? 98,
+    ATS_CHECKER_SAMPLE_PREVIEW.metrics.find((m) => m.id === "formatting")?.score ?? 96,
   quantifiedImpact:
-    ATS_CHECKER_SAMPLE.metrics.find((m) => m.id === "impact")?.score ?? 74,
-  missingKeywords: ["Kubernetes", "CI/CD", "System Design"],
-  actionableFixes: [...ATS_CHECKER_SAMPLE.actionableFixes],
-  verdictLabel: ATS_CHECKER_SAMPLE.matchLabel,
+    ATS_CHECKER_SAMPLE_PREVIEW.metrics.find((m) => m.id === "impact")?.score ?? 78,
+  missingKeywords: [...ATS_CHECKER_SAMPLE_PREVIEW.missingKeywords],
+  actionableFixes: [...ATS_CHECKER_SAMPLE_PREVIEW.actionableFixes],
+  verdictLabel: ATS_CHECKER_SAMPLE_PREVIEW.matchLabel,
   isLiveScan: false,
 };
 
@@ -78,15 +78,13 @@ export default function AtsCheckerPage() {
 
   const [isSignedIn, setIsSignedIn] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [jobDescription, setJobDescription] = useState<string>(
-    ATS_CHECKER_SAMPLE.jobDescription
-  );
+  const [jobDescription, setJobDescription] = useState<string>("");
   const [isDragging, setIsDragging] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [isOpeningEditor, setIsOpeningEditor] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
 
-  const [report, setReport] = useState<AtsReportState>(DEFAULT_REPORT_STATE);
+  const [report, setReport] = useState<AtsReportState | null>(null);
   const [parsedResume, setParsedResume] = useState<ResumeData | null>(null);
 
   const setGuestResumeData = useGuestResumeStore((s) => s.setResumeData);
@@ -144,7 +142,7 @@ export default function AtsCheckerPage() {
     setSelectedFile(null);
     setParsedResume(null);
     setScanError(null);
-    setReport(DEFAULT_REPORT_STATE);
+    setReport(null);
   };
 
   const handleScanResume = async () => {
@@ -217,18 +215,20 @@ export default function AtsCheckerPage() {
             title: `${parsedResume.personalInfo.fullName || "Uploaded"} — ${
               parsedResume.personalInfo.role || "ATS Fixed"
             }`,
-            templateId: "modern-minimal",
-            accentColor: "#4F46E5",
+            templateId: "white-minimalist-timeline",
+            accentColor: "#334155",
             jobDescription: jobDescription.trim(),
-            atsScore: report.overallScore,
-            atsFeedback: {
-              score: report.overallScore,
-              keywordScore: report.keywordMatch,
-              formattingScore: report.atsFormatting,
-              impactScore: report.quantifiedImpact,
-              missingKeywords: report.missingKeywords,
-              actionableFixes: report.actionableFixes,
-            },
+            atsScore: report?.isLiveScan ? report.overallScore : undefined,
+            atsFeedback: report?.isLiveScan
+              ? {
+                  score: report.overallScore,
+                  keywordScore: report.keywordMatch,
+                  formattingScore: report.atsFormatting,
+                  impactScore: report.quantifiedImpact,
+                  missingKeywords: report.missingKeywords,
+                  actionableFixes: report.actionableFixes,
+                }
+              : undefined,
             resumeData: parsedResume,
           });
 
@@ -456,7 +456,7 @@ export default function AtsCheckerPage() {
                 <h2 className="text-lg font-bold tracking-tight text-[#0F172A] dark:text-white">
                   Instant AI ATS Report
                 </h2>
-                {!report.isLiveScan && (
+                {report && !report.isLiveScan && (
                   <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
                     Sample Preview
                   </span>
@@ -479,6 +479,38 @@ export default function AtsCheckerPage() {
                   Gemini 2.5 Flash is extracting your work history, projects, and
                   missing role keywords.
                 </p>
+              </div>
+            ) : !report ? (
+              <div className="flex min-h-[340px] flex-col items-center justify-center space-y-4 text-center">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-zinc-200 bg-[#FAF9F6] text-[#4F46E5] dark:border-zinc-800 dark:bg-zinc-900">
+                  <Sparkles className="h-5 w-5" />
+                </div>
+                <div className="space-y-1.5">
+                  <p className="text-sm font-bold text-[#0F172A] dark:text-white">
+                    Not scored yet
+                  </p>
+                  <p className="max-w-xs text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                    Upload your PDF resume on the left and click{" "}
+                    <span className="font-semibold text-[#0F172A] dark:text-white">
+                      Scan Resume
+                    </span>{" "}
+                    to get a real Gemini 2.5 Flash ATS breakdown.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setReport(SAMPLE_REPORT_STATE);
+                    if (!jobDescription.trim()) {
+                      setJobDescription(ATS_CHECKER_SAMPLE_PREVIEW.jobDescription);
+                    }
+                  }}
+                  className="cursor-pointer rounded-lg border-zinc-200 bg-white text-xs font-semibold text-slate-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-slate-200"
+                >
+                  View Sample Report
+                </Button>
               </div>
             ) : (
               <>

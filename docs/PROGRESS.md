@@ -4,8 +4,8 @@ Branch: `upgrade/resumix-v2`
 
 | Phase | Scope | Status | Commit | Notes |
 | --- | --- | :---: | --- | --- |
-| Phase 0 | Baseline measurements, docs, before-screenshots | **Done** | `phase-0: baseline measurements and docs` | Build, Lighthouse (desktop/mobile), `npm audit`, top-10 file sizes, 12 screenshots recorded. |
-| Phase 1 | Truth & correctness (F-01, F-02 credit, F-04..F-08, F-13..F-15, F-23, F-24) | Pending | — | Waiting for `"Start Phase 1"` |
+| Phase 0 | Baseline measurements, docs, before-screenshots | **Done** | `cb72b5c` | Build, Lighthouse (desktop/mobile), `npm audit`, top-10 file sizes, 12 screenshots recorded. |
+| Phase 1 | Truth & correctness (F-01, F-02 credit, F-04..F-08, F-13..F-15, F-23, F-24) | **Done** | `phase-1: remove fake data, PII, and editor/AI bugs` | All Phase 1 fixes applied; `prisma/schema.prisma` default untouched pending user approval. |
 | Phase 2 | Safety net: Jest/RTL, Playwright, CI, security, dead code (F-03, F-09, F-16, F-20, F-21) | Pending | — | — |
 | Phase 3 | Design system & UI overhaul (Step 3A plan → Step 3B build; F-10, F-11, F-19, F-22, F-25) | Pending | — | — |
 | Phase 4 | Production AI engine: hybrid ATS, safe prompts, streaming, diff, telemetry, evals (F-17) | Pending | — | — |

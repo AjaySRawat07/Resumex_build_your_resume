@@ -696,7 +696,7 @@ export function DashboardHubClient({
                 required
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
-                placeholder="e.g. Stripe"
+                placeholder="e.g. Northstar Cloud"
               />
             </div>
 

@@ -21,8 +21,6 @@ export interface ResumePdfDocumentProps {
   accentColor?: string;
 }
 
-const PROFICIENCY_PERCENTAGES = [94, 88, 84, 78];
-
 function collectContacts(data: ResumeData): string[] {
   const { personalInfo } = data;
   return [
@@ -370,56 +368,58 @@ function renderSkillsList(
 ) {
   if (!data.skills.length) return null;
 
-  if (showBars) {
-    return data.skills.slice(0, 4).map((group, idx) => (
-      <View key={group.id} style={{ marginBottom: 6 }}>
-        <Text
-          style={{
-            fontFamily: fontBold,
-            fontSize: 8.2,
-            color: labelColor,
-            marginBottom: 2.5,
-          }}
-        >
-          {group.category}
-        </Text>
-        <View
-          style={{
-            height: 4,
-            backgroundColor: trackColor,
-            borderRadius: 2,
-          }}
-        >
+  return data.skills.map((group) => {
+    if (showBars && typeof group.level === "number") {
+      return (
+        <View key={group.id} style={{ marginBottom: 6 }}>
+          <Text
+            style={{
+              fontFamily: fontBold,
+              fontSize: 8.2,
+              color: labelColor,
+              marginBottom: 2.5,
+            }}
+          >
+            {group.category}
+          </Text>
           <View
             style={{
               height: 4,
-              width: `${PROFICIENCY_PERCENTAGES[idx % PROFICIENCY_PERCENTAGES.length]}%`,
-              backgroundColor: barColor,
+              backgroundColor: trackColor,
               borderRadius: 2,
             }}
-          />
+          >
+            <View
+              style={{
+                height: 4,
+                width: `${group.level}%`,
+                backgroundColor: barColor,
+                borderRadius: 2,
+              }}
+            />
+          </View>
         </View>
-      </View>
-    ));
-  }
+      );
+    }
 
-  return data.skills.map((group) => (
-    <View key={group.id} style={{ marginBottom: 5 }}>
-      <Text style={{ fontFamily: fontBold, fontSize: 8.4, color: labelColor }}>
-        {group.category}
-      </Text>
-      <Text
-        style={{
-          fontFamily: fontRegular,
-          fontSize: 8,
-          color: textColor,
-          lineHeight: 1.35,
-        }}
-      >
-        {group.items.join(" · ")}
-      </Text>
-    </View>
-  ));
+    return (
+      <View key={group.id} style={{ marginBottom: 5 }}>
+        <Text style={{ fontFamily: fontBold, fontSize: 8.4, color: labelColor }}>
+          {group.category}
+        </Text>
+        <Text
+          style={{
+            fontFamily: fontRegular,
+            fontSize: 8,
+            color: textColor,
+            lineHeight: 1.35,
+          }}
+        >
+          {group.items.join(" · ")}
+        </Text>
+      </View>
+    );
+  });
 }
 
 function PdfSingleColumnPage({
@@ -551,9 +551,10 @@ function PdfSingleColumnPage({
                 </View>
               ) : isInfographic ? (
                 <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-                  {data.skills.slice(0, 4).map((group, idx) => (
+                  {data.skills.map((group) => (
                     <View
                       key={group.id}
+                      wrap={false}
                       style={{ width: "47%", marginRight: "3%", marginBottom: 6 }}
                     >
                       <Text
@@ -564,24 +565,46 @@ function PdfSingleColumnPage({
                           marginBottom: 2,
                         }}
                       >
-                        {group.category} — {group.items.slice(0, 3).join(", ")}
+                        {group.category}
                       </Text>
-                      <View
-                        style={{
-                          height: 4,
-                          backgroundColor: "#E2E8F0",
-                          borderRadius: 2,
-                        }}
-                      >
+                      {typeof group.level === "number" ? (
                         <View
                           style={{
                             height: 4,
-                            width: `${PROFICIENCY_PERCENTAGES[idx % PROFICIENCY_PERCENTAGES.length]}%`,
-                            backgroundColor: palette.primary,
+                            backgroundColor: "#E2E8F0",
                             borderRadius: 2,
                           }}
-                        />
-                      </View>
+                        >
+                          <View
+                            style={{
+                              height: 4,
+                              width: `${group.level}%`,
+                              backgroundColor: palette.primary,
+                              borderRadius: 2,
+                            }}
+                          />
+                        </View>
+                      ) : (
+                        <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+                          {group.items.map((item) => (
+                            <Text
+                              key={item}
+                              style={{
+                                fontSize: 7.8,
+                                color: "#334155",
+                                backgroundColor: palette.secondary,
+                                paddingHorizontal: 4,
+                                paddingVertical: 1.5,
+                                borderRadius: 3,
+                                marginRight: 3,
+                                marginBottom: 3,
+                              }}
+                            >
+                              {item}
+                            </Text>
+                          ))}
+                        </View>
+                      )}
                     </View>
                   ))}
                 </View>

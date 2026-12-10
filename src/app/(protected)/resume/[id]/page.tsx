@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { AtsAnalysisResult } from "@/actions/ai";
 import { getResumeByIdAction } from "@/actions/resume";
-import { EDITOR_CUSTOMIZER_SAMPLE } from "@/config/sample-data";
 import { ResumeEditorWorkspace } from "@/components/editor/ResumeEditorWorkspace";
 import { Button } from "@/components/ui/button";
 
@@ -55,9 +54,7 @@ export default async function CloudResumeEditorPage({
       initialAccentColor={resume.accentColor}
       initialTargetRole={resume.targetRole}
       initialJobDescription={resume.jobDescription}
-      initialAtsScore={
-        resume.atsScore ?? EDITOR_CUSTOMIZER_SAMPLE.atsScore
-      }
+      initialAtsScore={resume.atsScore}
       initialAtsFeedback={initialFeedback}
       initialData={resume.content}
     />

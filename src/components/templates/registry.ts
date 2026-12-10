@@ -93,7 +93,7 @@ export const TEMPLATE_REGISTRY: TemplatePresetConfig[] = [
     id: "cool-grey-minimalist",
     name: "Grey Minimalist Professional",
     description:
-      "Cool lavender-grey rail with clean proficiency bars and modern typographic hierarchy.",
+      "Cool lavender-grey rail with structured skill tags and modern typographic hierarchy.",
     layoutEngine: "LeftSidebarEngine",
     palette: {
       primary: "#475569",
@@ -233,7 +233,7 @@ export const TEMPLATE_REGISTRY: TemplatePresetConfig[] = [
     id: "bw-infographic-bars",
     name: "Clean Infographic Skill Bars",
     description:
-      "Single-column monochrome design showcasing competency bars and quantified impact.",
+      "Single-column monochrome design showcasing grouped skill tags and quantified impact.",
     layoutEngine: "InfographicCleanEngine",
     palette: {
       primary: "#1E293B",
@@ -397,7 +397,7 @@ export const TEMPLATE_REGISTRY: TemplatePresetConfig[] = [
     id: "sky-rail-modern",
     name: "Soft Sky Left-Rail CV",
     description:
-      "Airy pale-sky rail with clean proficiency bars and sky-blue headings for product & UX roles.",
+      "Airy pale-sky rail with clean skill tags and sky-blue headings for product & UX roles.",
     layoutEngine: "LeftSidebarEngine",
     palette: {
       primary: "#0284C7",

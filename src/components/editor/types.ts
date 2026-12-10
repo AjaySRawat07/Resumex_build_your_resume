@@ -13,7 +13,7 @@ export interface ResumeEditorInitialProps {
   initialAccentColor: string;
   initialTargetRole: string;
   initialJobDescription: string;
-  initialAtsScore: number;
+  initialAtsScore: number | null;
   initialAtsFeedback?: AtsAnalysisResult | null;
   initialData: ResumeData;
 }

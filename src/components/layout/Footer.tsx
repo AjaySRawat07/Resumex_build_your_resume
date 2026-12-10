@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Mail, ShieldCheck } from "lucide-react";
+import { ExternalLink, Mail, ShieldCheck } from "lucide-react";
 import { ResumixLogoMark } from "@/components/layout/Navbar";
 import {
   Dialog,
@@ -47,20 +47,13 @@ export function Footer() {
             <p className="max-w-xs text-xs leading-relaxed text-[#475569] dark:text-zinc-400">
               Build ATS-ready resumes tailored to every job with Gemini AI.
             </p>
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200/80 bg-emerald-50/70 px-3 py-1 text-[11px] font-medium text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#10B981] opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#10B981]" />
-              </span>
-              All systems operational
-            </div>
           </div>
 
           {/* Column 2: Product */}
           <div className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400">
               Product
-            </h3>
+            </h2>
             <ul className="space-y-2.5 text-sm">
               {PRODUCT_LINKS.map((item) => (
                 <li key={item.href}>
@@ -77,9 +70,9 @@ export function Footer() {
 
           {/* Column 3: Popular Formats */}
           <div className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400">
               Popular Formats
-            </h3>
+            </h2>
             <ul className="space-y-2.5 text-sm">
               {POPULAR_FORMAT_LINKS.map((item) => (
                 <li key={item.href}>
@@ -96,9 +89,9 @@ export function Footer() {
 
           {/* Column 4: Resources */}
           <div className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400">
               Resources
-            </h3>
+            </h2>
             <ul className="space-y-2.5 text-sm">
               <li>
                 <Link
@@ -139,10 +132,32 @@ export function Footer() {
           </div>
         </div>
 
-        {/* Bottom Bar */}
-        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-zinc-200/80 pt-6 text-xs text-slate-500 sm:flex-row dark:border-zinc-800/80 dark:text-zinc-400">
-          <p>© 2026 Resumix. Built to help you get hired.</p>
-          <p>Warm Paper light mode &amp; Midnight dark mode supported.</p>
+        {/* Bottom Bar with Author Attribution */}
+        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-zinc-200/80 pt-6 text-xs text-slate-600 sm:flex-row dark:border-zinc-800/80 dark:text-zinc-400">
+          <p>© 2026 Resumix.</p>
+          <p className="flex flex-wrap items-center justify-center gap-2">
+            <span>Built by Ajay Singh Rawat</span>
+            <span aria-hidden="true">·</span>
+            <a
+              href="https://github.com/AjaySRawat07"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-medium text-[#0F172A] underline-offset-4 hover:text-[#4F46E5] hover:underline dark:text-zinc-200 dark:hover:text-indigo-400"
+            >
+              GitHub
+              <ExternalLink className="h-3 w-3" />
+            </a>
+            <span aria-hidden="true">·</span>
+            <a
+              href="https://linkedin.com/in/engineer-ajay"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-medium text-[#0F172A] underline-offset-4 hover:text-[#4F46E5] hover:underline dark:text-zinc-200 dark:hover:text-indigo-400"
+            >
+              LinkedIn
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </p>
         </div>
       </div>
 
@@ -165,14 +180,37 @@ export function Footer() {
                 ? "Privacy Policy"
                 : legalDialog === "terms"
                   ? "Terms of Service"
-                  : "Contact Resumix"}
+                  : "Contact"}
             </DialogTitle>
             <DialogDescription className="pt-1 text-sm leading-relaxed text-slate-600 dark:text-zinc-300">
-              {legalDialog === "privacy"
-                ? "Guest drafts stay locally in your browser via localStorage until you opt in to sync with Clerk + Supabase. Uploaded PDFs are processed strictly server-side with user-isolated storage."
-                : legalDialog === "terms"
-                  ? "You retain 100% ownership of your resumes, edits, and exported PDFs created with Resumix. AI features are rate-limited cleanly to prevent abuse."
-                  : "Have feedback on templates or ATS scoring? Reach our product engineering team at support@resumix.app."}
+              {legalDialog === "privacy" ? (
+                "Guest drafts stay locally in your browser via localStorage until you opt in to sync with Clerk + Supabase. Uploaded PDFs are processed strictly server-side with user-isolated storage."
+              ) : legalDialog === "terms" ? (
+                "You retain 100% ownership of your resumes, edits, and exported PDFs created with Resumix. AI actions are rate-limited to protect quota fairness."
+              ) : (
+                <span>
+                  Questions or feedback about Resumix? Connect with Ajay Singh
+                  Rawat on{" "}
+                  <a
+                    href="https://github.com/AjaySRawat07"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-[#4F46E5] underline"
+                  >
+                    GitHub
+                  </a>{" "}
+                  or{" "}
+                  <a
+                    href="https://linkedin.com/in/engineer-ajay"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-[#4F46E5] underline"
+                  >
+                    LinkedIn
+                  </a>
+                  .
+                </span>
+              )}
             </DialogDescription>
           </DialogHeader>
         </DialogContent>

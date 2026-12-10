@@ -10,13 +10,13 @@ const PRICING_TIERS = [
     price: "$0",
     cadence: "forever",
     description: "Build your Master Resume and check ATS compatibility with no login required.",
-    ctaLabel: "Start Building Free",
+    ctaLabel: "Try Free Sandbox",
     ctaHref: "/onboarding",
     featured: false,
     features: [
       "1 Master Resume + public share link",
       "Free AI ATS Resume Checker",
-      "20+ ATS-verified templates",
+      "20 ATS-verified templates",
       "Selectable vector PDF export",
     ],
   },
@@ -24,23 +24,23 @@ const PRICING_TIERS = [
     name: "Pro Job Hunter",
     price: "$12",
     cadence: "per month",
-    description: "Unlimited job-tailored resume variants, AI bullet rewrites, and cover letters.",
-    ctaLabel: "Get Started with Pro",
+    description: "Planned tier for unlimited job-tailored resume variants, AI bullet rewrites, and cover letters.",
+    ctaLabel: "Try Free Preview",
     ctaHref: "/onboarding",
     featured: true,
     features: [
       "Unlimited job-tailored resume variants",
       "Gemini 2.5 Flash JD keyword customizer",
       "AI Bullet Impact Enhancer with 1-click apply",
-      "All 10+ Pro & Executive templates",
+      "All 20 templates unlocked in preview",
     ],
   },
   {
     name: "Career Coach",
     price: "$39",
     cadence: "per month",
-    description: "Manage multiple candidate portfolios with shared review links and ATS audits.",
-    ctaLabel: "Try Team Workspace",
+    description: "Planned team tier for managing multiple candidate hubs and review links.",
+    ctaLabel: "Explore Resume Hub",
     ctaHref: "/dashboard",
     featured: false,
     features: [
@@ -56,15 +56,15 @@ export default function PricingPage() {
   return (
     <main className="mx-auto max-w-7xl px-6 py-16 lg:py-20">
       <div className="mx-auto max-w-2xl text-center">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F0ECE3] px-3.5 py-1.5 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-          Simple, Transparent Pricing
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/80 bg-amber-50 px-3.5 py-1.5 text-xs font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+          Preview: billing not enabled
         </span>
         <h1 className="mt-4 text-4xl font-extrabold tracking-[-0.03em] text-[#0F172A] sm:text-5xl dark:text-white">
-          Invest in interviews, not templates.
+          Planned Pricing Tiers
         </h1>
         <p className="mt-3 text-base text-zinc-600 dark:text-zinc-400">
-          Try Resumix free with zero sign-up friction. Upgrade only when you
-          want unlimited AI tailoring.
+          Resumix is currently in free preview with no billing enabled. All 20
+          templates and daily AI actions are available to test without payment.
         </p>
       </div>
 
@@ -90,6 +90,12 @@ export default function PricingPage() {
                     Most Popular
                   </span>
                 )}
+              </div>
+
+              <div className="mt-2">
+                <span className="inline-flex rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
+                  Preview: billing not enabled
+                </span>
               </div>
 
               <div className="mt-4 flex items-baseline gap-1.5">

@@ -7,8 +7,6 @@ import {
   SkillProficiencyBar,
 } from "./shared";
 
-const PROFICIENCY_LEVELS = [94, 88, 84, 78, 72];
-
 /**
  * 1. SingleClassicEngine: Clean 1-column ATS-first layout supporting serif
  * centered (Harvard style) or crisp left-aligned sans with colored rules.
@@ -472,16 +470,42 @@ export function InfographicCleanEngine({
               className="border-b border-slate-200 pb-1 text-[11px] font-extrabold uppercase tracking-[0.14em]"
               style={{ color: palette.primary }}
             >
-              Core Skills &amp; Proficiency
+              Core Skills
             </h2>
             <div className="grid grid-cols-2 gap-x-6 gap-y-2.5">
-              {skills.slice(0, 4).map((group, idx) => (
+              {skills.map((group) => (
                 <div key={group.id} className="space-y-1">
-                  <SkillProficiencyBar
-                    label={`${group.category} — ${group.items.slice(0, 3).join(", ")}`}
-                    percent={PROFICIENCY_LEVELS[idx % PROFICIENCY_LEVELS.length]}
-                    color={palette.primary}
-                  />
+                  {typeof group.level === "number" ? (
+                    <SkillProficiencyBar
+                      label={`${group.category} — ${group.items.slice(0, 3).join(", ")}`}
+                      percent={group.level}
+                      color={palette.primary}
+                    />
+                  ) : (
+                    <div className="space-y-1">
+                      <p
+                        className="text-[10.5px] font-bold"
+                        style={{ color: palette.primary }}
+                      >
+                        {group.category}
+                      </p>
+                      <div className="flex flex-wrap gap-1">
+                        {group.items.map((item) => (
+                          <span
+                            key={item}
+                            className="rounded-md border px-1.5 py-0.5 text-[10px] font-medium"
+                            style={{
+                              backgroundColor: palette.secondary,
+                              borderColor: `${palette.primary}25`,
+                              color: palette.text,
+                            }}
+                          >
+                            {item}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
