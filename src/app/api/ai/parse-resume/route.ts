@@ -3,6 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { Type, type Schema } from "@google/genai";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { hasValidClerkPublishableKey } from "@/lib/clerk-config";
 import { AI_MODEL, getGeminiClient } from "@/server/ai/client";
 import {
   blendHybridAtsScore,
@@ -294,7 +295,14 @@ export async function POST(request: Request) {
       );
     }
 
-    const { userId } = await auth();
+    let userId: string | null = null;
+    if (hasValidClerkPublishableKey() && Boolean(process.env.CLERK_SECRET_KEY)) {
+      try {
+        ({ userId } = await auth());
+      } catch {
+        userId = null;
+      }
+    }
 
     if (userId) {
       const quota = await enforceAuthenticatedAiQuota(userId);

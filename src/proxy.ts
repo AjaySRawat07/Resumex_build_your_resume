@@ -50,7 +50,17 @@ export default function proxy(req: NextRequest, event: NextFetchEvent) {
     return clerkHandler(req, event);
   }
 
+  if (isPublicRoute(req)) {
+    return NextResponse.next();
+  }
+
   if (isProtectedRoute(req)) {
+    if (req.nextUrl.pathname.startsWith("/api/")) {
+      return NextResponse.json(
+        { error: "Authentication required." },
+        { status: 401 }
+      );
+    }
     const signInUrl = new URL("/sign-in", req.url);
     signInUrl.searchParams.set("redirect_url", req.nextUrl.pathname);
     return NextResponse.redirect(signInUrl);
