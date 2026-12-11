@@ -8,6 +8,7 @@ import { hasValidClerkPublishableKey } from "@/lib/clerk-config";
 
 const isPublicRoute = createRouteMatcher([
   "/",
+  "/architecture(.*)",
   "/onboarding(.*)",
   "/templates(.*)",
   "/ats-checker(.*)",

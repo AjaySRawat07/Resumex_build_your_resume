@@ -209,7 +209,7 @@ export function TemplateShowcaseGrid({
                     className={cn(
                       "h-6 w-6 cursor-pointer rounded-full border border-hairline transition-transform duration-150 hover:scale-110",
                       isSelected &&
-                        "ring-2 ring-accent-ink ring-offset-2 ring-offset-canvas"
+                      "ring-2 ring-accent-ink ring-offset-2 ring-offset-canvas"
                     )}
                     style={{ backgroundColor: swatch.hex }}
                   />

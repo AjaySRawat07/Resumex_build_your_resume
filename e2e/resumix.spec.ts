@@ -121,7 +121,13 @@ test.describe("Resumix Core E2E Flows", () => {
     const pageErrors: string[] = [];
     page.on("pageerror", (err) => pageErrors.push(err.message));
 
-    const routes = ["/", "/templates", "/ats-checker", "/editor-preview"];
+    const routes = [
+      "/",
+      "/architecture",
+      "/templates",
+      "/ats-checker",
+      "/editor-preview",
+    ];
     for (const route of routes) {
       const res = await page.goto(route, { waitUntil: "domcontentloaded" });
       expect(res?.status(), `HTTP 200 expected for ${route}`).toBe(200);
@@ -324,6 +330,7 @@ test.describe("Resumix Core E2E Flows", () => {
   }) => {
     const routes = [
       "/",
+      "/architecture",
       "/templates",
       "/ats-checker",
       "/editor-preview",
@@ -371,6 +378,7 @@ test.describe("Resumix Core E2E Flows", () => {
     const sitemapRes = await request.get("/sitemap.xml");
     expect(sitemapRes.status()).toBe(200);
     const sitemapText = await sitemapRes.text();
+    expect(sitemapText).toContain("/architecture");
     expect(sitemapText).toContain("/templates");
     expect(sitemapText).toContain("/ats-checker");
     expect(sitemapText).toContain("/onboarding");
@@ -410,7 +418,14 @@ test.describe("Resumix Core E2E Flows", () => {
 
     // 5. Verify SoftwareApplication JSON-LD on / and unique titles + descriptions across public routes
     const seenTitles = new Set<string>();
-    for (const route of ["/", "/templates", "/ats-checker", "/onboarding", "/pricing"]) {
+    for (const route of [
+      "/",
+      "/architecture",
+      "/templates",
+      "/ats-checker",
+      "/onboarding",
+      "/pricing",
+    ]) {
       await page.goto(route, { waitUntil: "domcontentloaded" });
       const title = await page.title();
       expect(title.length, `Non-empty title expected on ${route}`).toBeGreaterThan(5);

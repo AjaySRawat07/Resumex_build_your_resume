@@ -329,6 +329,12 @@ export default function HomePage() {
             <Button asChild size="lg" variant="outline">
               <Link href="/templates">Explore templates</Link>
             </Button>
+            <Button asChild size="lg" variant="ghost">
+              <Link href="/architecture">
+                Architecture &amp; evals
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </Button>
           </div>
         </div>
       </section>
