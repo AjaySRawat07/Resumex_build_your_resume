@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Show, UserButton } from "@clerk/nextjs";
 import {
   ArrowLeft,
+  Bot,
   Briefcase,
   Check,
   ChevronDown,
@@ -72,7 +73,14 @@ import { useClerkMounted } from "@/components/providers/AppProviders";
 import { ScoreRing } from "@/components/shared/ScoreRing";
 import { AtsXrayPreviewPanel } from "@/components/editor/AtsXrayPreviewPanel";
 import { CommandPalette } from "@/components/editor/CommandPalette";
+import { CopilotPanel } from "@/components/editor/CopilotPanel";
 import type { AtsXrayReport } from "@/lib/ats-xray-analyzer";
+import {
+  applyAllCopilotOperations,
+  applyCopilotOperation,
+  computeResumeFingerprint,
+  type CopilotOperation,
+} from "@/lib/copilot-ops";
 import { DesignControlsPanel } from "@/components/editor/DesignControlsPanel";
 import { GuestActionGate } from "@/components/editor/GuestActionGate";
 import { JobDescriptionMatchPanel } from "@/components/editor/JobDescriptionMatchPanel";
@@ -232,6 +240,7 @@ export function ResumeEditorWorkspace({
   );
   const [showKeywordHighlights, setShowKeywordHighlights] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [copilotOpen, setCopilotOpen] = useState(false);
   const [previewViewMode, setPreviewViewMode] = useState<"human" | "xray">(
     "human"
   );
@@ -252,6 +261,61 @@ export function ResumeEditorWorkspace({
         data,
       }),
     [templateId, accentColor, designConfig, data]
+  );
+
+  const currentFingerprint = useMemo(
+    () => computeResumeFingerprint(data, designConfig, accentColor),
+    [data, designConfig, accentColor]
+  );
+
+  const handleApplyCopilotOp = useCallback(
+    (op: CopilotOperation) => {
+      commitSnapshot(
+        (prev) => {
+          const next = applyCopilotOperation(
+            {
+              data: prev.data,
+              designConfig: prev.designConfig,
+              accentColor: prev.accentColor,
+            },
+            op
+          );
+          return {
+            ...prev,
+            data: next.data,
+            designConfig: next.designConfig,
+            accentColor: next.accentColor,
+          };
+        },
+        { forceNewEntry: true }
+      );
+    },
+    [commitSnapshot]
+  );
+
+  const handleApplyAllCopilotOps = useCallback(
+    (ops: CopilotOperation[]) => {
+      commitSnapshot(
+        (prev) => {
+          const next = applyAllCopilotOperations(
+            {
+              data: prev.data,
+              designConfig: prev.designConfig,
+              accentColor: prev.accentColor,
+            },
+            ops
+          );
+          return {
+            ...prev,
+            data: next.data,
+            designConfig: next.designConfig,
+            accentColor: next.accentColor,
+          };
+        },
+        { forceNewEntry: true }
+      );
+    },
+    [commitSnapshot]
   );
 
   const runXrayScan = useCallback(async () => {
@@ -642,7 +706,16 @@ export function ResumeEditorWorkspace({
           </nav>
         </div>
 
-        <div className="border-t border-hairline p-3.5">
+        <div className="space-y-2 border-t border-hairline p-3.5">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setCopilotOpen(true)}
+            className="w-full justify-center"
+          >
+            <Bot className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
+            Resumix Copilot
+          </Button>
           <Button
             variant={activeTab === "jd-match" ? "accent" : "outline"}
             onClick={() => setActiveTab("jd-match")}
@@ -728,6 +801,18 @@ export function ResumeEditorWorkspace({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label="Open Resumix Copilot"
+              onClick={() => setCopilotOpen(true)}
+              className="h-8 gap-1.5 px-2 text-xs text-ink hover:border-accent-ink/40 hover:text-accent-ink"
+            >
+              <Bot className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
+              <span className="hidden md:inline">Copilot</span>
+            </Button>
+
             <Button
               type="button"
               variant="outline"
@@ -1222,10 +1307,25 @@ export function ResumeEditorWorkspace({
           setActiveTab("jd-match");
           setMobilePanel("ai-match");
         }}
+        onOpenCopilot={() => setCopilotOpen(true)}
         onToggleKeywordHighlights={() => setShowKeywordHighlights((v) => !v)}
         onUndo={handleUndo}
         onRedo={handleRedo}
         onOpenDashboard={() => router.push("/dashboard")}
+      />
+
+      {/* Resumix Copilot Side Panel */}
+      <CopilotPanel
+        open={copilotOpen}
+        onOpenChange={setCopilotOpen}
+        mode={mode}
+        data={data}
+        designConfig={designConfig}
+        accentColor={accentColor}
+        jobDescription={jobDescription}
+        currentFingerprint={currentFingerprint}
+        onApplyOperation={handleApplyCopilotOp}
+        onApplyAllOperations={handleApplyAllCopilotOps}
       />
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import {
+  Bot,
   Check,
   Command,
   Download,
@@ -36,7 +37,18 @@ export interface PaletteCommandItem {
   shortcut?: string;
   disabled?: boolean;
   isCurrent?: boolean;
-  icon: "action" | "section" | "template" | "export" | "ats" | "dashboard" | "keywords" | "undo" | "redo" | "design";
+  icon:
+    | "action"
+    | "section"
+    | "template"
+    | "export"
+    | "ats"
+    | "copilot"
+    | "dashboard"
+    | "keywords"
+    | "undo"
+    | "redo"
+    | "design";
   onSelect: () => void | Promise<void>;
 }
 
@@ -52,6 +64,7 @@ interface CommandPaletteProps {
   onSelectTemplate: (templateId: string, defaultAccent: string) => void;
   onExportPdf: () => Promise<void>;
   onRunAtsCheck: () => void;
+  onOpenCopilot?: () => void;
   onToggleKeywordHighlights: () => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -80,6 +93,8 @@ function renderItemIcon(icon: PaletteCommandItem["icon"]) {
       return <Download className="h-3.5 w-3.5" aria-hidden="true" />;
     case "ats":
       return <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />;
+    case "copilot":
+      return <Bot className="h-3.5 w-3.5" aria-hidden="true" />;
     case "dashboard":
       return <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />;
     case "keywords":
@@ -109,6 +124,7 @@ export function CommandPalette({
   onSelectTemplate,
   onExportPdf,
   onRunAtsCheck,
+  onOpenCopilot,
   onToggleKeywordHighlights,
   onUndo,
   onRedo,
@@ -138,6 +154,19 @@ export function CommandPalette({
         icon: "ats",
         onSelect: onRunAtsCheck,
       },
+      ...(onOpenCopilot
+        ? [
+            {
+              id: "action-open-copilot",
+              group: "Actions" as const,
+              label: "Open Resumix Copilot",
+              keywords:
+                "copilot ai assistant chat edit shorten reorder rewrite",
+              icon: "copilot" as const,
+              onSelect: onOpenCopilot,
+            },
+          ]
+        : []),
       {
         id: "action-toggle-keywords",
         group: "Actions",
@@ -206,6 +235,7 @@ export function CommandPalette({
     canUndo,
     onExportPdf,
     onJumpToTab,
+    onOpenCopilot,
     onOpenDashboard,
     onRedo,
     onRunAtsCheck,
