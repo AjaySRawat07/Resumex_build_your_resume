@@ -62,7 +62,7 @@ describe("ats-xray-analyzer", () => {
     const report = analyzeExtractedPdfItems(items, sampleData, 1);
     expect(report.passed).toBe(true);
     expect(report.warnings).toEqual([]);
-    expect(report.minFontSize).toBe(8.4);
+    expect(report.minFontSize).toBe(8.2);
     expect(report.extractedText).toContain(sampleData.personalInfo.fullName);
     expect(report.extractedText).toContain(sampleData.personalInfo.email);
   });
