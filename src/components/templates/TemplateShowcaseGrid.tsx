@@ -44,6 +44,8 @@ export interface TemplateShowcaseGridProps {
   showColorOverride?: boolean;
   showRecommendationBanner?: boolean;
   gridClassName?: string;
+  /** Cards at or beyond this index lazy-mount via IntersectionObserver. */
+  lazyFromIndex?: number;
 }
 
 function resolveCategoryParam(
@@ -61,6 +63,7 @@ export function TemplateShowcaseGrid({
   showColorOverride = true,
   showRecommendationBanner = false,
   gridClassName = "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4",
+  lazyFromIndex = 2,
 }: TemplateShowcaseGridProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -230,7 +233,7 @@ export function TemplateShowcaseGrid({
 
       {/* Responsive Template Grid — Real Keyboard-Accessible Button Controls (F-10) */}
       <div className={cn("grid gap-5", gridClassName)}>
-        {visibleTemplates.map((tpl) => {
+        {visibleTemplates.map((tpl, idx) => {
           const isRecommended =
             showRecommendationBanner &&
             fromOnboarding &&
@@ -240,6 +243,10 @@ export function TemplateShowcaseGrid({
           return (
             <article
               key={tpl.id}
+              style={{
+                contentVisibility: "auto",
+                containIntrinsicSize: "280px 440px",
+              }}
               className={cn(
                 "group flex flex-col rounded-lg border bg-surface p-3 transition-[box-shadow,border-color,transform] duration-200 hover:-translate-y-0.5 hover:shadow-e2",
                 isRecommended || isSelected
@@ -247,8 +254,21 @@ export function TemplateShowcaseGrid({
                   : "border-hairline shadow-e1"
               )}
             >
-              {/* Accessible Primary Preview Trigger Button */}
+              {/* Accessible Primary Preview Trigger Button (sibling overlay avoids label-content-name mismatch) */}
               <div className="relative overflow-hidden rounded-md border border-hairline bg-surface-subtle/60 p-2">
+                <div
+                  aria-hidden="true"
+                  className="a4-paper-sheet overflow-hidden rounded-sm border border-hairline shadow-e0"
+                >
+                  <ScaledTemplatePreview
+                    templateId={tpl.id}
+                    data={resumeData}
+                    accentColor={accentOverride ?? tpl.defaultAccentColor}
+                    initialScale={0.26}
+                    lazy={idx >= lazyFromIndex}
+                    inertPreview
+                  />
+                </div>
                 <button
                   type="button"
                   aria-label={`Preview ${tpl.name} full A4 template`}
@@ -256,20 +276,11 @@ export function TemplateShowcaseGrid({
                     setZoomPercent(100);
                     setPreviewTemplate(tpl);
                   }}
-                  className="block w-full cursor-pointer rounded-sm text-left"
-                >
-                  <div className="a4-paper-sheet overflow-hidden rounded-sm border border-hairline shadow-e0">
-                    <ScaledTemplatePreview
-                      templateId={tpl.id}
-                      data={resumeData}
-                      accentColor={accentOverride ?? tpl.defaultAccentColor}
-                      initialScale={0.26}
-                    />
-                  </div>
-                </button>
+                  className="absolute inset-0 z-10 cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink"
+                />
 
                 {/* Status Badges */}
-                <div className="pointer-events-none absolute right-3 top-3 flex flex-wrap justify-end gap-1">
+                <div className="pointer-events-none absolute right-3 top-3 z-20 flex flex-wrap justify-end gap-1">
                   {isRecommended && <Badge variant="pass">Recommended</Badge>}
                   {ATS_XRAY_MEASURED_PASS_IDS.has(tpl.id) ? (
                     <Badge
@@ -327,7 +338,7 @@ export function TemplateShowcaseGrid({
                   <Button
                     variant="outline"
                     size="sm"
-                    aria-label={`Zoom preview ${tpl.name}`}
+                    aria-label={`Preview ${tpl.name}`}
                     onClick={() => {
                       setZoomPercent(100);
                       setPreviewTemplate(tpl);

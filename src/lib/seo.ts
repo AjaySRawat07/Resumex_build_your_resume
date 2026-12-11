@@ -26,6 +26,13 @@ export function buildResumixMetadata({
   const baseUrl = getAppBaseUrl();
   const canonicalUrl = `${baseUrl}${path === "/" ? "" : path}`;
 
+  const defaultOgImage = {
+    url: `${baseUrl}/opengraph-image`,
+    width: 1200,
+    height: 630,
+    alt: "Resumix — AI Resume Builder & ATS Optimizer",
+  };
+
   return {
     title,
     description,
@@ -38,11 +45,13 @@ export function buildResumixMetadata({
       url: canonicalUrl,
       title,
       description,
+      images: [defaultOgImage],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
+      images: [defaultOgImage.url],
     },
   };
 }

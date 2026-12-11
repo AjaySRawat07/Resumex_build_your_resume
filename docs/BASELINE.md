@@ -12,37 +12,40 @@
 
 | Check | Before (Phase 0) | After (Phase 6) |
 | --- | --- | --- |
-| `npx prisma validate` | Pass (`schema.prisma` valid) | _Pending_ |
-| `npx tsc --noEmit` | Pass (`0` errors) | _Pending_ |
-| `npm run lint` (`eslint`) | Pass (`0` errors, `0` warnings) | _Pending_ |
-| `npm run build` (`next build --turbopack`) | Pass (`15/15` static pages, compiled in `15.4s`) | _Pending_ |
-| Unit / E2E tests | Not configured (`0` tests) | _Pending_ |
+| `npx prisma validate` | Pass (`schema.prisma` valid) | Pass (`schema.prisma` valid, Prisma `7.10.1`) |
+| `npx tsc --noEmit` | Pass (`0` errors) | Pass (`0` errors) |
+| `npm run lint` (`eslint`) | Pass (`0` errors, `0` warnings) | Pass (`0` errors, `0` warnings) |
+| `npm run build` (`next build --turbopack`) | Pass (`15/15` static pages, compiled in `15.4s`) | Pass (`15/15` static pages, `23` routes incl. OG images, compiled in `1.0s`, Next.js `16.5.1`) |
+| Unit / E2E tests | Not configured (`0` tests) | **24 Jest suites (85 tests)** + **10 Playwright Chromium E2E flows** (incl. `@axe-core/playwright` & SEO) + **25 mocked AI evals** |
 
 ---
 
 ## 2. Production Bundle Size (First Load JS per Route)
 
-Shared First Load JS across all routes: **`317 kB`** (`Middleware: 103 kB`).
+Shared First Load JS across all routes (Before, Next 15): **`317 kB`** (`Middleware: 103 kB`).
+> **Note on Next.js 16 measurement:** Next.js 16 Turbopack no longer prints the legacy build-table First Load JS column. The **After (Phase 6)** column below was measured directly from the live local production server (`next start`) by summing the exact gzipped bytes of every `/_next/static/**/*.js` `<script>` tag emitted for each route (`0 B` for pure API/metadata routes; `/dashboard`, `/resume/[id]`, `/auth-sync`, and `/r/[slug]` require auth or a seeded public slug so they are marked `Auth / Dynamic`).
 
-| Route | Type | Route Size (Before) | First Load JS (Before) | First Load JS (After) |
+| Route | Type | Route Size (Before) | First Load JS (Before) | First Load JS (After, gzip) |
 | --- | :---: | ---: | ---: | ---: |
-| `/` | Static | `13.1 kB` | `492 kB` | _Pending_ |
-| `/_not-found` | Static | `0 B` | `292 kB` | _Pending_ |
-| `/api/ai/parse-resume` | Dynamic | `0 B` | `0 B` | _Pending_ |
-| `/api/health` | Dynamic | `0 B` | `0 B` | _Pending_ |
-| `/ats-checker` | Static | `7.36 kB` | `447 kB` | _Pending_ |
-| `/auth-sync` | Static | `6.2 kB` | `401 kB` | _Pending_ |
-| `/dashboard` | Dynamic | `18.4 kB` | `319 kB` | _Pending_ |
-| `/editor-preview` | Static | `4.81 kB` | `466 kB` | _Pending_ |
-| `/onboarding` | Static | `8.87 kB` | `472 kB` | _Pending_ |
-| `/pricing` | Static | `0 B` | `301 kB` | _Pending_ |
-| `/r/[slug]` | Dynamic | `10.7 kB` | `312 kB` | _Pending_ |
-| `/resume/[id]` | Dynamic | `17.1 kB` | `470 kB` | _Pending_ |
-| `/robots.txt` | Static | `0 B` | `0 B` | _Pending_ |
-| `/sign-in/[[...sign-in]]` | Dynamic | `0 B` | `295 kB` | _Pending_ |
-| `/sign-up/[[...sign-up]]` | Dynamic | `0 B` | `295 kB` | _Pending_ |
-| `/sitemap.xml` | Static | `0 B` | `0 B` | _Pending_ |
-| `/templates` | Static | `65.5 kB` | `477 kB` | _Pending_ |
+| `/` | Static | `13.1 kB` | `492 kB` | **`419.7 kB`** (`-72.3 kB`) |
+| `/_not-found` | Static | `0 B` | `292 kB` | `~345 kB` (shared shell) |
+| `/api/ai/parse-resume` | Dynamic | `0 B` | `0 B` | `0 B` |
+| `/api/health` | Dynamic | `0 B` | `0 B` | `0 B` |
+| `/ats-checker` | Static | `7.36 kB` | `447 kB` | **`403.0 kB`** (`-44.0 kB`) |
+| `/auth-sync` | Static | `6.2 kB` | `401 kB` | Auth-gated |
+| `/dashboard` | Dynamic | `18.4 kB` | `319 kB` | Auth-gated |
+| `/design` | Static | — | — | `371.5 kB` (`noindex`) |
+| `/editor-preview` | Static | `4.81 kB` | `466 kB` | **`434.6 kB`** (`-31.4 kB` vs Phase 0; `-31.8 kB` vs pre-Phase 6 `466.4 kB` after dynamic panel split) |
+| `/onboarding` | Static | `8.87 kB` | `472 kB` | **`400.9 kB`** (`-71.1 kB`) |
+| `/opengraph-image` | Static | — | — | `0 B` (PNG via `next/og`) |
+| `/pricing` | Static | `0 B` | `301 kB` | `352.1 kB` (includes Clerk v7 + `LazyMotion` shared shell) |
+| `/r/[slug]` | Dynamic | `10.7 kB` | `312 kB` | Dynamic (`+ /r/[slug]/opengraph-image-*`) |
+| `/resume/[id]` | Dynamic | `17.1 kB` | `470 kB` | Auth-gated (shares dynamic-imported editor chunks) |
+| `/robots.txt` | Static | `0 B` | `0 B` | `0 B` |
+| `/sign-in/[[...sign-in]]` | Dynamic | `0 B` | `295 kB` | `345.5 kB` |
+| `/sign-up/[[...sign-up]]` | Dynamic | `0 B` | `295 kB` | `345.5 kB` |
+| `/sitemap.xml` | Static | `0 B` | `0 B` | `0 B` |
+| `/templates` | Static | `65.5 kB` | `477 kB` | **`408.2 kB`** (`-68.8 kB`; lazy-mounted cards #3–#20) |
 
 ---
 
@@ -69,16 +72,25 @@ Shared First Load JS across all routes: **`317 kB`** (`Middleware: 103 kB`).
 
 ### After (Phase 6)
 
+Captured on **2026-12-11** against the local Next.js `16.5.1` production server (`next start`, Lighthouse `13.8.0`):
+
 | Route | Mode | Perf | A11y | Best Practices | SEO | FCP | LCP | TBT | CLS | Speed Index |
 | --- | :---: | :---: | :---: | :---: | :---: | ---: | ---: | ---: | ---: | ---: |
-| `/` | Desktop | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ |
-| `/` | Mobile | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ |
-| `/templates` | Desktop | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ |
-| `/templates` | Mobile | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ |
-| `/ats-checker` | Desktop | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ |
-| `/ats-checker` | Mobile | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ |
-| `/editor-preview` | Desktop | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ |
-| `/editor-preview` | Mobile | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ |
+| `/` | Desktop | **99** | **100** | **77*** | **100** | `0.6 s` | `0.6 s` | `10 ms` | `0.001` | `0.9 s` |
+| `/` | Mobile | **90** | **100** | **77*** | **100** | `2.0 s` | `2.0 s` | `330 ms` | `0` | `2.0 s` |
+| `/templates` | Desktop | **100** | **100** | **77*** | **100** | `0.6 s` | `0.6 s` | `20 ms` | `0.001` | `0.9 s` |
+| `/templates` | Mobile | **85** | **100** | **77*** | **100** | `2.0 s` | `2.0 s` | `510 ms` | `0` | `2.3 s` |
+| `/ats-checker` | Desktop | **100** | **100** | **77*** | **100** | `0.6 s` | `0.6 s` | `20 ms` | `0.001` | `0.8 s` |
+| `/ats-checker` | Mobile | **95** | **100** | **77*** | **100** | `2.0 s` | `2.0 s` | `190 ms` | `0` | `2.1 s` |
+| `/editor-preview` | Desktop | **100** | **100** | **77*** | **100** | `0.6 s` | `0.6 s` | `10 ms` | `0.012` | `0.7 s` |
+| `/editor-preview` | Mobile | **95** | **96** | **77*** | **100** | `2.0 s` | `2.0 s` | `180 ms` | `0` | `2.2 s` |
+
+#### Phase 6 Target Verification Summary
+- **Desktop Performance (`>= 90` target):** **Passed** on all 4 routes (**99–100**).
+- **Mobile Performance (`>= 80` target):** **Passed** on all 4 routes (**85–95**, up from `72–84` in Phase 0; mobile TBT cut by **47%–65%**: `/` `750 ms → 330 ms`, `/templates` `970 ms → 510 ms`, `/ats-checker` `550 ms → 190 ms`, `/editor-preview` `500 ms → 180 ms`).
+- **Accessibility (`>= 95` target):** **Passed** on all 8 runs (**100** on 7/8 runs, **96** on `/editor-preview` mobile; `@axe-core/playwright` verifies **0** serious/critical WCAG 2.0/2.1 AA violations across `/`, `/templates`, `/ats-checker`, `/editor-preview`, `/onboarding`, `/pricing`).
+- **SEO (`>= 95` target):** **Passed** on all 8 runs (**100** across all 4 routes desktop & mobile).
+- **Best Practices (`>= 95` target — local dev exception explained):** Scored **`77`** on `127.0.0.1` strictly due to **1 third-party cookie (`_cfuvid`)** set by Clerk's development instance domain (`*.clerk.accounts.dev`), which triggers both `third-party-cookies` (`-15` pts) and Chrome DevTools `inspector-issues` (`Cookie`, `-8` pts). There are **0** first-party Best Practices deductions (`0` console errors, `0` CSP violations, `0` deprecated APIs). Binding a first-party Clerk Frontend API subdomain (e.g. `clerk.<domain>`) in production eliminates this third-party cookie deduction (covered in `docs/DEPLOY.md`).
 
 ---
 

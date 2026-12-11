@@ -21,6 +21,16 @@ interface ScaledTemplatePreviewProps {
   highlightOverlay?: PreviewHighlightContextValue;
   initialScale?: number;
   className?: string;
+  /**
+   * When true, defers mounting the full A4 template DOM tree and ResizeObserver
+   * until the card enters (or nears) the viewport via IntersectionObserver.
+   */
+  lazy?: boolean;
+  /**
+   * Marks the scaled preview as decorative visual artwork (`aria-hidden="true"`)
+   * so miniature gallery thumbnails do not pollute page heading order or button labels.
+   */
+  inertPreview?: boolean;
   /** Optional callback reporting a quick HTML height page estimate (1, 2, ...). */
   onEstimatedPagesChange?: (pages: number) => void;
 }
@@ -37,18 +47,48 @@ export function ScaledTemplatePreview({
   highlightOverlay,
   initialScale = 0.34,
   className,
+  lazy = false,
+  inertPreview = false,
   onEstimatedPagesChange,
 }: ScaledTemplatePreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const onEstimatedPagesRef = useRef(onEstimatedPagesChange);
   const [scale, setScale] = useState(initialScale);
+  const [hasEnteredViewport, setHasEnteredViewport] = useState(!lazy);
 
   useEffect(() => {
     onEstimatedPagesRef.current = onEstimatedPagesChange;
   }, [onEstimatedPagesChange]);
 
+  // Lazy-mount offscreen cards via IntersectionObserver
   useEffect(() => {
+    if (hasEnteredViewport) return;
+    const el = containerRef.current;
+    if (!el) return;
+
+    if (typeof IntersectionObserver === "undefined") {
+      queueMicrotask(() => setHasEnteredViewport(true));
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setHasEnteredViewport(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "220px 0px" }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasEnteredViewport]);
+
+  // Only attach ResizeObserver once the template is actually mounted
+  useEffect(() => {
+    if (!hasEnteredViewport) return;
     const el = containerRef.current;
     if (!el) return;
 
@@ -63,10 +103,10 @@ export function ScaledTemplatePreview({
     const observer = new ResizeObserver(updateScale);
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [hasEnteredViewport]);
 
   useEffect(() => {
-    if (!onEstimatedPagesChange) return;
+    if (!hasEnteredViewport || !onEstimatedPagesChange) return;
     const node = contentRef.current;
     if (!node) return;
 
@@ -85,45 +125,78 @@ export function ScaledTemplatePreview({
       observer.observe(node.firstElementChild);
     }
     return () => observer.disconnect();
-  }, [onEstimatedPagesChange, templateId, data, designConfig]);
+  }, [hasEnteredViewport, onEstimatedPagesChange, templateId, data, designConfig]);
 
   const entry = getTemplateFromRegistry(templateId);
 
-  const rendered = (
+  const rendered = hasEnteredViewport ? (
     <PresetTemplateRenderer
       preset={entry}
       data={data}
       accentColor={accentColor}
       designConfig={designConfig}
     />
-  );
+  ) : null;
 
   return (
     <div
       ref={containerRef}
+      aria-hidden={inertPreview || undefined}
       className={cn(
         "relative w-full overflow-hidden bg-white select-none",
         className
       )}
-      style={{ aspectRatio: `${BASE_WIDTH} / ${BASE_HEIGHT}` }}
+      style={{
+        aspectRatio: `${BASE_WIDTH} / ${BASE_HEIGHT}`,
+        ...(lazy
+          ? {
+              contentVisibility: "auto",
+              containIntrinsicSize: "260px 368px",
+            }
+          : undefined),
+      }}
     >
-      <div
-        ref={contentRef}
-        className="pointer-events-none origin-top-left"
-        style={{
-          width: `${BASE_WIDTH}px`,
-          height: `${BASE_HEIGHT}px`,
-          transform: `scale(${scale})`,
-        }}
-      >
-        {highlightOverlay?.enabled ? (
-          <PreviewHighlightContext.Provider value={highlightOverlay}>
-            {rendered}
-          </PreviewHighlightContext.Provider>
-        ) : (
-          rendered
-        )}
-      </div>
+      {hasEnteredViewport ? (
+        <div
+          ref={contentRef}
+          className="pointer-events-none origin-top-left"
+          style={{
+            width: `${BASE_WIDTH}px`,
+            height: `${BASE_HEIGHT}px`,
+            transform: `scale(${scale})`,
+          }}
+        >
+          {highlightOverlay?.enabled ? (
+            <PreviewHighlightContext.Provider value={highlightOverlay}>
+              {rendered}
+            </PreviewHighlightContext.Provider>
+          ) : (
+            rendered
+          )}
+        </div>
+      ) : (
+        <div
+          aria-hidden="true"
+          className="flex h-full w-full flex-col justify-between p-4"
+        >
+          <div className="space-y-2">
+            <div className="h-3 w-1/2 rounded-xs bg-slate-200/80" />
+            <div className="h-2 w-1/3 rounded-xs bg-slate-200/60" />
+            <div className="mt-3 h-px w-full bg-slate-200/70" />
+          </div>
+          <div className="space-y-2 py-3">
+            <div className="h-2 w-full rounded-xs bg-slate-100" />
+            <div className="h-2 w-11/12 rounded-xs bg-slate-100" />
+            <div className="h-2 w-5/6 rounded-xs bg-slate-100" />
+            <div className="mt-3 h-2 w-full rounded-xs bg-slate-100" />
+            <div className="h-2 w-10/12 rounded-xs bg-slate-100" />
+          </div>
+          <div className="space-y-1.5">
+            <div className="h-2 w-2/3 rounded-xs bg-slate-100" />
+            <div className="h-2 w-1/2 rounded-xs bg-slate-100" />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

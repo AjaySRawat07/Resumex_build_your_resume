@@ -21,6 +21,10 @@ const isPublicRoute = createRouteMatcher([
   "/api/ai/usage",
   "/api/ai/parse-resume",
   "/pdf.worker.min.mjs",
+  "/robots.txt",
+  "/sitemap.xml",
+  "/opengraph-image(.*)",
+  "/twitter-image(.*)",
 ]);
 
 const isProtectedRoute = createRouteMatcher([

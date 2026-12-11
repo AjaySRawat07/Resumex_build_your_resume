@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type ChangeEvent } from "react";
+import Image from "next/image";
 import { Camera, Link2, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import type { PersonalInfo, ResumeData } from "@/types/resume";
@@ -116,10 +117,12 @@ export function ProfileForm({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               {data.personalInfo.avatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
+                <Image
                   src={data.personalInfo.avatarUrl}
                   alt={data.personalInfo.fullName || "Profile portrait"}
+                  width={44}
+                  height={44}
+                  unoptimized
                   className="h-11 w-11 rounded-full border border-hairline object-cover"
                 />
               ) : (

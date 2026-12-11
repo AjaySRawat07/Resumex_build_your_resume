@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { AtsAnalysisResult } from "@/actions/ai";
@@ -6,6 +7,13 @@ import { ResumeEditorWorkspace } from "@/components/editor/ResumeEditorWorkspace
 import { Button } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "AI Resume Editor",
+  description:
+    "Edit your cloud-synced resume with live A4 preview, hybrid ATS scoring, ATS X-Ray, and Fit to One Page.",
+  robots: { index: false, follow: false },
+};
 
 export default async function CloudResumeEditorPage({
   params,

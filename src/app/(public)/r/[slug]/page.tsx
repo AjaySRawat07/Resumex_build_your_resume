@@ -20,14 +20,15 @@ export async function generateMetadata({
 
   if (!resume) {
     return {
-      title: "Resume Not Found | Resumix",
+      title: "Resume Not Found",
       description: "This shared resume link is private or does not exist.",
+      robots: { index: false, follow: false },
     };
   }
 
   const fullName = resume.content.personalInfo.fullName || "Candidate";
   const role = resume.content.personalInfo.role || resume.targetRole || "Resume";
-  const title = `${fullName} — ${role} | Resumix`;
+  const title = `${fullName} — ${role}`;
   const description =
     resume.content.summary?.slice(0, 155) ||
     `View ${fullName}'s ATS-ready ${role} resume powered by Resumix.`;
@@ -39,6 +40,11 @@ export async function generateMetadata({
       title,
       description,
       type: "profile",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
     },
   };
 }

@@ -71,9 +71,9 @@ export const TEMPLATE_REGISTRY: TemplatePresetConfig[] = [
       "Editorial sage sidebar and warm peach banner crafted to make campus projects pop.",
     layoutEngine: "ColorBlockSplitEngine",
     palette: {
-      primary: "#4B6F68",
+      primary: "#3E625B",
       secondary: "#E6EFEA",
-      sidebarBg: "#5B817A",
+      sidebarBg: "#3E625B",
       sidebarText: "#F8FAFC",
       headerBg: "#F1D2C5",
       headerText: "#1E293B",
@@ -87,7 +87,7 @@ export const TEMPLATE_REGISTRY: TemplatePresetConfig[] = [
     categories: ["Student", "Colorful", "Photo CV"],
     tier: "Free",
     atsPassRate: 94,
-    defaultAccentColor: "#4B6F68",
+    defaultAccentColor: "#3E625B",
   },
   {
     id: "cool-grey-minimalist",
@@ -215,7 +215,7 @@ export const TEMPLATE_REGISTRY: TemplatePresetConfig[] = [
       primary: "#6D5D53",
       secondary: "#F5EFEA",
       sidebarBg: "#F5F2EE",
-      headerBg: "#9C8D84",
+      headerBg: "#6D5D53",
       headerText: "#FFFFFF",
       text: "#334155",
     },
@@ -400,7 +400,7 @@ export const TEMPLATE_REGISTRY: TemplatePresetConfig[] = [
       "Airy pale-sky rail with clean skill tags and sky-blue headings for product & UX roles.",
     layoutEngine: "LeftSidebarEngine",
     palette: {
-      primary: "#0284C7",
+      primary: "#0369A1",
       secondary: "#E0F2FE",
       sidebarBg: "#F0F7FF",
       headerBg: "#FFFFFF",
@@ -414,7 +414,7 @@ export const TEMPLATE_REGISTRY: TemplatePresetConfig[] = [
     categories: ["Modern", "Photo CV"],
     tier: "Free",
     atsPassRate: 95,
-    defaultAccentColor: "#0284C7",
+    defaultAccentColor: "#0369A1",
   },
   {
     id: "editorial-bw-minimal",
@@ -446,7 +446,7 @@ export const TEMPLATE_REGISTRY: TemplatePresetConfig[] = [
       "Warm ivory sidebar paired with a soft blush-peach canvas crafted for creative & marketing leads.",
     layoutEngine: "ColorBlockSplitEngine",
     palette: {
-      primary: "#9A5B47",
+      primary: "#8A4A36",
       secondary: "#FCEEE8",
       sidebarBg: "#FAF5F0",
       headerBg: "#EAC9BE",
@@ -462,7 +462,7 @@ export const TEMPLATE_REGISTRY: TemplatePresetConfig[] = [
     categories: ["Creative", "Colorful", "Photo CV"],
     tier: "Free",
     atsPassRate: 93,
-    defaultAccentColor: "#9A5B47",
+    defaultAccentColor: "#8A4A36",
   },
   {
     id: "bordered-gray-clean",
