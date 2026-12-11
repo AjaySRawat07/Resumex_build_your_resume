@@ -11,6 +11,8 @@
     "test:e2e": "playwright test",
     "eval": "tsx evals/run-evals.ts",
     "eval:mock": "tsx evals/run-evals.ts --mock --no-write",
+    "eval:5b": "tsx evals/run-phase5b-evals.ts",
+    "eval:5b:mock": "tsx evals/run-phase5b-evals.ts --mock --no-write",
     "audit:xray": "tsx scripts/run-ats-xray-audit.ts",
     "postinstall": "prisma generate"
   },

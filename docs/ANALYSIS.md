@@ -159,6 +159,32 @@ Fixes addressed: **F-17** (and live-verified model retirement fix for `gemini-2.
    - **Files:** `src/components/editor/CommandPalette.tsx`, `src/components/editor/__tests__/CommandPalette.test.tsx`, `src/components/editor/ResumeEditorWorkspace.tsx`, `e2e/resumix.spec.ts`.
    - **Before → After:** Mouse-driven navigation across menus → Instant keyboard-first `Ctrl/Cmd+K` command palette verified by RTL tests and Playwright E2E flow #6.
 
+---
+
+## Phase 5B — Signature AI Features
+
+3 modular signature feature commits + eval/E2E/docs verification on `upgrade/resumix-v2` (zero Prisma schema migrations required):
+
+1. **Quantify-It (`2bfe3ab`):**
+   - **What & Why:** Added guided 2–3 follow-up question flow (`askQuantifyQuestionsAction` + `writeQuantifiedBulletAction`) with XML-fenced prompts (`src/server/ai/quantify-it.ts`) and a strict deterministic grounding gate (`validateQuantifyRewrite`) that rejects ANY number not present in the original bullet or non-uncertain user answers (with 1 bounded repair retry, and hard rejection if still ungrounded). Explicitly guarantees `"I don't know"` never produces an invented number. Built accessible `QuantifyItDialog.tsx` displaying user answers side-by-side next to the verified bullet + `WordDiffView`, wired into Experience, Projects, and Job Description Match.
+   - **Files:** `src/server/ai/quantify-it.ts`, `src/server/ai/__tests__/quantify-it.test.ts`, `src/actions/ai.ts`, `src/components/editor/QuantifyItDialog.tsx`, `src/components/editor/__tests__/QuantifyItDialog.test.tsx`, `src/components/editor/sections/{ExperienceForm,ProjectsForm}.tsx`, `src/components/editor/JobDescriptionMatchPanel.tsx`.
+   - **Before → After:** Single-shot bullet rewriter with `[add metric]` placeholders → Interactive Q&A quantifying flow with deterministic zero-fabrication metric validation (`4/4` live Gemini pass including `"I don't know"` and prompt-injection cases).
+
+2. **ATS X-Ray & 20-Preset Measured Audit (`5b2752a`):**
+   - **What & Why:** Installed `pdfjs-dist` (with same-origin worker `public/pdf.worker.min.mjs` compatible with enforcing CSP `worker-src 'self' blob:`) and built lazy-loaded browser extraction (`src/lib/ats-xray-client.ts`, dynamically imported ONLY on user click) + pure analyzer (`src/lib/ats-xray-analyzer.ts`) inspecting real exported PDFs for reading-order column splits, missing contact fields, garbled PUA/replacement glyphs, and sub-7.8pt text—with every warning linking directly to the editor tab to fix it. Ran `scripts/run-ats-xray-audit.ts` across all 20 templates (`docs/ATS_XRAY_AUDIT.md`), retired synthetic `"98% ATS Pass"` / `"ATS Friendly"` claims in `registry.ts`, and gated the gallery `"ATS-safe"` badge strictly on measured pass IDs (`5/20` clean linear single-column presets).
+   - **Files:** `package.json`, `public/pdf.worker.min.mjs`, `eslint.config.mjs`, `src/proxy.ts` (added `mjs` static asset exclusion so Clerk middleware does not intercept `/pdf.worker.min.mjs`), `src/lib/ats-xray-analyzer.ts`, `src/lib/__tests__/ats-xray-analyzer.test.ts`, `src/lib/ats-xray-client.ts`, `src/components/editor/{AtsXrayPreviewPanel.tsx,ResumeEditorWorkspace.tsx}`, `scripts/run-ats-xray-audit.ts`, `docs/ATS_XRAY_AUDIT.md`, `src/components/templates/{ats-xray-results.ts,registry.ts,TemplateShowcaseGrid.tsx}`.
+   - **Before → After:** Unmeasured marketing ATS claims and visual-only preview → Live `"What a person sees"` vs `"What a text extractor reads"` PDF toggle verified in real Chromium (`0` console/CSP errors) and evidence-backed `ATS-safe` gallery badges (`5/20` measured pass).
+
+3. **Resumix Copilot (`48c707c` + typed-bucket schema refinement):**
+   - **What & Why:** Built Zod discriminated-union edit operations (`replace_text`, `reorder_sections`, `toggle_section`, `set_design`) with target-ID/bounds & injection validation (`src/lib/copilot-ops.ts`), deterministic `computeResumeFingerprint` stale-proposal detection (`Outdated` badge + disabled Accept), 8-turn conversation cap, and `AiUsageMeter`. Built `POST /api/ai/copilot` streaming NDJSON explanation tokens live (with Stop support) followed by structured typed edit operations logged to `AiUsageLog`. During live eval testing, discovered a flat 14-optional-field JSON schema caused `gemini-3.5-flash-lite` to omit `newText`/`itemId` on `replace_text` (`12/15`); refactored `COPILOT_GEMINI_RESPONSE_SCHEMA` into 4 strictly-required typed buckets (`replaceTextOps`, `reorderSectionOps`, `toggleSectionOps`, `setDesignOps`) mapped through `copilotOperationSchema`, lifting live eval accuracy from `12/15` to **`15/15` (100%)**! Wired `CopilotPanel.tsx` into the editor bar, sidebar, `Ctrl/Cmd+K` Command Palette, and the Undoable history state path.
+   - **Files:** `src/lib/copilot-ops.ts`, `src/lib/__tests__/copilot-ops.test.ts`, `src/lib/copilot-stream-client.ts`, `src/server/ai/copilot-prompts.ts`, `src/app/api/ai/copilot/route.ts`, `src/components/editor/{CopilotPanel.tsx,CommandPalette.tsx,ResumeEditorWorkspace.tsx}`, `src/components/editor/__tests__/CopilotPanel.test.tsx`.
+   - **Before → After:** Manual per-field editing only → Natural-language Copilot side panel with live streamed explanation, typed per-change diffs, Accept/Reject/`Accept all`, `Outdated` guard, Undo support, and `11/11` live command & JD-injection pass.
+
+4. **Phase 5B Evals & E2E Coverage:**
+   - **What & Why:** Added 15-case Phase 5B eval suite (`evals/phase5b-cases.ts`, `evals/run-phase5b-evals.ts`: 4 Quantify-It + 10 Copilot commands + 1 JD prompt-injection case), wired mocked `npm run eval:5b:mock` into `.github/workflows/ci.yml`, ran live `npm run eval:5b` (`15/15` pass, `15/15` schema, `15/15` safe, `p50: 976ms`, `p95: 1148ms` in `evals/results/phase5b-latest.md`), and added Playwright E2E flow #7 verifying live ATS X-Ray `pdfjs-dist` worker execution and Copilot launch via `Ctrl+K` with `0` console/page/CSP errors.
+   - **Files:** `evals/phase5b-cases.ts`, `evals/run-phase5b-evals.ts`, `evals/results/phase5b-latest.md`, `package.json`, `.github/workflows/ci.yml`, `e2e/resumix.spec.ts`.
+
+
 
 
 

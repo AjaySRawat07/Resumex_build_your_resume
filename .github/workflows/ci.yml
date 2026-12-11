@@ -55,6 +55,9 @@ jobs:
       - name: Run deterministic AI evals (mocked model)
         run: npm run eval:mock
 
+      - name: Run Phase 5B signature AI evals (mocked model)
+        run: npm run eval:5b:mock
+
       - name: Production build
         run: npm run build
 

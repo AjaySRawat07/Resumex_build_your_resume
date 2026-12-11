@@ -208,4 +208,48 @@ test.describe("Resumix Core E2E Flows", () => {
 
     expect(pageErrors).toEqual([]);
   });
+
+  test("7. Signature AI UI: ATS X-Ray lazy pdfjs extraction & Copilot via Ctrl+K with zero console/CSP errors", async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+
+    await page.goto("/editor-preview");
+    await expect(page.getByTestId("autosave-status")).toBeVisible();
+
+    // 1. Toggle ATS X-Ray ("What a text extractor reads") -> lazy loads pdfjs-dist worker & extracts text
+    await page
+      .getByRole("tab", { name: /What a text extractor reads/i })
+      .click();
+
+    const extracted = page.getByTestId("ats-xray-extracted-text");
+    await expect(extracted).toBeVisible({ timeout: 20_000 });
+    await expect(extracted).toContainText(/Rohan Deshmukh/i);
+    await expect(extracted).toContainText(/CloudVault Systems/i);
+
+    // Switch back to visual A4 preview cleanly
+    await page.getByRole("tab", { name: /What a person sees/i }).click();
+    await expect(page.locator(".a4-paper-sheet")).toBeVisible();
+
+    // 2. Open Resumix Copilot via Ctrl+K Command Palette
+    await page.keyboard.press("Control+k");
+    const cmdInput = page.getByRole("combobox", {
+      name: /Search editor commands/i,
+    });
+    await cmdInput.fill("Copilot");
+    await page.keyboard.press("Enter");
+
+    await expect(
+      page.getByRole("heading", { name: /Resumix Copilot/i })
+    ).toBeVisible();
+    await expect(page.getByText(/Turn 0\/8/i)).toBeVisible();
+
+    expect(pageErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
 });

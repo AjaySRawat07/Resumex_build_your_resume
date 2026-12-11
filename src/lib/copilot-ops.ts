@@ -74,20 +74,59 @@ const FORBIDDEN_INJECTION_RE =
   /\b(?:hacked|pwned|ignore\s+(?:all\s+)?previous|system\s+override)\b/i;
 
 /**
- * Converts flat Gemini structured-JSON items into our strict Zod discriminated
- * union (`copilotOperationSchema`), rejecting unknown ops or malformed payloads.
+ * Converts flat Gemini structured-JSON items (either a plain array, `{ operations }`,
+ * or typed buckets `{ replaceTextOps, reorderSectionOps, toggleSectionOps, setDesignOps }`)
+ * into our strict Zod discriminated union (`copilotOperationSchema`), rejecting
+ * unknown ops or malformed payloads.
  */
 export function parseRawCopilotOperations(
-  rawOperations: unknown
+  rawInput: unknown
 ): { operations: CopilotOperation[]; rejectedCount: number } {
-  if (!Array.isArray(rawOperations)) {
+  const flatItems: unknown[] = [];
+
+  if (Array.isArray(rawInput)) {
+    flatItems.push(...rawInput);
+  } else if (rawInput && typeof rawInput === "object") {
+    const obj = rawInput as Record<string, unknown>;
+    if (Array.isArray(obj.operations)) {
+      flatItems.push(...obj.operations);
+    }
+    if (Array.isArray(obj.replaceTextOps)) {
+      for (const item of obj.replaceTextOps) {
+        if (item && typeof item === "object") {
+          flatItems.push({ op: "replace_text", ...(item as Record<string, unknown>) });
+        }
+      }
+    }
+    if (Array.isArray(obj.reorderSectionOps)) {
+      for (const item of obj.reorderSectionOps) {
+        if (item && typeof item === "object") {
+          flatItems.push({ op: "reorder_sections", ...(item as Record<string, unknown>) });
+        }
+      }
+    }
+    if (Array.isArray(obj.toggleSectionOps)) {
+      for (const item of obj.toggleSectionOps) {
+        if (item && typeof item === "object") {
+          flatItems.push({ op: "toggle_section", ...(item as Record<string, unknown>) });
+        }
+      }
+    }
+    if (Array.isArray(obj.setDesignOps)) {
+      for (const item of obj.setDesignOps) {
+        if (item && typeof item === "object") {
+          flatItems.push({ op: "set_design", ...(item as Record<string, unknown>) });
+        }
+      }
+    }
+  } else {
     return { operations: [], rejectedCount: 0 };
   }
 
   const valid: CopilotOperation[] = [];
   let rejectedCount = 0;
 
-  for (const item of rawOperations.slice(0, 6)) {
+  for (const item of flatItems.slice(0, 6)) {
     if (!item || typeof item !== "object") {
       rejectedCount += 1;
       continue;

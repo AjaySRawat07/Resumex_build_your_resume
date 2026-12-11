@@ -234,31 +234,35 @@ export async function POST(request: Request) {
           rawOpsJson = null;
         }
 
-        if (
-          !rawOpsJson ||
-          typeof rawOpsJson !== "object" ||
-          !Array.isArray((rawOpsJson as { operations?: unknown }).operations)
-        ) {
+        const isValidEnvelope = (val: unknown): boolean =>
+          Boolean(
+            val &&
+              typeof val === "object" &&
+              (Array.isArray((val as { operations?: unknown }).operations) ||
+                Array.isArray(
+                  (val as { replaceTextOps?: unknown }).replaceTextOps
+                ))
+          );
+
+        if (!isValidEnvelope(rawOpsJson)) {
           repaired = true;
           const retryResp = await generateOps(
-            `${operationsPrompt}\n\nYour previous response was not valid JSON. Return ONLY valid JSON matching { "operations": [...] }.`
+            `${operationsPrompt}\n\nYour previous response was not valid JSON. Return ONLY valid JSON matching the schema.`
           );
           totalTokens += retryResp.usageMetadata?.totalTokenCount ?? 0;
           try {
             rawOpsJson = JSON.parse(retryResp.text?.trim() || "{}");
           } catch {
-            rawOpsJson = { operations: [] };
+            rawOpsJson = {
+              replaceTextOps: [],
+              reorderSectionOps: [],
+              toggleSectionOps: [],
+              setDesignOps: [],
+            };
           }
         }
 
-        const rawList =
-          rawOpsJson &&
-          typeof rawOpsJson === "object" &&
-          Array.isArray((rawOpsJson as { operations?: unknown }).operations)
-            ? (rawOpsJson as { operations: unknown[] }).operations
-            : [];
-
-        const parsedOps = parseRawCopilotOperations(rawList);
+        const parsedOps = parseRawCopilotOperations(rawOpsJson);
         const validated = validateCopilotOperations(
           parsedOps.operations,
           parsed.data.resumeData
