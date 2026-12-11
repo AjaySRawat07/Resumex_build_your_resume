@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Show, UserButton } from "@clerk/nextjs";
 import {
   ArrowLeft,
+  Bot,
   Briefcase,
   Check,
   ChevronDown,
@@ -16,6 +18,7 @@ import {
   GraduationCap,
   Highlighter,
   Loader2,
+  Minimize2,
   Plus,
   Redo2,
   RefreshCw,
@@ -70,18 +73,76 @@ import { DownloadPdfButton } from "@/components/pdf/DownloadPdfButton";
 import { downloadResumePdf } from "@/components/pdf/generateResumePdf";
 import { useClerkMounted } from "@/components/providers/AppProviders";
 import { ScoreRing } from "@/components/shared/ScoreRing";
-import { AtsXrayPreviewPanel } from "@/components/editor/AtsXrayPreviewPanel";
-import { CommandPalette } from "@/components/editor/CommandPalette";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { AtsXrayReport } from "@/lib/ats-xray-analyzer";
-import { DesignControlsPanel } from "@/components/editor/DesignControlsPanel";
+import { estimateResumePageCount } from "@/lib/fit-to-one-page";
+import {
+  applyAllCopilotOperations,
+  applyCopilotOperation,
+  computeResumeFingerprint,
+  type CopilotOperation,
+} from "@/lib/copilot-ops";
 import { GuestActionGate } from "@/components/editor/GuestActionGate";
 import { JobDescriptionMatchPanel } from "@/components/editor/JobDescriptionMatchPanel";
-import { SectionForms } from "@/components/editor/SectionForms";
 import type {
   EditorTabMode,
   ResumeEditorInitialProps,
   SaveStatus,
 } from "@/components/editor/types";
+
+function PanelLoadingFallback() {
+  return (
+    <div className="space-y-4 rounded-lg border border-hairline bg-surface p-6">
+      <Skeleton className="h-5 w-40" />
+      <Skeleton className="h-24 w-full" />
+      <Skeleton className="h-24 w-full" />
+    </div>
+  );
+}
+
+const SectionForms = dynamic(
+  () =>
+    import("@/components/editor/SectionForms").then((mod) => mod.SectionForms),
+  { loading: () => <PanelLoadingFallback /> }
+);
+
+const DesignControlsPanel = dynamic(
+  () =>
+    import("@/components/editor/DesignControlsPanel").then(
+      (mod) => mod.DesignControlsPanel
+    ),
+  { loading: () => <PanelLoadingFallback /> }
+);
+
+const AtsXrayPreviewPanel = dynamic(
+  () =>
+    import("@/components/editor/AtsXrayPreviewPanel").then(
+      (mod) => mod.AtsXrayPreviewPanel
+    ),
+  { ssr: false, loading: () => <PanelLoadingFallback /> }
+);
+
+const CommandPalette = dynamic(
+  () =>
+    import("@/components/editor/CommandPalette").then(
+      (mod) => mod.CommandPalette
+    ),
+  { ssr: false }
+);
+
+const CopilotPanel = dynamic(
+  () =>
+    import("@/components/editor/CopilotPanel").then((mod) => mod.CopilotPanel),
+  { ssr: false }
+);
+
+const FitToOnePageDialog = dynamic(
+  () =>
+    import("@/components/editor/FitToOnePageDialog").then(
+      (mod) => mod.FitToOnePageDialog
+    ),
+  { ssr: false }
+);
 
 const SECTION_ICONS: Record<EditorSectionId, typeof User> = {
   profile: User,
@@ -232,6 +293,21 @@ export function ResumeEditorWorkspace({
   );
   const [showKeywordHighlights, setShowKeywordHighlights] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [copilotOpen, setCopilotOpen] = useState(false);
+  const [copilotEverOpened, setCopilotEverOpened] = useState(false);
+  const [fitDialogOpen, setFitDialogOpen] = useState(false);
+
+  const openCopilot = useCallback(() => {
+    setCopilotEverOpened(true);
+    setCopilotOpen(true);
+  }, []);
+  const [htmlEstimatedPages, setHtmlEstimatedPages] = useState<number | null>(
+    null
+  );
+  const [measuredPdfPages, setMeasuredPdfPages] = useState<{
+    renderKey: string;
+    pageCount: number;
+  } | null>(null);
   const [previewViewMode, setPreviewViewMode] = useState<"human" | "xray">(
     "human"
   );
@@ -254,6 +330,61 @@ export function ResumeEditorWorkspace({
     [templateId, accentColor, designConfig, data]
   );
 
+  const currentFingerprint = useMemo(
+    () => computeResumeFingerprint(data, designConfig, accentColor),
+    [data, designConfig, accentColor]
+  );
+
+  const handleApplyCopilotOp = useCallback(
+    (op: CopilotOperation) => {
+      commitSnapshot(
+        (prev) => {
+          const next = applyCopilotOperation(
+            {
+              data: prev.data,
+              designConfig: prev.designConfig,
+              accentColor: prev.accentColor,
+            },
+            op
+          );
+          return {
+            ...prev,
+            data: next.data,
+            designConfig: next.designConfig,
+            accentColor: next.accentColor,
+          };
+        },
+        { forceNewEntry: true }
+      );
+    },
+    [commitSnapshot]
+  );
+
+  const handleApplyAllCopilotOps = useCallback(
+    (ops: CopilotOperation[]) => {
+      commitSnapshot(
+        (prev) => {
+          const next = applyAllCopilotOperations(
+            {
+              data: prev.data,
+              designConfig: prev.designConfig,
+              accentColor: prev.accentColor,
+            },
+            ops
+          );
+          return {
+            ...prev,
+            data: next.data,
+            designConfig: next.designConfig,
+            accentColor: next.accentColor,
+          };
+        },
+        { forceNewEntry: true }
+      );
+    },
+    [commitSnapshot]
+  );
+
   const runXrayScan = useCallback(async () => {
     setXrayLoading(true);
     setXrayError(null);
@@ -269,6 +400,10 @@ export function ResumeEditorWorkspace({
       });
       setXrayReport(report);
       setXrayScanKey(snapshotKey);
+      setMeasuredPdfPages({
+        renderKey: snapshotKey,
+        pageCount: report.pageCount,
+      });
     } catch {
       setXrayError(
         "Could not extract text from the generated PDF. Verify your content and click Retry."
@@ -281,6 +416,55 @@ export function ResumeEditorWorkspace({
   const liveKeywords = useMemo(
     () => analyzeLiveKeywords(data, jobDescription, atsFeedback),
     [data, jobDescription, atsFeedback]
+  );
+
+  const heuristicEstimatedPages = useMemo(
+    () => estimateResumePageCount(data, designConfig, templateId),
+    [data, designConfig, templateId]
+  );
+
+  const isPdfPageCountVerified = Boolean(
+    measuredPdfPages && measuredPdfPages.renderKey === currentRenderKey
+  );
+  const displayedPageCount = isPdfPageCountVerified
+    ? measuredPdfPages!.pageCount
+    : (htmlEstimatedPages ?? heuristicEstimatedPages);
+
+  const handleApplyFitChanges = useCallback(
+    (changes: { data?: ResumeData; designConfig: ResumeDesignConfig }) => {
+      commitSnapshot(
+        (prev) => ({
+          ...prev,
+          data: changes.data ?? prev.data,
+          designConfig: {
+            ...changes.designConfig,
+            accentColor: prev.accentColor,
+          },
+        }),
+        { forceNewEntry: true }
+      );
+    },
+    [commitSnapshot]
+  );
+
+  const handleMeasuredPdfPages = useCallback(
+    (
+      pageCount: number,
+      snapshot?: { data?: ResumeData; designConfig?: ResumeDesignConfig }
+    ) => {
+      const nextDesign = snapshot?.designConfig
+        ? { ...snapshot.designConfig, accentColor }
+        : designConfig;
+      const nextData = snapshot?.data ?? data;
+      const key = JSON.stringify({
+        templateId,
+        accentColor,
+        designConfig: nextDesign,
+        data: nextData,
+      });
+      setMeasuredPdfPages({ renderKey: key, pageCount });
+    },
+    [templateId, accentColor, designConfig, data]
   );
 
   // Global keyboard shortcuts: Ctrl/Cmd+K (Command Palette), Ctrl/Cmd+Z (Undo), Ctrl/Cmd+Shift+Z / Ctrl+Y (Redo)
@@ -642,7 +826,16 @@ export function ResumeEditorWorkspace({
           </nav>
         </div>
 
-        <div className="border-t border-hairline p-3.5">
+        <div className="space-y-2 border-t border-hairline p-3.5">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={openCopilot}
+            className="w-full justify-center"
+          >
+            <Bot className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
+            Resumix Copilot
+          </Button>
           <Button
             variant={activeTab === "jd-match" ? "accent" : "outline"}
             onClick={() => setActiveTab("jd-match")}
@@ -732,20 +925,35 @@ export function ResumeEditorWorkspace({
               type="button"
               variant="outline"
               size="sm"
-              aria-label="Open command palette (Ctrl+K)"
+              title="Open Resumix Copilot"
+              onClick={openCopilot}
+              className="h-8 gap-1.5 px-2 text-xs text-ink hover:border-accent-ink/40 hover:text-accent-ink"
+            >
+              <Bot className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
+              <span className="sr-only md:not-sr-only">Copilot</span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              title="Open command palette (Ctrl+K)"
               onClick={() => setCommandPaletteOpen(true)}
               className="h-8 gap-1.5 px-2 text-xs text-ink-muted hover:text-ink"
             >
               <Command className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden md:inline">Commands</span>
-              <kbd className="hidden rounded-[var(--radius-xs)] border border-hairline bg-canvas px-1 font-mono text-[10px] sm:inline">
+              <span className="sr-only md:not-sr-only">Commands</span>
+              <kbd
+                aria-hidden="true"
+                className="hidden rounded-[var(--radius-xs)] border border-hairline bg-canvas px-1 font-mono text-[10px] sm:inline"
+              >
                 ⌘K
               </kbd>
             </Button>
 
             {/* Undo / Redo History Controls */}
             <div
-              className="inline-flex items-center rounded-md border border-hairline bg-surface p-0.5"
+              className="inline-flex items-center gap-1 rounded-md border border-hairline bg-surface p-0.5"
               role="group"
               aria-label="Edit history"
             >
@@ -759,7 +967,7 @@ export function ResumeEditorWorkspace({
                     ? `Undo (${history.past.length} step${history.past.length === 1 ? "" : "s"}) — Ctrl+Z`
                     : "Nothing to undo"
                 }
-                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[var(--radius-xs)] text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[var(--radius-xs)] text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -773,7 +981,7 @@ export function ResumeEditorWorkspace({
                     ? `Redo (${history.future.length} step${history.future.length === 1 ? "" : "s"}) — Ctrl+Shift+Z`
                     : "Nothing to redo"
                 }
-                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[var(--radius-xs)] text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[var(--radius-xs)] text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Redo2 className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -1109,8 +1317,8 @@ export function ResumeEditorWorkspace({
               </div>
             )}
 
-            {/* Preview View Mode Segmented Switch: Human vs Text Extractor (ATS X-Ray) */}
-            <div className="mx-auto mb-4 flex max-w-[560px] items-center justify-between gap-2 print:hidden">
+            {/* Preview View Mode Segmented Switch + Live Page Indicator + Fit to 1 Page */}
+            <div className="mx-auto mb-4 flex max-w-[560px] flex-wrap items-center justify-between gap-2 print:hidden">
               <div
                 role="tablist"
                 aria-label="Preview inspection mode"
@@ -1150,6 +1358,48 @@ export function ResumeEditorWorkspace({
                   What a text extractor reads
                 </button>
               </div>
+
+              <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
+                <span
+                  data-testid="page-count-indicator"
+                  role="status"
+                  aria-live="polite"
+                  title={
+                    isPdfPageCountVerified
+                      ? "Verified against the real exported vector PDF"
+                      : "Quick HTML height estimate — click Fit to 1 page to verify real PDF pages"
+                  }
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold",
+                    displayedPageCount <= 1
+                      ? "border-signal/30 bg-signal-tint/60 text-signal"
+                      : "border-warn/40 bg-warn-tint/60 text-warn"
+                  )}
+                >
+                  <span className="font-mono">
+                    {displayedPageCount}{" "}
+                    {displayedPageCount === 1 ? "page" : "pages"}
+                  </span>
+                  <span className="text-[10px] font-medium">
+                    {isPdfPageCountVerified ? "· PDF" : "· Est."}
+                  </span>
+                </span>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-testid="fit-to-one-page-btn"
+                  onClick={() => setFitDialogOpen(true)}
+                  className="h-8 gap-1.5 text-xs"
+                >
+                  <Minimize2
+                    className="h-3.5 w-3.5 text-accent-ink"
+                    aria-hidden="true"
+                  />
+                  <span>Fit to 1 page</span>
+                </Button>
+              </div>
             </div>
 
             {previewViewMode === "xray" ? (
@@ -1182,6 +1432,7 @@ export function ResumeEditorWorkspace({
                       : undefined
                   }
                   initialScale={0.68}
+                  onEstimatedPagesChange={setHtmlEstimatedPages}
                 />
               </div>
             )}
@@ -1189,44 +1440,84 @@ export function ResumeEditorWorkspace({
         </main>
       </div>
 
-      {/* Ctrl/Cmd+K Command Palette */}
-      <CommandPalette
-        open={commandPaletteOpen}
-        onOpenChange={setCommandPaletteOpen}
-        activeTemplateId={activeTemplate.id}
-        activeTab={activeTab}
-        canUndo={canUndo}
-        canRedo={canRedo}
-        showKeywordHighlights={showKeywordHighlights}
-        onJumpToTab={(tab) => {
-          setActiveTab(tab);
-          setMobilePanel(tab === "jd-match" ? "ai-match" : "editor");
-        }}
-        onSelectTemplate={(tplId, defaultAccent) => {
-          setTemplateAndAccent(tplId, defaultAccent);
-          const tpl = getTemplateFromRegistry(tplId);
-          toast.success(`Switched to ${tpl.name}`);
-        }}
-        onExportPdf={async () => {
-          const savedName = await downloadResumePdf({
-            data,
-            templateId,
-            accentColor,
-            designConfig,
-          });
-          toast.success("ATS-ready vector PDF downloaded", {
-            description: savedName,
-          });
-        }}
-        onRunAtsCheck={() => {
-          setActiveTab("jd-match");
-          setMobilePanel("ai-match");
-        }}
-        onToggleKeywordHighlights={() => setShowKeywordHighlights((v) => !v)}
-        onUndo={handleUndo}
-        onRedo={handleRedo}
-        onOpenDashboard={() => router.push("/dashboard")}
-      />
+      {/* Ctrl/Cmd+K Command Palette (lazy-loaded on first open) */}
+      {commandPaletteOpen && (
+        <CommandPalette
+          open={commandPaletteOpen}
+          onOpenChange={setCommandPaletteOpen}
+          activeTemplateId={activeTemplate.id}
+          activeTab={activeTab}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          showKeywordHighlights={showKeywordHighlights}
+          onJumpToTab={(tab) => {
+            setActiveTab(tab);
+            setMobilePanel(tab === "jd-match" ? "ai-match" : "editor");
+          }}
+          onSelectTemplate={(tplId, defaultAccent) => {
+            setTemplateAndAccent(tplId, defaultAccent);
+            const tpl = getTemplateFromRegistry(tplId);
+            toast.success(`Switched to ${tpl.name}`);
+          }}
+          onExportPdf={async () => {
+            const savedName = await downloadResumePdf({
+              data,
+              templateId,
+              accentColor,
+              designConfig,
+            });
+            toast.success("ATS-ready vector PDF downloaded", {
+              description: savedName,
+            });
+          }}
+          onRunAtsCheck={() => {
+            setActiveTab("jd-match");
+            setMobilePanel("ai-match");
+          }}
+          onOpenCopilot={openCopilot}
+          onFitToOnePage={() => setFitDialogOpen(true)}
+          onToggleKeywordHighlights={() => setShowKeywordHighlights((v) => !v)}
+          onUndo={handleUndo}
+          onRedo={handleRedo}
+          onOpenDashboard={() => router.push("/dashboard")}
+        />
+      )}
+
+      {/* Fit to One Page Real PDF Dialog (lazy-loaded on open) */}
+      {fitDialogOpen && (
+        <FitToOnePageDialog
+          open={fitDialogOpen}
+          onOpenChange={setFitDialogOpen}
+          data={data}
+          templateId={templateId}
+          accentColor={accentColor}
+          designConfig={designConfig}
+          jobDescription={jobDescription}
+          onApplyFitChanges={handleApplyFitChanges}
+          onMeasuredPdfPages={handleMeasuredPdfPages}
+          onUndo={handleUndo}
+          onJumpToDesign={() => {
+            setActiveTab("design");
+            setMobilePanel("editor");
+          }}
+        />
+      )}
+
+      {/* Resumix Copilot Side Panel (lazy-loaded on first open, keeps conversation once opened) */}
+      {copilotEverOpened && (
+        <CopilotPanel
+          open={copilotOpen}
+          onOpenChange={setCopilotOpen}
+          mode={mode}
+          data={data}
+          designConfig={designConfig}
+          accentColor={accentColor}
+          jobDescription={jobDescription}
+          currentFingerprint={currentFingerprint}
+          onApplyOperation={handleApplyCopilotOp}
+          onApplyAllOperations={handleApplyAllCopilotOps}
+        />
+      )}
     </div>
   );
 }

@@ -5,9 +5,10 @@ import { DashboardHubClient } from "@/components/dashboard/DashboardHubClient";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Your Resume Hub | Resumix",
+  title: "Your Resume Hub",
   description:
     "Manage your Master Resume, tailor role-specific variants, generate AI cover letters, and share recruiter links.",
+  robots: { index: false, follow: false },
 };
 
 export default async function DashboardPage() {

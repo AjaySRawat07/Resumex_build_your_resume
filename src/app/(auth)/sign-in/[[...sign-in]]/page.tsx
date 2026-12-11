@@ -1,9 +1,17 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { SignIn } from "@clerk/nextjs";
 import { ArrowLeft } from "lucide-react";
 import { ResumixLogoMark } from "@/components/layout/Navbar";
 import { Card, CardContent } from "@/components/ui/card";
 import { shouldMountClerkProvider } from "@/lib/clerk-config";
+
+export const metadata: Metadata = {
+  title: "Sign In",
+  description:
+    "Sign in to Resumix to sync resumes to the cloud, create job-tailored variants, and use Gemini AI features.",
+  robots: { index: false, follow: false },
+};
 
 export default function SignInPage() {
   const clerkActive = shouldMountClerkProvider();

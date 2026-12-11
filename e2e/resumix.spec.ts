@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test.describe("Resumix Core E2E Flows", () => {
@@ -120,7 +121,13 @@ test.describe("Resumix Core E2E Flows", () => {
     const pageErrors: string[] = [];
     page.on("pageerror", (err) => pageErrors.push(err.message));
 
-    const routes = ["/", "/templates", "/ats-checker", "/editor-preview"];
+    const routes = [
+      "/",
+      "/architecture",
+      "/templates",
+      "/ats-checker",
+      "/editor-preview",
+    ];
     for (const route of routes) {
       const res = await page.goto(route, { waitUntil: "domcontentloaded" });
       expect(res?.status(), `HTTP 200 expected for ${route}`).toBe(200);
@@ -207,5 +214,248 @@ test.describe("Resumix Core E2E Flows", () => {
     await expect(page.getByText(/Selected bullet \(/i)).toBeVisible();
 
     expect(pageErrors).toEqual([]);
+  });
+
+  test("7. Signature AI UI: ATS X-Ray lazy pdfjs extraction & Copilot via Ctrl+K with zero console/CSP errors", async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+
+    await page.goto("/editor-preview");
+    await expect(page.getByTestId("autosave-status")).toBeVisible();
+
+    // 1. Toggle ATS X-Ray ("What a text extractor reads") -> lazy loads pdfjs-dist worker & extracts text
+    await page
+      .getByRole("tab", { name: /What a text extractor reads/i })
+      .click();
+
+    const extracted = page.getByTestId("ats-xray-extracted-text");
+    await expect(extracted).toBeVisible({ timeout: 20_000 });
+    await expect(extracted).toContainText(/Rohan Deshmukh/i);
+    await expect(extracted).toContainText(/CloudVault Systems/i);
+
+    // Switch back to visual A4 preview cleanly
+    await page.getByRole("tab", { name: /What a person sees/i }).click();
+    await expect(page.locator(".a4-paper-sheet")).toBeVisible();
+
+    // 2. Open Resumix Copilot via Ctrl+K Command Palette
+    await page.keyboard.press("Control+k");
+    const cmdInput = page.getByRole("combobox", {
+      name: /Search editor commands/i,
+    });
+    await cmdInput.fill("Copilot");
+    await page.keyboard.press("Enter");
+
+    await expect(
+      page.getByRole("heading", { name: /Resumix Copilot/i })
+    ).toBeVisible();
+    await expect(page.getByText(/Turn 0\/8/i)).toBeVisible();
+
+    expect(pageErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test("8. Phase 5C: Fit to One Page real PDF measurement, live indicator, and Ctrl+K command", async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+
+    await page.goto("/editor-preview");
+    await expect(page.getByTestId("autosave-status")).toBeVisible();
+
+    // 1. Live page count indicator starts as a quick estimate
+    const indicator = page.getByTestId("page-count-indicator");
+    await expect(indicator).toBeVisible();
+    await expect(indicator).toContainText(/\d+\s+pages?/i);
+
+    // 2. Click "Fit to 1 page" -> runs real exported PDF check via lazy pdfjs-dist worker
+    await page.getByTestId("fit-to-one-page-btn").click();
+    await expect(
+      page.getByRole("heading", { name: /Fit to One Page/i })
+    ).toBeVisible();
+
+    // Wait for real PDF verification result (already 1 page, fitted, or needs trim)
+    await expect(
+      page.locator(
+        '[data-testid="fit-result-already-one-page"], [data-testid="fit-result-fitted"], [data-testid="fit-result-needs-trim"]'
+      )
+    ).toBeVisible({ timeout: 25_000 });
+
+    // Close dialog cleanly via Escape
+    await page.keyboard.press("Escape");
+
+    // Indicator should now reflect verified PDF page count
+    await expect(indicator).toContainText(/PDF/i);
+
+    // 3. Verify "Fit resume to one page" is reachable via Ctrl+K command palette
+    await page.keyboard.press("Control+k");
+    const cmdInput = page.getByRole("combobox", {
+      name: /Search editor commands/i,
+    });
+    await cmdInput.fill("Fit resume");
+    await expect(
+      page.getByRole("option", { name: /Fit resume to one page/i })
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // 4. Verify 360px mobile preview tab has zero horizontal overflow with page indicator + Fit button
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.getByRole("button", { name: /Live Preview/i }).click();
+    await expect(indicator).toBeVisible();
+    await expect(page.getByTestId("fit-to-one-page-btn")).toBeVisible();
+    const overflow = await page.evaluate(() => {
+      return (
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth
+      );
+    });
+    expect(overflow).toBeLessThanOrEqual(2);
+
+    expect(pageErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test("9. Phase 6 Accessibility: @axe-core/playwright finds zero serious or critical WCAG AA violations", async ({
+    page,
+  }) => {
+    const routes = [
+      "/",
+      "/architecture",
+      "/templates",
+      "/ats-checker",
+      "/editor-preview",
+      "/onboarding",
+      "/pricing",
+    ];
+
+    for (const route of routes) {
+      await page.goto(route, { waitUntil: "load" });
+      await page.waitForTimeout(400);
+
+      const results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+        .analyze();
+
+      const blocking = results.violations.filter(
+        (v) => v.impact === "serious" || v.impact === "critical"
+      );
+      expect(
+        blocking,
+        `Serious/critical axe-core violations on ${route}: ${JSON.stringify(
+          blocking.map((v) => ({
+            id: v.id,
+            impact: v.impact,
+            nodes: v.nodes.slice(0, 2).map((n) => n.target),
+          }))
+        )}`
+      ).toEqual([]);
+    }
+  });
+
+  test("10. Phase 6 SEO: robots.txt, sitemap.xml, OpenGraph images, JSON-LD, and unique metadata", async ({
+    page,
+    request,
+  }) => {
+    // 1. Verify /robots.txt is publicly served (not blocked by auth proxy)
+    const robotsRes = await request.get("/robots.txt");
+    expect(robotsRes.status()).toBe(200);
+    const robotsText = await robotsRes.text();
+    expect(robotsText).toContain("Sitemap:");
+    expect(robotsText).toContain("Disallow: /dashboard");
+    expect(robotsText).toContain("Disallow: /api");
+
+    // 2. Verify /sitemap.xml is publicly served with key growth routes
+    const sitemapRes = await request.get("/sitemap.xml");
+    expect(sitemapRes.status()).toBe(200);
+    const sitemapText = await sitemapRes.text();
+    expect(sitemapText).toContain("/architecture");
+    expect(sitemapText).toContain("/templates");
+    expect(sitemapText).toContain("/ats-checker");
+    expect(sitemapText).toContain("/onboarding");
+
+    // 3. Verify root /opengraph-image returns a valid PNG
+    const rootOgRes = await request.get("/opengraph-image");
+    expect(rootOgRes.status()).toBe(200);
+    expect(rootOgRes.headers()["content-type"]).toContain("image/png");
+    const rootOgBytes = await rootOgRes.body();
+    expect(rootOgBytes.byteLength).toBeGreaterThan(2000);
+    // PNG magic signature: 89 50 4E 47
+    expect(rootOgBytes.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))).toBe(true);
+
+    // 4. Verify /r/[slug]/opengraph-image compiled handler returns a safe fallback PNG for unknown/private slug
+    const appPathsManifest = JSON.parse(
+      readFileSync(".next/server/app-paths-manifest.json", "utf8")
+    ) as Record<string, string>;
+    const shareOgRouteKey = Object.keys(appPathsManifest).find((k) =>
+      k.startsWith("/(public)/r/[slug]/opengraph-image")
+    );
+    expect(
+      shareOgRouteKey,
+      "Expected compiled /(public)/r/[slug]/opengraph-image route"
+    ).toBeTruthy();
+    const shareOgPath = shareOgRouteKey!
+      .replace(/^\/\(public\)/, "")
+      .replace(/\/route$/, "")
+      .replace("[slug]", "non-existent-resume-slug-404");
+
+    const shareOgRes = await request.get(shareOgPath);
+    expect(shareOgRes.status()).toBe(200);
+    expect(shareOgRes.headers()["content-type"]).toContain("image/png");
+    const shareOgBytes = await shareOgRes.body();
+    expect(
+      shareOgBytes.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))
+    ).toBe(true);
+
+    // 5. Verify SoftwareApplication JSON-LD on / and unique titles + descriptions across public routes
+    const seenTitles = new Set<string>();
+    for (const route of [
+      "/",
+      "/architecture",
+      "/templates",
+      "/ats-checker",
+      "/onboarding",
+      "/pricing",
+    ]) {
+      await page.goto(route, { waitUntil: "domcontentloaded" });
+      const title = await page.title();
+      expect(title.length, `Non-empty title expected on ${route}`).toBeGreaterThan(5);
+      expect(seenTitles.has(title), `Duplicate title "${title}" on ${route}`).toBe(false);
+      seenTitles.add(title);
+
+      const desc = await page
+        .locator('meta[name="description"]')
+        .getAttribute("content");
+      expect(desc && desc.length > 30, `Meta description expected on ${route}`).toBe(true);
+
+      const ogImg = await page
+        .locator('meta[property="og:image"]')
+        .getAttribute("content");
+      expect(ogImg, `og:image expected on ${route}`).toContain("/opengraph-image");
+    }
+
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    const jsonLdRaw = await page
+      .locator('script[type="application/ld+json"]')
+      .first()
+      .textContent();
+    expect(jsonLdRaw).toBeTruthy();
+    const jsonLd = JSON.parse(jsonLdRaw!) as {
+      "@type"?: string;
+      name?: string;
+      applicationCategory?: string;
+    };
+    expect(jsonLd["@type"]).toBe("SoftwareApplication");
+    expect(jsonLd.name).toBe("Resumix");
+    expect(jsonLd.applicationCategory).toBe("BusinessApplication");
   });
 });

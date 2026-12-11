@@ -1,9 +1,17 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { SignUp } from "@clerk/nextjs";
 import { ArrowLeft } from "lucide-react";
 import { ResumixLogoMark } from "@/components/layout/Navbar";
 import { Card, CardContent } from "@/components/ui/card";
 import { shouldMountClerkProvider } from "@/lib/clerk-config";
+
+export const metadata: Metadata = {
+  title: "Create Account",
+  description:
+    "Create a free Resumix account to store master resumes, generate tailored job variants, and run Gemini AI optimization.",
+  robots: { index: false, follow: false },
+};
 
 export default function SignUpPage() {
   const clerkActive = shouldMountClerkProvider();

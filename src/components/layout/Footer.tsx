@@ -86,6 +86,14 @@ export function Footer() {
             <ul className="space-y-2.5 text-sm">
               <li>
                 <Link
+                  href="/architecture"
+                  className="text-ink-muted transition-colors hover:text-accent-ink"
+                >
+                  Architecture &amp; benchmarks
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/ats-checker"
                   className="text-ink-muted transition-colors hover:text-accent-ink"
                 >
@@ -145,6 +153,16 @@ export function Footer() {
               className="inline-flex items-center gap-1 font-medium text-ink underline-offset-4 hover:text-accent-ink hover:underline"
             >
               LinkedIn
+              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+            </a>
+            <span aria-hidden="true">·</span>
+            <a
+              href="https://github.com/AjaySRawat07/Resumex_build_your_resume"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-medium text-ink underline-offset-4 hover:text-accent-ink hover:underline"
+            >
+              Source repo
               <ExternalLink className="h-3 w-3" aria-hidden="true" />
             </a>
           </p>

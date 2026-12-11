@@ -1,8 +1,17 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { cn } from "cn";
+import { buildResumixMetadata } from "@/lib/seo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+
+export const metadata: Metadata = buildResumixMetadata({
+  title: "Planned Pricing Tiers — Free Preview Mode",
+  description:
+    "Resumix is currently in free preview with no billing enabled. Test all 20 A4 resume templates, live ATS X-Ray, and daily AI actions without payment.",
+  path: "/pricing",
+});
 
 const PRICING_TIERS = [
   {

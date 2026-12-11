@@ -201,7 +201,7 @@ export function LeftSidebarEngine({
   const isDarkRail = Boolean(palette.sidebarText);
   const railText = palette.sidebarText ?? "#334155";
   const railHeading = isDarkRail ? "#FFFFFF" : palette.primary;
-  const railMuted = isDarkRail ? "#CBD5E1" : "#64748B";
+  const railMuted = isDarkRail ? "#CBD5E1" : "#475569";
   const mainSections = orderSections(sectionOrder).filter(
     (k) => k === "summary" || k === "experience" || k === "projects"
   );
@@ -352,13 +352,13 @@ export function LeftSidebarEngine({
         )}
       </aside>
 
-      <main className="space-y-4 px-7 py-8">
+      <div className="space-y-4 px-7 py-8">
         {mainSections.map((key) =>
           renderMainChronologySection(key, data, palette, {
             showTimeline: preset.showTimeline,
           })
         )}
-      </main>
+      </div>
     </article>
   );
 }
@@ -442,9 +442,9 @@ export function TopBannerDualEngine({
           )}
         </aside>
 
-        <main className="space-y-4 px-7 py-7">
+        <div className="space-y-4 px-7 py-7">
           {rightKeys.map((key) => renderMainChronologySection(key, data, palette))}
-        </main>
+        </div>
       </div>
     </article>
   );
@@ -533,7 +533,7 @@ export function SplitTimelineEngine({
                 <div key={edu.id} className="text-[10.8px]">
                   <p className="font-bold text-[#0F172A]">{edu.degree}</p>
                   <p className="text-slate-600">{edu.institution}</p>
-                  <p className="font-mono text-[9.5px] text-slate-400">
+                  <p className="font-mono text-[9.5px] text-slate-600">
                     {edu.startDate} – {edu.endDate}
                   </p>
                 </div>
@@ -542,13 +542,13 @@ export function SplitTimelineEngine({
           )}
         </aside>
 
-        <main className="space-y-4">
+        <div className="space-y-4">
           {mainKeys.map((key) =>
             renderMainChronologySection(key, data, palette, {
               showTimeline: preset.showTimeline,
             })
           )}
-        </main>
+        </div>
       </div>
     </article>
   );
@@ -653,9 +653,9 @@ export function ColorBlockSplitEngine({
           </p>
         </header>
 
-        <main className="flex-1 space-y-4 px-8 py-7">
+        <div className="flex-1 space-y-4 px-8 py-7">
           {orderedMain.map((key) => renderMainChronologySection(key, data, palette))}
-        </main>
+        </div>
       </div>
     </article>
   );
@@ -755,7 +755,7 @@ export function FramedHeaderBoxEngine({
                   <div key={edu.id} className="text-[10.8px]">
                     <p className="font-bold text-[#0F172A]">{edu.degree}</p>
                     <p className="text-slate-600">{edu.institution}</p>
-                    <p className="font-mono text-[9.5px] text-slate-400">
+                    <p className="font-mono text-[9.5px] text-slate-600">
                       {edu.startDate} – {edu.endDate}
                     </p>
                   </div>
@@ -764,9 +764,9 @@ export function FramedHeaderBoxEngine({
             )}
           </aside>
 
-          <main className="space-y-4">
+          <div className="space-y-4">
             {mainKeys.map((key) => renderMainChronologySection(key, data, palette))}
-          </main>
+          </div>
         </div>
       </div>
     </article>

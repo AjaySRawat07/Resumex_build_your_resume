@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 import { buildResumixMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildResumixMetadata({
-  title: "ATS-Friendly Resume Templates — 6 Curated Layouts",
+  title: "20 A4 Resume Templates — 8 Layout Engines",
   description:
-    "Browse 6 recruiter-tested resume templates — Harvard ATS Classic, Silicon Tech 1-Page, Modern Minimal, Executive Dual-Column, Combination Hybrid, and Fresher Campus Impact.",
+    "Browse 20 customizable A4 resume templates across 8 layout engines — including measured ATS-safe linear classics, developer layouts, student CVs, and modern executive formats.",
   path: "/templates",
 });
 

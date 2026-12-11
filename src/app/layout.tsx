@@ -21,20 +21,24 @@ const newsreader = Newsreader({
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-plus-jakarta",
   display: "swap",
 });
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
+  weight: ["400", "500", "600"],
   variable: "--font-jetbrains-mono",
   display: "swap",
 });
 
 const lora = Lora({
   subsets: ["latin"],
+  weight: ["400", "600", "700"],
   variable: "--font-lora",
   display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {

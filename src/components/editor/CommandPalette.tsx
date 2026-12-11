@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import {
+  Bot,
   Check,
   Command,
   Download,
@@ -9,6 +10,7 @@ import {
   Highlighter,
   LayoutTemplate,
   Loader2,
+  Minimize2,
   Redo2,
   Search,
   SlidersHorizontal,
@@ -36,7 +38,19 @@ export interface PaletteCommandItem {
   shortcut?: string;
   disabled?: boolean;
   isCurrent?: boolean;
-  icon: "action" | "section" | "template" | "export" | "ats" | "dashboard" | "keywords" | "undo" | "redo" | "design";
+  icon:
+    | "action"
+    | "section"
+    | "template"
+    | "export"
+    | "ats"
+    | "copilot"
+    | "fit"
+    | "dashboard"
+    | "keywords"
+    | "undo"
+    | "redo"
+    | "design";
   onSelect: () => void | Promise<void>;
 }
 
@@ -52,6 +66,8 @@ interface CommandPaletteProps {
   onSelectTemplate: (templateId: string, defaultAccent: string) => void;
   onExportPdf: () => Promise<void>;
   onRunAtsCheck: () => void;
+  onOpenCopilot?: () => void;
+  onFitToOnePage?: () => void;
   onToggleKeywordHighlights: () => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -80,6 +96,10 @@ function renderItemIcon(icon: PaletteCommandItem["icon"]) {
       return <Download className="h-3.5 w-3.5" aria-hidden="true" />;
     case "ats":
       return <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />;
+    case "copilot":
+      return <Bot className="h-3.5 w-3.5" aria-hidden="true" />;
+    case "fit":
+      return <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />;
     case "dashboard":
       return <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />;
     case "keywords":
@@ -109,6 +129,8 @@ export function CommandPalette({
   onSelectTemplate,
   onExportPdf,
   onRunAtsCheck,
+  onOpenCopilot,
+  onFitToOnePage,
   onToggleKeywordHighlights,
   onUndo,
   onRedo,
@@ -138,6 +160,32 @@ export function CommandPalette({
         icon: "ats",
         onSelect: onRunAtsCheck,
       },
+      ...(onOpenCopilot
+        ? [
+            {
+              id: "action-open-copilot",
+              group: "Actions" as const,
+              label: "Open Resumix Copilot",
+              keywords:
+                "copilot ai assistant chat edit shorten reorder rewrite",
+              icon: "copilot" as const,
+              onSelect: onOpenCopilot,
+            },
+          ]
+        : []),
+      ...(onFitToOnePage
+        ? [
+            {
+              id: "action-fit-one-page",
+              group: "Actions" as const,
+              label: "Fit resume to one page",
+              keywords:
+                "fit one page 1 page pdf shrink spacing margins trim bullets",
+              icon: "fit" as const,
+              onSelect: onFitToOnePage,
+            },
+          ]
+        : []),
       {
         id: "action-toggle-keywords",
         group: "Actions",
@@ -205,7 +253,9 @@ export function CommandPalette({
     canRedo,
     canUndo,
     onExportPdf,
+    onFitToOnePage,
     onJumpToTab,
+    onOpenCopilot,
     onOpenDashboard,
     onRedo,
     onRunAtsCheck,
