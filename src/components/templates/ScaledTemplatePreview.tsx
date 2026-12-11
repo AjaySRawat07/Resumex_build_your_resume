@@ -21,6 +21,8 @@ interface ScaledTemplatePreviewProps {
   highlightOverlay?: PreviewHighlightContextValue;
   initialScale?: number;
   className?: string;
+  /** Optional callback reporting a quick HTML height page estimate (1, 2, ...). */
+  onEstimatedPagesChange?: (pages: number) => void;
 }
 
 /**
@@ -35,9 +37,16 @@ export function ScaledTemplatePreview({
   highlightOverlay,
   initialScale = 0.34,
   className,
+  onEstimatedPagesChange,
 }: ScaledTemplatePreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const onEstimatedPagesRef = useRef(onEstimatedPagesChange);
   const [scale, setScale] = useState(initialScale);
+
+  useEffect(() => {
+    onEstimatedPagesRef.current = onEstimatedPagesChange;
+  }, [onEstimatedPagesChange]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -55,6 +64,28 @@ export function ScaledTemplatePreview({
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+
+  useEffect(() => {
+    if (!onEstimatedPagesChange) return;
+    const node = contentRef.current;
+    if (!node) return;
+
+    const reportHeight = () => {
+      const target = (node.firstElementChild as HTMLElement | null) ?? node;
+      const height = Math.max(target.scrollHeight, node.scrollHeight);
+      if (height > 0) {
+        const est = Math.max(1, Math.ceil((height - 16) / BASE_HEIGHT));
+        onEstimatedPagesRef.current?.(est);
+      }
+    };
+
+    const observer = new ResizeObserver(reportHeight);
+    observer.observe(node);
+    if (node.firstElementChild) {
+      observer.observe(node.firstElementChild);
+    }
+    return () => observer.disconnect();
+  }, [onEstimatedPagesChange, templateId, data, designConfig]);
 
   const entry = getTemplateFromRegistry(templateId);
 
@@ -77,6 +108,7 @@ export function ScaledTemplatePreview({
       style={{ aspectRatio: `${BASE_WIDTH} / ${BASE_HEIGHT}` }}
     >
       <div
+        ref={contentRef}
         className="pointer-events-none origin-top-left"
         style={{
           width: `${BASE_WIDTH}px`,

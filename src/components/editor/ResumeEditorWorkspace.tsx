@@ -17,6 +17,7 @@ import {
   GraduationCap,
   Highlighter,
   Loader2,
+  Minimize2,
   Plus,
   Redo2,
   RefreshCw,
@@ -74,7 +75,9 @@ import { ScoreRing } from "@/components/shared/ScoreRing";
 import { AtsXrayPreviewPanel } from "@/components/editor/AtsXrayPreviewPanel";
 import { CommandPalette } from "@/components/editor/CommandPalette";
 import { CopilotPanel } from "@/components/editor/CopilotPanel";
+import { FitToOnePageDialog } from "@/components/editor/FitToOnePageDialog";
 import type { AtsXrayReport } from "@/lib/ats-xray-analyzer";
+import { estimateResumePageCount } from "@/lib/fit-to-one-page";
 import {
   applyAllCopilotOperations,
   applyCopilotOperation,
@@ -241,6 +244,14 @@ export function ResumeEditorWorkspace({
   const [showKeywordHighlights, setShowKeywordHighlights] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
+  const [fitDialogOpen, setFitDialogOpen] = useState(false);
+  const [htmlEstimatedPages, setHtmlEstimatedPages] = useState<number | null>(
+    null
+  );
+  const [measuredPdfPages, setMeasuredPdfPages] = useState<{
+    renderKey: string;
+    pageCount: number;
+  } | null>(null);
   const [previewViewMode, setPreviewViewMode] = useState<"human" | "xray">(
     "human"
   );
@@ -333,6 +344,10 @@ export function ResumeEditorWorkspace({
       });
       setXrayReport(report);
       setXrayScanKey(snapshotKey);
+      setMeasuredPdfPages({
+        renderKey: snapshotKey,
+        pageCount: report.pageCount,
+      });
     } catch {
       setXrayError(
         "Could not extract text from the generated PDF. Verify your content and click Retry."
@@ -345,6 +360,55 @@ export function ResumeEditorWorkspace({
   const liveKeywords = useMemo(
     () => analyzeLiveKeywords(data, jobDescription, atsFeedback),
     [data, jobDescription, atsFeedback]
+  );
+
+  const heuristicEstimatedPages = useMemo(
+    () => estimateResumePageCount(data, designConfig, templateId),
+    [data, designConfig, templateId]
+  );
+
+  const isPdfPageCountVerified = Boolean(
+    measuredPdfPages && measuredPdfPages.renderKey === currentRenderKey
+  );
+  const displayedPageCount = isPdfPageCountVerified
+    ? measuredPdfPages!.pageCount
+    : (htmlEstimatedPages ?? heuristicEstimatedPages);
+
+  const handleApplyFitChanges = useCallback(
+    (changes: { data?: ResumeData; designConfig: ResumeDesignConfig }) => {
+      commitSnapshot(
+        (prev) => ({
+          ...prev,
+          data: changes.data ?? prev.data,
+          designConfig: {
+            ...changes.designConfig,
+            accentColor: prev.accentColor,
+          },
+        }),
+        { forceNewEntry: true }
+      );
+    },
+    [commitSnapshot]
+  );
+
+  const handleMeasuredPdfPages = useCallback(
+    (
+      pageCount: number,
+      snapshot?: { data?: ResumeData; designConfig?: ResumeDesignConfig }
+    ) => {
+      const nextDesign = snapshot?.designConfig
+        ? { ...snapshot.designConfig, accentColor }
+        : designConfig;
+      const nextData = snapshot?.data ?? data;
+      const key = JSON.stringify({
+        templateId,
+        accentColor,
+        designConfig: nextDesign,
+        data: nextData,
+      });
+      setMeasuredPdfPages({ renderKey: key, pageCount });
+    },
+    [templateId, accentColor, designConfig, data]
   );
 
   // Global keyboard shortcuts: Ctrl/Cmd+K (Command Palette), Ctrl/Cmd+Z (Undo), Ctrl/Cmd+Shift+Z / Ctrl+Y (Redo)
@@ -1194,8 +1258,8 @@ export function ResumeEditorWorkspace({
               </div>
             )}
 
-            {/* Preview View Mode Segmented Switch: Human vs Text Extractor (ATS X-Ray) */}
-            <div className="mx-auto mb-4 flex max-w-[560px] items-center justify-between gap-2 print:hidden">
+            {/* Preview View Mode Segmented Switch + Live Page Indicator + Fit to 1 Page */}
+            <div className="mx-auto mb-4 flex max-w-[560px] flex-wrap items-center justify-between gap-2 print:hidden">
               <div
                 role="tablist"
                 aria-label="Preview inspection mode"
@@ -1235,6 +1299,48 @@ export function ResumeEditorWorkspace({
                   What a text extractor reads
                 </button>
               </div>
+
+              <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
+                <span
+                  data-testid="page-count-indicator"
+                  role="status"
+                  aria-live="polite"
+                  title={
+                    isPdfPageCountVerified
+                      ? "Verified against the real exported vector PDF"
+                      : "Quick HTML height estimate — click Fit to 1 page to verify real PDF pages"
+                  }
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold",
+                    displayedPageCount <= 1
+                      ? "border-signal/30 bg-signal-tint/60 text-signal"
+                      : "border-warn/40 bg-warn-tint/60 text-warn"
+                  )}
+                >
+                  <span className="font-mono">
+                    {displayedPageCount}{" "}
+                    {displayedPageCount === 1 ? "page" : "pages"}
+                  </span>
+                  <span className="text-[10px] font-medium opacity-80">
+                    {isPdfPageCountVerified ? "· PDF" : "· Est."}
+                  </span>
+                </span>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-testid="fit-to-one-page-btn"
+                  onClick={() => setFitDialogOpen(true)}
+                  className="h-8 gap-1.5 text-xs"
+                >
+                  <Minimize2
+                    className="h-3.5 w-3.5 text-accent-ink"
+                    aria-hidden="true"
+                  />
+                  <span>Fit to 1 page</span>
+                </Button>
+              </div>
             </div>
 
             {previewViewMode === "xray" ? (
@@ -1267,6 +1373,7 @@ export function ResumeEditorWorkspace({
                       : undefined
                   }
                   initialScale={0.68}
+                  onEstimatedPagesChange={setHtmlEstimatedPages}
                 />
               </div>
             )}
@@ -1308,10 +1415,29 @@ export function ResumeEditorWorkspace({
           setMobilePanel("ai-match");
         }}
         onOpenCopilot={() => setCopilotOpen(true)}
+        onFitToOnePage={() => setFitDialogOpen(true)}
         onToggleKeywordHighlights={() => setShowKeywordHighlights((v) => !v)}
         onUndo={handleUndo}
         onRedo={handleRedo}
         onOpenDashboard={() => router.push("/dashboard")}
+      />
+
+      {/* Fit to One Page Real PDF Dialog */}
+      <FitToOnePageDialog
+        open={fitDialogOpen}
+        onOpenChange={setFitDialogOpen}
+        data={data}
+        templateId={templateId}
+        accentColor={accentColor}
+        designConfig={designConfig}
+        jobDescription={jobDescription}
+        onApplyFitChanges={handleApplyFitChanges}
+        onMeasuredPdfPages={handleMeasuredPdfPages}
+        onUndo={handleUndo}
+        onJumpToDesign={() => {
+          setActiveTab("design");
+          setMobilePanel("editor");
+        }}
       />
 
       {/* Resumix Copilot Side Panel */}

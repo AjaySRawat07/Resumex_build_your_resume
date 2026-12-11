@@ -10,6 +10,7 @@ import {
   Highlighter,
   LayoutTemplate,
   Loader2,
+  Minimize2,
   Redo2,
   Search,
   SlidersHorizontal,
@@ -44,6 +45,7 @@ export interface PaletteCommandItem {
     | "export"
     | "ats"
     | "copilot"
+    | "fit"
     | "dashboard"
     | "keywords"
     | "undo"
@@ -65,6 +67,7 @@ interface CommandPaletteProps {
   onExportPdf: () => Promise<void>;
   onRunAtsCheck: () => void;
   onOpenCopilot?: () => void;
+  onFitToOnePage?: () => void;
   onToggleKeywordHighlights: () => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -95,6 +98,8 @@ function renderItemIcon(icon: PaletteCommandItem["icon"]) {
       return <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />;
     case "copilot":
       return <Bot className="h-3.5 w-3.5" aria-hidden="true" />;
+    case "fit":
+      return <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />;
     case "dashboard":
       return <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />;
     case "keywords":
@@ -125,6 +130,7 @@ export function CommandPalette({
   onExportPdf,
   onRunAtsCheck,
   onOpenCopilot,
+  onFitToOnePage,
   onToggleKeywordHighlights,
   onUndo,
   onRedo,
@@ -164,6 +170,19 @@ export function CommandPalette({
                 "copilot ai assistant chat edit shorten reorder rewrite",
               icon: "copilot" as const,
               onSelect: onOpenCopilot,
+            },
+          ]
+        : []),
+      ...(onFitToOnePage
+        ? [
+            {
+              id: "action-fit-one-page",
+              group: "Actions" as const,
+              label: "Fit resume to one page",
+              keywords:
+                "fit one page 1 page pdf shrink spacing margins trim bullets",
+              icon: "fit" as const,
+              onSelect: onFitToOnePage,
             },
           ]
         : []),
@@ -234,6 +253,7 @@ export function CommandPalette({
     canRedo,
     canUndo,
     onExportPdf,
+    onFitToOnePage,
     onJumpToTab,
     onOpenCopilot,
     onOpenDashboard,

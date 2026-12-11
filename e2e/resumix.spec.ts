@@ -252,4 +252,69 @@ test.describe("Resumix Core E2E Flows", () => {
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);
   });
+
+  test("8. Phase 5C: Fit to One Page real PDF measurement, live indicator, and Ctrl+K command", async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+
+    await page.goto("/editor-preview");
+    await expect(page.getByTestId("autosave-status")).toBeVisible();
+
+    // 1. Live page count indicator starts as a quick estimate
+    const indicator = page.getByTestId("page-count-indicator");
+    await expect(indicator).toBeVisible();
+    await expect(indicator).toContainText(/\d+\s+pages?/i);
+
+    // 2. Click "Fit to 1 page" -> runs real exported PDF check via lazy pdfjs-dist worker
+    await page.getByTestId("fit-to-one-page-btn").click();
+    await expect(
+      page.getByRole("heading", { name: /Fit to One Page/i })
+    ).toBeVisible();
+
+    // Wait for real PDF verification result (already 1 page, fitted, or needs trim)
+    await expect(
+      page.locator(
+        '[data-testid="fit-result-already-one-page"], [data-testid="fit-result-fitted"], [data-testid="fit-result-needs-trim"]'
+      )
+    ).toBeVisible({ timeout: 25_000 });
+
+    // Close dialog cleanly via Escape
+    await page.keyboard.press("Escape");
+
+    // Indicator should now reflect verified PDF page count
+    await expect(indicator).toContainText(/PDF/i);
+
+    // 3. Verify "Fit resume to one page" is reachable via Ctrl+K command palette
+    await page.keyboard.press("Control+k");
+    const cmdInput = page.getByRole("combobox", {
+      name: /Search editor commands/i,
+    });
+    await cmdInput.fill("Fit resume");
+    await expect(
+      page.getByRole("option", { name: /Fit resume to one page/i })
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // 4. Verify 360px mobile preview tab has zero horizontal overflow with page indicator + Fit button
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.getByRole("button", { name: /Live Preview/i }).click();
+    await expect(indicator).toBeVisible();
+    await expect(page.getByTestId("fit-to-one-page-btn")).toBeVisible();
+    const overflow = await page.evaluate(() => {
+      return (
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth
+      );
+    });
+    expect(overflow).toBeLessThanOrEqual(2);
+
+    expect(pageErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
 });

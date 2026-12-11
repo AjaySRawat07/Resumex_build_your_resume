@@ -184,6 +184,18 @@ Fixes addressed: **F-17** (and live-verified model retirement fix for `gemini-2.
    - **What & Why:** Added 15-case Phase 5B eval suite (`evals/phase5b-cases.ts`, `evals/run-phase5b-evals.ts`: 4 Quantify-It + 10 Copilot commands + 1 JD prompt-injection case), wired mocked `npm run eval:5b:mock` into `.github/workflows/ci.yml`, ran live `npm run eval:5b` (`15/15` pass, `15/15` schema, `15/15` safe, `p50: 976ms`, `p95: 1148ms` in `evals/results/phase5b-latest.md`), and added Playwright E2E flow #7 verifying live ATS X-Ray `pdfjs-dist` worker execution and Copilot launch via `Ctrl+K` with `0` console/page/CSP errors.
    - **Files:** `evals/phase5b-cases.ts`, `evals/run-phase5b-evals.ts`, `evals/results/phase5b-latest.md`, `package.json`, `.github/workflows/ci.yml`, `e2e/resumix.spec.ts`.
 
+---
+
+## Phase 5C — Product Depth (Selected Item: #11 Fit to One Page)
+
+Per Phase 5C selection rules, implemented ONLY the user-selected stretch item (**#11 Fit to One Page**; items #9, #10, #12, #13, and #14 remain in `docs/BACKLOG.md`, zero Prisma schema changes required):
+
+1. **Fit to One Page (Real PDF Page-Count Truth + Safe Readable Limits + JD Bullet Trim Ranker):**
+   - **What & Why:** Built pure planner & bullet ranker `src/lib/fit-to-one-page.ts` (`MAX_FIT_ATTEMPTS = 6`, `SAFE_READABLE_FLOOR = { spacing: "compact", margins: "narrow", fontSize: "compact" }`, `buildFitCandidates`, `estimateResumePageCount`, `rankBulletsToTrim`, `applyBulletTrims`, `executeFitToOnePagePlan`) and lazy browser adapter `src/lib/pdf-page-counter.ts` (dynamic `import()` for `@react-pdf/renderer`, `ResumePdfDocument`, and `pdfjs-dist` using same-origin `/pdf.worker.min.mjs`, keeping `0` static `pdfjs-dist` imports in initial bundles). Added accessible `FitToOnePageDialog.tsx` with loading progress (`Attempt X of N`), error + Retry recovery, `already_one_page` / `fitted` (auto-applied with 1-click Undo) / `needs_trim` states showing lowest-JD-value bullets with checkboxes + real PDF re-check after user acceptance. Wired a live `"1 page / 2 pages"` indicator (`· Est.` from live HTML height / heuristic vs `· PDF` once verified via Fit to One Page or ATS X-Ray), a 1-click **`Fit to 1 page`** button, and `"Fit resume to one page"` inside `Ctrl/Cmd+K` Command Palette (`CommandPalette.tsx`).
+   - **Files:** `src/lib/fit-to-one-page.ts`, `src/lib/__tests__/fit-to-one-page.test.ts`, `src/lib/pdf-page-counter.ts`, `src/components/editor/FitToOnePageDialog.tsx`, `src/components/editor/__tests__/FitToOnePageDialog.test.tsx`, `src/components/templates/ScaledTemplatePreview.tsx`, `src/components/editor/CommandPalette.tsx`, `src/components/editor/ResumeEditorWorkspace.tsx`, `e2e/resumix.spec.ts`.
+   - **Before → After:** No live page-count indicator and manual trial-and-error exporting PDFs to check overflow → Live `"1 page / 2 pages"` indicator (`Est.` vs verified `PDF`), one-button real-PDF Fit to One Page (`<= 6` attempts down to readable minimum), JD-aware bullet trim suggestions with explicit user acceptance + re-check, 85/85 Jest tests (`+15` new), and 8/8 Playwright Chromium E2E flows (`0` console/page/CSP errors, `<= 2px` overflow at `360px`).
+
+
 
 
 
