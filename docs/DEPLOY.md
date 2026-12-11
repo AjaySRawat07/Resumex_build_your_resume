@@ -54,7 +54,7 @@ Configure under **Project Settings → Environment Variables** (strictly scope `
 - [ ] Switch Clerk dashboard to your **Production** instance and configure allowed origins / redirect URLs (`/sign-in`, `/sign-up`, `/auth-sync`, `/dashboard`).
 - [ ] Configure a **first-party custom Frontend API subdomain** (e.g. `clerk.resumix.app`) with CNAME DNS records in Clerk → Domains.
   - *Why:* Eliminates the third-party `*.clerk.accounts.dev` cookie (`_cfuvid`) that caused Lighthouse Best Practices to score `77` on local dev, lifting production Best Practices to `100`.
-- [ ] Update CSP directives in `next.config.ts` if using a custom Clerk domain (`script-src`, `connect-src`, `frame-src` already allow `'self'` and `https://*.clerk.com`; add `https://clerk.<yourdomain>` if needed and verify zero CSP console errors in Chrome DevTools).
+- [ ] Verify CSP automatically allows your custom Clerk domain (`next.config.ts` decodes the Frontend API origin from `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` at build time and adds it to `script-src`, `connect-src`, and `frame-src`). Confirm zero CSP console errors in Chrome DevTools after deploy.
 
 ---
 

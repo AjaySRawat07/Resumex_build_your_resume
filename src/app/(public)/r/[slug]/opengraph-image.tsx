@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { getPublicResumeBySlugAction } from "@/actions/resume";
 
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const alt = "Shared Public Resume on Resumix";
 export const size = {
@@ -15,7 +16,12 @@ export default async function PublicResumeOpenGraphImage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const resume = await getPublicResumeBySlugAction(slug);
+  let resume = null;
+  try {
+    resume = await getPublicResumeBySlugAction(slug);
+  } catch {
+    resume = null;
+  }
 
   // Never leak private resume data or personal contact fields (phone/email/address)
   const fullName =

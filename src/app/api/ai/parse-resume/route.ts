@@ -26,6 +26,7 @@ import {
 } from "@/types/resume";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const MAX_PDF_BYTES = 5 * 1024 * 1024; // 5 MB
 

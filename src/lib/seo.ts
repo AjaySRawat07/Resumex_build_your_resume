@@ -2,16 +2,26 @@ import type { Metadata } from "next";
 
 const DEFAULT_APP_URL = "https://resumix.app";
 
-export function getAppBaseUrl(): string {
-  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (!configured) return DEFAULT_APP_URL;
-
+function parseOrigin(raw?: string): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  const candidate = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : `https://${trimmed}`;
   try {
-    const parsed = new URL(configured);
-    return parsed.origin;
+    return new URL(candidate).origin;
   } catch {
-    return DEFAULT_APP_URL;
+    return null;
   }
+}
+
+export function getAppBaseUrl(): string {
+  return (
+    parseOrigin(process.env.NEXT_PUBLIC_APP_URL) ??
+    parseOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL) ??
+    parseOrigin(process.env.VERCEL_URL) ??
+    DEFAULT_APP_URL
+  );
 }
 
 export function buildResumixMetadata({

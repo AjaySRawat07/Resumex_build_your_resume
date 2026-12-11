@@ -3,6 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { USER_DAILY_AI_LIMIT } from "@/server/ai/rateLimit";
 import { getUserAiQuotaSnapshot } from "@/server/ai/telemetry";
 
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {

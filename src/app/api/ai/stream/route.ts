@@ -19,6 +19,7 @@ import { resumeDataInputSchema } from "@/types/resume";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const streamRequestSchema = z.discriminatedUnion("feature", [
   z.object({

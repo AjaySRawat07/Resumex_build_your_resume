@@ -3,6 +3,7 @@ import { getUserResumesAction } from "@/actions/resume";
 import { DashboardHubClient } from "@/components/dashboard/DashboardHubClient";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export const metadata: Metadata = {
   title: "Your Resume Hub",

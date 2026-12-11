@@ -26,6 +26,7 @@ import {
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const copilotRequestSchema = z.object({
   command: z.string().trim().min(2).max(500),

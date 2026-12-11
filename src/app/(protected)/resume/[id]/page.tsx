@@ -7,6 +7,7 @@ import { ResumeEditorWorkspace } from "@/components/editor/ResumeEditorWorkspace
 import { Button } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export const metadata: Metadata = {
   title: "AI Resume Editor",
