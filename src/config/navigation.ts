@@ -7,7 +7,6 @@ export interface NavLinkConfig {
 export const PUBLIC_NAV_LINKS: NavLinkConfig[] = [
   { href: "/templates", label: "Templates" },
   { href: "/ats-checker", label: "AI ATS Check" },
-  { href: "/architecture", label: "Architecture" },
   { href: "/pricing", label: "Pricing" },
 ];
 

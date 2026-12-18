@@ -1,9 +1,10 @@
-import { readFileSync } from "node:fs";
+import { test } from "./session";
+import { readFileSync, readdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 test.describe("Resumix Core E2E Flows", () => {
-  test("1. Guest flow: templates -> editor -> template switch -> vector PDF export", async ({
+  test("1. Local draft flow: templates -> editor -> template switch -> vector PDF export", async ({
     page,
   }) => {
     const pageErrors: string[] = [];
@@ -14,7 +15,7 @@ test.describe("Resumix Core E2E Flows", () => {
       page.getByRole("heading", { name: "Choose Your Resume Template" })
     ).toBeVisible();
 
-    // Hover first template card and select it to enter Guest Editor
+    // Hover first template card and select it to enter Local Editor
     const firstUseBtn = page
       .getByRole("button", { name: "Use This Template" })
       .first();
@@ -94,11 +95,12 @@ test.describe("Resumix Core E2E Flows", () => {
     expect(body.error).toContain("%PDF-");
   });
 
-  test("3. Protected /dashboard route redirects unauthenticated users to /sign-in", async ({
+  test("3. Protected /dashboard route redirects unauthenticated users to /login", async ({
     page,
   }) => {
+    await page.context().clearCookies();
     await page.goto("/dashboard");
-    await expect(page).toHaveURL(/\/sign-in/);
+    await expect(page).toHaveURL(/\/login/);
   });
 
   test("4. Unknown public share slug /r/[slug] returns 404 page", async ({
@@ -114,7 +116,7 @@ test.describe("Resumix Core E2E Flows", () => {
     await expect(page.getByRole("link", { name: /Back Home/i })).toBeVisible();
   });
 
-  test("5. Mobile (360px) smoke test across core guest routes", async ({
+  test("5. Mobile (360px) smoke test across core signed-in routes", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 800 });
@@ -123,7 +125,6 @@ test.describe("Resumix Core E2E Flows", () => {
 
     const routes = [
       "/",
-      "/architecture",
       "/templates",
       "/ats-checker",
       "/editor-preview",
@@ -330,7 +331,6 @@ test.describe("Resumix Core E2E Flows", () => {
   }) => {
     const routes = [
       "/",
-      "/architecture",
       "/templates",
       "/ats-checker",
       "/editor-preview",
@@ -378,10 +378,12 @@ test.describe("Resumix Core E2E Flows", () => {
     const sitemapRes = await request.get("/sitemap.xml");
     expect(sitemapRes.status()).toBe(200);
     const sitemapText = await sitemapRes.text();
-    expect(sitemapText).toContain("/architecture");
-    expect(sitemapText).toContain("/templates");
-    expect(sitemapText).toContain("/ats-checker");
-    expect(sitemapText).toContain("/onboarding");
+    expect((await request.get("/architecture")).status()).toBe(404);
+    expect(sitemapText).toContain("<loc>");
+    expect(sitemapText).not.toContain("/architecture");
+    expect(sitemapText).not.toContain("/templates");
+    expect(sitemapText).not.toContain("/ats-checker");
+    expect(sitemapText).not.toContain("/onboarding");
 
     // 3. Verify root /opengraph-image returns a valid PNG
     const rootOgRes = await request.get("/opengraph-image");
@@ -394,7 +396,7 @@ test.describe("Resumix Core E2E Flows", () => {
 
     // 4. Verify /r/[slug]/opengraph-image compiled handler returns a safe fallback PNG for unknown/private slug
     const appPathsManifest = JSON.parse(
-      readFileSync(".next/server/app-paths-manifest.json", "utf8")
+      readFileSync(`.next/${readdirSync(".next").find(name => name.startsWith("browser-"))}/.next/server/app-paths-manifest.json`, "utf8")
     ) as Record<string, string>;
     const shareOgRouteKey = Object.keys(appPathsManifest).find((k) =>
       k.startsWith("/(public)/r/[slug]/opengraph-image")
@@ -420,7 +422,6 @@ test.describe("Resumix Core E2E Flows", () => {
     const seenTitles = new Set<string>();
     for (const route of [
       "/",
-      "/architecture",
       "/templates",
       "/ats-checker",
       "/onboarding",

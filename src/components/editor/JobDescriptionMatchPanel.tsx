@@ -302,9 +302,13 @@ export function JobDescriptionMatchPanel({
 
         <CardContent className="space-y-4 pt-4">
           <Textarea
+            id="editor-jd-input"
             label="Target job description"
             data-native-undo="true"
-            rows={5}
+            rows={12}
+            showCount
+            maxCount={50_000} maxLength={50_000}
+            className="h-60 max-h-72 sm:h-72"
             value={jobDescription}
             onChange={(e) => onJobDescriptionChange(e.target.value)}
             placeholder="Paste the target job posting here to compare keywords and score ATS alignment..."
@@ -470,7 +474,7 @@ export function JobDescriptionMatchPanel({
                     className="border-accent-ink/30 bg-accent-tint text-accent-ink"
                   >
                     <Sparkles className="h-3 w-3" aria-hidden="true" />
-                    Sign in to rewrite
+                    Sync to rewrite
                   </Button>
                 </GuestActionGate>
               </>
@@ -566,7 +570,7 @@ export function JobDescriptionMatchPanel({
               <div className="rounded-md border border-dashed border-hairline bg-canvas p-3.5 text-xs leading-relaxed text-ink-muted">
                 No rewrite generated yet. Click{" "}
                 <span className="font-semibold text-ink">
-                  {mode === "cloud" ? "Stream rewrite" : "Sign in to rewrite"}
+                  {mode === "cloud" ? "Stream rewrite" : "Sync to rewrite"}
                 </span>{" "}
                 to stream a grounded XYZ rewrite (uses <code>[add metric]</code>{" "}
                 instead of inventing numbers).

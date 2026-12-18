@@ -1,5 +1,6 @@
 "use client";
 
+import { SessionGuard } from "./SessionGuard";
 import { createContext, useContext, type ReactNode } from "react";
 import { ThemeProvider } from "next-themes";
 import { MotionProvider } from "@/components/motion/MotionProvider";
@@ -28,7 +29,7 @@ export function AppProviders({ children, clerkMounted }: AppProvidersProps) {
       >
         <MotionProvider>
           <TooltipProvider delayDuration={200}>
-            {children}
+            {clerkMounted ? <SessionGuard>{children}</SessionGuard> : children}
             <Toaster position="bottom-right" richColors />
           </TooltipProvider>
         </MotionProvider>

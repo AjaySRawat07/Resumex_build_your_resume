@@ -1,4 +1,5 @@
 import type { ResumeData } from "@/types/resume";
+import { authenticatedFetch } from "@/lib/access";
 
 export type AiStreamPayload =
   | {
@@ -37,7 +38,7 @@ export async function streamAiText(
   let accumulated = "";
 
   try {
-    const response = await fetch("/api/ai/stream", {
+    const response = await authenticatedFetch("/api/ai/stream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),

@@ -24,7 +24,7 @@ const importGuestDraftInputSchema = z.object({
   templateId: z.string().min(1),
   themeConfig: themeConfigInputSchema,
   targetRole: z.string().optional().default(""),
-  jobDescription: z.string().optional().default(""),
+  jobDescription: z.string().max(50_000).optional().default(""),
   resumeData: resumeDataInputSchema,
 });
 
@@ -34,7 +34,7 @@ const updateResumePatchSchema = z.object({
   themeConfig: themeConfigInputSchema.optional(),
   targetRole: z.string().optional(),
   companyName: z.string().optional(),
-  jobDescription: z.string().optional(),
+  jobDescription: z.string().max(50_000).optional(),
   atsScore: z.number().int().min(0).max(100).nullable().optional(),
   atsFeedback: strictAtsFeedbackSchema.nullable().optional(),
   content: resumeDataInputSchema.optional(),
@@ -43,14 +43,14 @@ const updateResumePatchSchema = z.object({
 const createVariantInputSchema = z.object({
   companyName: z.string().min(1).max(120),
   targetRole: z.string().min(1).max(120),
-  jobDescription: z.string().optional().default(""),
+  jobDescription: z.string().max(50_000).optional().default(""),
 });
 
 const createFromParsedInputSchema = z.object({
   title: z.string().min(1).max(160).optional(),
   templateId: z.string().min(1).default("white-minimalist-timeline"),
   accentColor: z.string().min(1).default("#334155"),
-  jobDescription: z.string().optional().default(""),
+  jobDescription: z.string().max(50_000).optional().default(""),
   atsScore: z.number().int().min(0).max(100).optional(),
   atsFeedback: strictAtsFeedbackSchema.optional(),
   resumeData: resumeDataInputSchema,
@@ -553,7 +553,7 @@ export async function deleteResumeAction(
 }
 
 /**
- * Strictly public read helper for `/r/[slug]`.
+ * Authenticated read helper for `/r/[slug]`.
  * Only returns resumes where `isPublic: true` and explicitly strips private fields
  * (`userId`, `jobDescription`, `atsFeedback`, `atsScore`).
  */
@@ -561,6 +561,7 @@ export async function getPublicResumeBySlugAction(
   slug: string
 ): Promise<PublicResumeRecord | null> {
   try {
+    if (!(await auth()).userId) return null;
     const cleanSlug = slug.trim();
     if (!cleanSlug) return null;
 

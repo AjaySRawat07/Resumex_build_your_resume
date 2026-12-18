@@ -420,8 +420,12 @@ export default function OnboardingPage() {
                       {showJdInput && (
                         <div className="mt-3">
                           <Textarea
+                            id="onboarding-jd-input"
                             label="Target job description"
-                            rows={4}
+                            rows={8}
+                            showCount
+                            maxCount={50_000} maxLength={50_000}
+                            className="h-44 max-h-52 sm:h-52"
                             value={jobDescription}
                             onChange={(e) => setJobDescription(e.target.value)}
                             placeholder="Paste requirements here to keep them ready inside the editor..."
@@ -446,7 +450,7 @@ export default function OnboardingPage() {
             onClick={() =>
               toast.info("Need help?", {
                 description:
-                  "Your onboarding answers stay in localStorage — no sign-up required.",
+                  "Your onboarding answers stay in localStorage.",
               })
             }
             className="cursor-pointer text-xs font-medium text-ink-muted underline underline-offset-4 hover:text-ink"

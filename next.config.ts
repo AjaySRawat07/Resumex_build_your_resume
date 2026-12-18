@@ -1,5 +1,14 @@
+import { PHASE_PRODUCTION_SERVER } from "next/constants";
+import { validateProductionEnv } from "./src/server/env";
 import type { NextConfig } from "next";
 
+import { parsePublishableKey } from "@clerk/shared/keys";
+
+const clerkHost = parsePublishableKey(
+  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+)?.frontendApi;
+const clerkOrigin =
+  clerkHost && /^[a-z0-9.-]+$/i.test(clerkHost) ? "https://" + clerkHost : "";
 const cspDirectives = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://*.clerk.accounts.dev https://*.clerk.com https://challenges.cloudflare.com",
@@ -13,7 +22,13 @@ const cspDirectives = [
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
-].join("; ");
+]
+  .map((rule) =>
+    /^(script|frame|connect)-src/.test(rule) && clerkOrigin
+      ? rule + " " + clerkOrigin
+      : rule
+  )
+  .join("; ");
 
 const securityHeaders = [
   {
@@ -34,6 +49,17 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  async redirects() {
+    return [
+      {
+        source: "/sign-in/:path*",
+        destination: "/login/:path*",
+        permanent: false,
+      },
+    ];
+  },
+  serverExternalPackages: ["pdfjs-dist"],
   async headers() {
     return [
       {
@@ -44,4 +70,7 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default function config(phase: string) {
+  if (phase === PHASE_PRODUCTION_SERVER) validateProductionEnv(process.env);
+  return nextConfig;
+}

@@ -1,4 +1,5 @@
 "use client";
+import { authenticatedFetch } from "@/lib/access";
 
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -68,12 +69,16 @@ export default function AtsCheckerPage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [isSignedIn, setIsSignedIn] = useState(false);
+  const [inputMode, setInputMode] = useState<"pdf" | "text">("pdf");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [resumeText, setResumeText] = useState<string>("");
   const [jobDescription, setJobDescription] = useState<string>("");
   const [isDragging, setIsDragging] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [isOpeningEditor, setIsOpeningEditor] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
+  const [scanErrorCode, setScanErrorCode] = useState<string | null>(null);
+  const [scanWarning, setScanWarning] = useState<string | null>(null);
 
   const [report, setReport] = useState<AtsReportState | null>(null);
   const [parsedResume, setParsedResume] = useState<ResumeData | null>(null);
@@ -87,21 +92,34 @@ export default function AtsCheckerPage() {
   const acceptPdfFile = (file: File | undefined | null) => {
     if (!file) return;
     setScanError(null);
+    setScanErrorCode(null);
+    setScanWarning(null);
 
-    if (file.type !== "application/pdf") {
+    if (
+      file.type !== "application/pdf" &&
+      !file.name.toLowerCase().endsWith(".pdf")
+    ) {
       const msg = "Only standard PDF (.pdf) files are accepted.";
       setScanError(msg);
+      setScanErrorCode("PDF_CORRUPT");
       toast.error("Invalid file format", { description: msg });
       return;
     }
 
-    if (file.size <= 0 || file.size > MAX_FILE_BYTES) {
+    if (!file.size) {
+      setScanError("The PDF is empty. Choose another file or paste your resume.");
+      setScanErrorCode("PDF_CORRUPT");
+      return;
+    }
+    if (file.size > MAX_FILE_BYTES) {
       const msg = "Please upload a PDF smaller than 5 MB.";
       setScanError(msg);
+      setScanErrorCode("PDF_TOO_LARGE");
       toast.error("File too large", { description: msg });
       return;
     }
 
+    setInputMode("pdf");
     setSelectedFile(file);
   };
 
@@ -135,54 +153,77 @@ export default function AtsCheckerPage() {
     setSelectedFile(null);
     setParsedResume(null);
     setScanError(null);
+    setScanErrorCode(null);
+    setScanWarning(null);
     setReport(null);
   };
 
   const handleScanResume = async () => {
-    if (!selectedFile) {
+    if (inputMode === "pdf" && !selectedFile) {
       fileInputRef.current?.click();
       return;
     }
 
+    if (inputMode === "text" && resumeText.trim().length < 40) {
+      const msg =
+        "Paste at least 40 characters of resume text so we can analyze your experience and skills.";
+      setScanError(msg);
+      setScanErrorCode("RESUME_TOO_SHORT");
+      toast.error("Resume text too short", { description: msg });
+      return;
+    }
+
     setIsScanning(true);
+    setReport(null);
+    setParsedResume(null);
     setScanError(null);
+    setScanErrorCode(null);
+    setScanWarning(null);
 
     try {
       const formData = new FormData();
-      formData.append("file", selectedFile);
-      formData.append("jobDescription", jobDescription.trim());
+      if (inputMode === "pdf" && selectedFile) {
+        formData.append("file", selectedFile);
+      } else {
+        formData.append("resumeText", resumeText);
+      }
+      formData.append("jobDescription", jobDescription);
 
-      const response = await fetch("/api/ai/parse-resume", {
+      const response = await authenticatedFetch("/api/ai/parse-resume", {
         method: "POST",
         body: formData,
       });
 
       const payload = (await response.json()) as {
         error?: string;
+        code?: string;
+        warning?: string;
         parsedResume?: ResumeData;
         atsReport?: Omit<AtsReportState, "isLiveScan">;
       };
 
-      if (!response.ok || !payload.parsedResume || !payload.atsReport) {
+      if (!response.ok || !payload.atsReport) {
         const errMsg =
           payload.error ||
-          "Could not analyze this PDF. Ensure it is a text-based PDF and try again.";
+          "Unable to complete ATS analysis right now. Please try again.";
         setScanError(errMsg);
+        setScanErrorCode(payload.code ?? null);
         toast.error("ATS scan failed", { description: errMsg });
         return;
       }
 
-      setParsedResume(payload.parsedResume);
+      setParsedResume(payload.parsedResume ?? null);
+      setScanWarning(payload.warning ?? null);
       setReport({
         ...payload.atsReport,
         isLiveScan: true,
       });
 
-      toast.success("Instant AI ATS report ready", {
+      toast.success("Instant ATS report ready", {
         description: `Overall match: ${payload.atsReport.overallScore}/100`,
       });
     } catch {
-      const msg = "Network error while scanning PDF. Try again.";
+      const msg = "Network error while analyzing your resume. Try again.";
       setScanError(msg);
       toast.error("Scan failed", { description: msg });
     } finally {
@@ -256,20 +297,21 @@ export default function AtsCheckerPage() {
       <main className="mx-auto max-w-6xl px-4 pb-16 pt-10 sm:px-6 lg:px-8">
         <header className="mx-auto max-w-2xl text-center">
           <p className="font-mono text-xs font-medium text-signal">
-            Free PDF parser · Server-validated · Zero sign-up required
+            PDF &amp; text ATS analyzer · Server-validated · Hybrid scoring
           </p>
           <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-ink sm:text-5xl">
             Optimise your resume for ATS instantly.
           </h1>
           <p className="mt-3 text-base leading-relaxed text-ink-muted">
-            Upload a text-based PDF and optional job description to inspect
-            keyword gaps, formatting health, and quantified impact.
+            Upload a text-based PDF or paste your resume text alongside a job
+            description to inspect keyword gaps, formatting health, and
+            quantified impact.
           </p>
         </header>
 
         <div className="mt-10 grid gap-6 lg:grid-cols-2 lg:items-start">
           {/* Card 01: Upload & Target Job */}
-          <Card elevation="1" className="p-6">
+          <Card elevation="1" className="min-w-0 p-6">
             <div className="flex items-center justify-between border-b border-hairline pb-3.5">
               <h2 className="font-display text-xl font-semibold tracking-tight text-ink">
                 Upload &amp; target job
@@ -290,88 +332,178 @@ export default function AtsCheckerPage() {
               />
 
               <div
-                role="button"
-                tabIndex={0}
-                onClick={() => fileInputRef.current?.click()}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    fileInputRef.current?.click();
-                  }
-                }}
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-                className={cn(
-                  "cursor-pointer rounded-md border-2 border-dashed p-5 transition-colors",
-                  isDragging
-                    ? "border-accent-ink bg-accent-tint"
-                    : selectedFile
-                      ? "border-signal/40 bg-signal-tint"
-                      : "border-hairline bg-canvas hover:border-accent-ink/60"
-                )}
+                role="group"
+                aria-label="Resume input source"
+                className="mb-4 grid grid-cols-2 gap-1.5 rounded-md border border-hairline bg-canvas p-1"
               >
-                {selectedFile ? (
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-hairline bg-surface text-accent-ink">
-                        <FileText className="h-5 w-5" aria-hidden="true" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-ink">
-                          Resume PDF attached
-                        </p>
-                        <p className="flex items-center gap-1.5 truncate text-xs text-ink-muted">
-                          <span className="truncate font-medium text-ink">
-                            {selectedFile.name}
-                          </span>
-                          <span className="shrink-0 font-mono font-semibold text-signal">
-                            ({(selectedFile.size / 1024).toFixed(0)} KB)
-                          </span>
-                          <CheckCircle2
-                            className="h-3.5 w-3.5 shrink-0 text-signal"
-                            aria-hidden="true"
-                          />
-                        </p>
-                      </div>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label="Remove PDF"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleClearFile();
-                      }}
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="flex flex-col items-center justify-center py-2 text-center">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-md border border-hairline bg-surface text-accent-ink">
-                      <Upload className="h-4 w-4" aria-hidden="true" />
-                    </div>
-                    <p className="mt-2.5 text-sm font-semibold text-ink">
-                      Upload PDF drag-and-drop zone
-                    </p>
-                    <p className="mt-0.5 text-xs text-ink-muted">
-                      Click or drop any text-based PDF resume (max 5 MB)
-                    </p>
-                  </div>
-                )}
+                <button
+                  type="button"
+                  aria-pressed={inputMode === "pdf"}
+                  onClick={() => {
+                    setInputMode("pdf");
+                    setScanError(null);
+                    setScanErrorCode(null);
+                  }}
+                  className={cn(
+                    "cursor-pointer rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors",
+                    inputMode === "pdf"
+                      ? "bg-surface text-ink shadow-e0"
+                      : "text-ink-muted hover:text-ink"
+                  )}
+                >
+                  Upload PDF
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={inputMode === "text"}
+                  onClick={() => {
+                    setInputMode("text");
+                    setScanError(null);
+                    setScanErrorCode(null);
+                  }}
+                  className={cn(
+                    "cursor-pointer rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors",
+                    inputMode === "text"
+                      ? "bg-surface text-ink shadow-e0"
+                      : "text-ink-muted hover:text-ink"
+                  )}
+                >
+                  Paste resume text
+                </button>
               </div>
+
+              {inputMode === "pdf" ? (
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => fileInputRef.current?.click()}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      fileInputRef.current?.click();
+                    }
+                  }}
+                  onDragOver={handleDragOver}
+                  onDragLeave={handleDragLeave}
+                  onDrop={handleDrop}
+                  className={cn(
+                    "cursor-pointer rounded-md border-2 border-dashed p-5 transition-colors",
+                    isDragging
+                      ? "border-accent-ink bg-accent-tint"
+                      : selectedFile
+                        ? "border-signal/40 bg-signal-tint"
+                        : "border-hairline bg-canvas hover:border-accent-ink/60"
+                  )}
+                >
+                  {selectedFile ? (
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-hairline bg-surface text-accent-ink">
+                          <FileText className="h-5 w-5" aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-ink">
+                            Resume PDF attached
+                          </p>
+                          <p className="flex items-center gap-1.5 truncate text-xs text-ink-muted">
+                            <span className="truncate font-medium text-ink">
+                              {selectedFile.name}
+                            </span>
+                            <span className="shrink-0 font-mono font-semibold text-signal">
+                              ({(selectedFile.size / 1024).toFixed(0)} KB)
+                            </span>
+                            <CheckCircle2
+                              className="h-3.5 w-3.5 shrink-0 text-signal"
+                              aria-hidden="true"
+                            />
+                          </p>
+                        </div>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label="Remove PDF"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleClearFile();
+                        }}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center py-2 text-center">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-md border border-hairline bg-surface text-accent-ink">
+                        <Upload className="h-4 w-4" aria-hidden="true" />
+                      </div>
+                      <p className="mt-2.5 text-sm font-semibold text-ink">
+                        Upload PDF drag-and-drop zone
+                      </p>
+                      <p className="mt-0.5 text-xs text-ink-muted">
+                        Click or drop any text-based PDF resume (max 5 MB)
+                      </p>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <Textarea
+                  id="ats-resume-text-input"
+                  label="Paste resume text"
+                  hint="Paste plain text from your resume (summary, experience bullets, skills, and education)."
+                  rows={12}
+                  showCount
+                  maxCount={50_000}
+                  maxLength={50_000}
+                  className="h-60 max-h-72 sm:h-72"
+                  value={resumeText}
+                  onChange={(e) => setResumeText(e.target.value)}
+                  placeholder="Paste your full resume text here..."
+                />
+              )}
 
               {scanError && (
                 <div
                   role="alert"
-                  className="mt-3 flex items-start gap-2 rounded-md border border-danger/25 bg-danger-tint px-3 py-2 text-xs text-danger"
+                  className="mt-3 space-y-2 rounded-md border border-danger/25 bg-danger-tint px-3 py-2 text-xs text-danger"
+                >
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>{scanError}</span>
+                  </div>
+                  {(scanErrorCode === "PDF_NO_TEXT" ||
+                    scanErrorCode === "PDF_ENCRYPTED" ||
+                    scanErrorCode === "PDF_CORRUPT") &&
+                    inputMode === "pdf" && (
+                      <div className="pl-5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setInputMode("text");
+                            setScanError(null);
+                            setScanErrorCode(null);
+                          }}
+                          className="cursor-pointer font-semibold text-ink underline underline-offset-2 hover:text-accent-ink"
+                        >
+                          Paste your resume text instead →
+                        </button>
+                      </div>
+                    )}
+                </div>
+              )}
+
+              {scanWarning && (
+                <div
+                  role="status"
+                  className="mt-3 flex items-start gap-2 rounded-md border border-warn/30 bg-warn-tint px-3 py-2 text-xs text-ink"
                 >
                   <AlertTriangle
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn"
                     aria-hidden="true"
                   />
-                  <span>{scanError}</span>
+                  <span>{scanWarning}</span>
                 </div>
               )}
 
@@ -379,8 +511,12 @@ export default function AtsCheckerPage() {
                 <Textarea
                   id="ats-jd-input"
                   label="Paste target job description"
-                  hint="Optional — adding a posting scores keyword overlap against the exact role."
-                  rows={6}
+                  hint="Optional. Enter at least 20 characters for a job-specific score."
+                  rows={12}
+                  showCount
+                  maxCount={50_000}
+                  maxLength={50_000}
+                  className="h-60 max-h-72 sm:h-72"
                   value={jobDescription}
                   onChange={(e) => setJobDescription(e.target.value)}
                   placeholder="Paste the job requirements, stack keywords, or role responsibilities..."
@@ -396,33 +532,39 @@ export default function AtsCheckerPage() {
                   className="flex-1"
                 >
                   {!isScanning &&
-                    (selectedFile ? (
+                    (inputMode === "text" || selectedFile ? (
                       <Sparkles className="h-4 w-4" aria-hidden="true" />
                     ) : (
                       <Upload className="h-4 w-4" aria-hidden="true" />
                     ))}
                   {isScanning
-                    ? "Scanning PDF..."
-                    : selectedFile
+                    ? "Analyzing resume..."
+                    : inputMode === "text" || selectedFile
                       ? "Scan resume"
                       : "Choose PDF & scan"}
                 </Button>
 
-                <Button
-                  variant="outline"
-                  size="lg"
-                  disabled={isScanning}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Upload className="h-4 w-4" aria-hidden="true" />
-                  {selectedFile ? "Replace PDF" : "Browse PDF"}
-                </Button>
+                {inputMode === "pdf" && (
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    disabled={isScanning}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Upload className="h-4 w-4" aria-hidden="true" />
+                    {selectedFile ? "Replace PDF" : "Browse PDF"}
+                  </Button>
+                )}
               </div>
+
+              <p className="mt-3 text-[11px] leading-relaxed text-ink-muted">
+                Google Gemini processes resume and job description text for AI feedback.
+              </p>
             </CardContent>
           </Card>
 
           {/* Card 02: Instant AI ATS Report */}
-          <Card elevation="1" className="p-6">
+          <Card elevation="1" className="min-w-0 p-6">
             <div className="flex items-center justify-between border-b border-hairline pb-3.5">
               <div className="flex items-center gap-2">
                 <h2 className="font-display text-xl font-semibold tracking-tight text-ink">
@@ -578,6 +720,7 @@ export default function AtsCheckerPage() {
                     <Button
                       variant="default"
                       size="lg"
+                      disabled={report.isLiveScan && !parsedResume}
                       loading={isOpeningEditor}
                       onClick={handleAutoFixInEditor}
                       className="w-full"

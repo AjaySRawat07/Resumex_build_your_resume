@@ -19,12 +19,12 @@ const PRICING_TIERS = [
     price: "$0",
     cadence: "forever",
     description:
-      "Build your master resume and check ATS compatibility with zero login required.",
+      "Build your master resume and check ATS compatibility.",
     ctaLabel: "Try free sandbox",
     ctaHref: "/onboarding",
     featured: false,
     features: [
-      "1 master resume + public share link",
+      "1 master resume + share link for signed-in readers",
       "Free AI ATS resume checker",
       "20 ATS-verified A4 templates",
       "Selectable vector PDF export",

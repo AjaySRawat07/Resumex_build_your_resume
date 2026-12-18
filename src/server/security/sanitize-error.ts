@@ -1,16 +1,52 @@
 import "server-only";
 
-/**
- * Strips raw stack traces, database error codes, SQL fragments, and environment
- * names so client UI & API JSON responses only show safe, actionable copy.
- */
+export function logFailure(
+  stage: string,
+  code: string,
+  message: string,
+  requestId: string,
+  cause?: unknown
+) {
+  // Provider messages, validation issues and database errors can contain input or credentials.
+  const status =
+    cause && typeof cause === "object" && "status" in cause
+      ? cause.status
+      : undefined;
+  console.error(
+    JSON.stringify({
+      stage,
+      code,
+      message,
+      requestId,
+      status: typeof status === "number" ? status : undefined,
+      kind:
+        cause instanceof SyntaxError
+          ? "SyntaxError"
+          : cause instanceof Error &&
+              [
+                "AbortError",
+                "TimeoutError",
+                "ZodError",
+                "ApiError",
+                "TypeError",
+              ].includes(cause.name)
+            ? cause.name
+            : undefined,
+    })
+  );
+}
+
 export function sanitizeServerError(
   error: unknown,
   fallbackMessage = "Something went wrong. Please try again."
-): string {
-  if (error instanceof Error) {
-    // Log high-level message on the server without propagating raw internals
-    console.error("[Resumix Server Error]:", error.message);
-  }
+) {
+  if (error instanceof Error)
+    logFailure(
+      "server",
+      "REQUEST_FAILED",
+      fallbackMessage,
+      crypto.randomUUID(),
+      error
+    );
   return fallbackMessage;
 }

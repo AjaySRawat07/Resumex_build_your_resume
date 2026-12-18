@@ -174,7 +174,7 @@ export async function analyzeAtsMatchAction(input: {
         .string()
         .trim()
         .min(10, "Paste a longer job description (at least 10 characters).")
-        .max(10_000, "Job description must be under 10,000 characters."),
+        .max(50_000, "Job description must be at most 50,000 characters."),
     })
     .safeParse(input);
 
@@ -268,7 +268,7 @@ export async function enhanceBulletAction(input: {
         .min(4, "Provide a bullet point to enhance.")
         .max(1000, "Bullet point must be under 1,000 characters."),
       role: z.string().trim().min(1).max(160),
-      jobDescription: z.string().max(10_000).optional(),
+      jobDescription: z.string().max(50_000).optional(),
     })
     .safeParse(input);
 
@@ -331,7 +331,7 @@ export async function generateSummaryAction(input: {
     .object({
       resumeData: resumeDataInputSchema,
       targetRole: z.string().trim().min(1).max(160),
-      jobDescription: z.string().max(10_000).optional(),
+      jobDescription: z.string().max(50_000).optional(),
     })
     .safeParse(input);
 
@@ -384,7 +384,7 @@ export async function suggestSkillsAction(input: {
     .object({
       resumeData: resumeDataInputSchema,
       targetRole: z.string().trim().min(1).max(160),
-      jobDescription: z.string().max(10_000).optional(),
+      jobDescription: z.string().max(50_000).optional(),
     })
     .safeParse(input);
 
@@ -523,7 +523,7 @@ export async function askQuantifyQuestionsAction(input: {
     .object({
       bullet: z.string().trim().min(4).max(1000),
       role: z.string().trim().min(1).max(160),
-      jobDescription: z.string().max(10_000).optional(),
+      jobDescription: z.string().max(50_000).optional(),
     })
     .safeParse(input);
 
@@ -592,7 +592,7 @@ export async function writeQuantifiedBulletAction(input: {
         )
         .min(1)
         .max(4),
-      jobDescription: z.string().max(10_000).optional(),
+      jobDescription: z.string().max(50_000).optional(),
     })
     .safeParse(input);
 

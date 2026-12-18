@@ -1,5 +1,6 @@
 "use client";
 
+import { SocialReview } from "@/components/shared/SocialReview";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Show, SignInButton, UserButton } from "@clerk/nextjs";
@@ -66,7 +67,7 @@ export function Navbar() {
         </Link>
 
         <div className="flex items-center gap-6">
-          <nav aria-label="Primary" className="hidden items-center gap-7 md:flex">
+          <nav aria-label="Primary" className="hidden items-center gap-5 lg:flex">
             {PUBLIC_NAV_LINKS.map((item) => {
               const isActive = pathname?.startsWith(item.href);
               return (
@@ -85,6 +86,7 @@ export function Navbar() {
                 </Link>
               );
             })}
+            <SocialReview navigation />
           </nav>
 
           <div className="hidden items-center gap-2.5 sm:flex">
@@ -117,7 +119,7 @@ export function Navbar() {
               </>
             ) : (
               <Button asChild variant="outline" size="sm">
-                <Link href="/sign-in">Sign in</Link>
+                <Link href="/login">Sign in</Link>
               </Button>
             )}
 
@@ -125,7 +127,7 @@ export function Navbar() {
           </div>
 
           {/* Mobile Menu */}
-          <div className="flex items-center gap-2 md:hidden">
+          <div className="flex items-center gap-2 lg:hidden">
             <div className="sm:hidden">
               <ThemeToggle />
             </div>
@@ -149,6 +151,7 @@ export function Navbar() {
                   </SheetTitle>
                 </SheetHeader>
                 <div className="flex flex-col gap-1.5 px-5 py-2">
+                  <SocialReview navigation />
                   {PUBLIC_NAV_LINKS.map((item) => (
                     <Link
                       key={item.href}
@@ -202,7 +205,7 @@ export function Navbar() {
                     </>
                   ) : (
                     <Button asChild variant="outline" className="w-full">
-                      <Link href="/sign-in">Sign in</Link>
+                      <Link href="/login">Sign in</Link>
                     </Button>
                   )}
                 </div>

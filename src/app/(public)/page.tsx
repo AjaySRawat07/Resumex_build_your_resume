@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 export const metadata: Metadata = buildResumixMetadata({
   title: "Resumix — Build an ATS-Ready Resume in Minutes",
   description:
-    "Create ATS-optimized resumes without signing up. Tailor job-specific variants with hybrid deterministic + Gemini Flash AI scoring, switch between 20 templates, and export crisp vector PDFs.",
+    "Create ATS-optimized resumes. Tailor job-specific variants with hybrid deterministic + Gemini Flash AI scoring, switch between 20 templates, and export crisp vector PDFs.",
   path: "/",
 });
 
@@ -33,10 +33,10 @@ const CAPABILITY_LEDGER = [
       "Generated cleanly with @react-pdf/renderer so parsers read every word.",
   },
   {
-    metric: "0s",
-    label: "Zero-login guest sandbox",
+    metric: "A4",
+    label: "Local draft preview",
     detail:
-      "Draft locally in localStorage; sign in only for cloud sync or Gemini AI.",
+      "Sign in to edit, export, and sync your resume.",
   },
   {
     metric: "AI",
@@ -67,7 +67,7 @@ export default function HomePage() {
       "Hybrid deterministic and Gemini Flash AI ATS scoring",
       "ATS X-Ray real PDF text-extraction inspection",
       "Fit to One Page real PDF page-count tuner",
-      "Selectable vector PDF export and public recruiter share links",
+      "Selectable vector PDF export and sign-in required for shared resumes",
     ],
     author: {
       "@type": "Person",
@@ -181,7 +181,7 @@ export default function HomePage() {
               <p className="text-sm leading-relaxed opacity-85">
                 Download machine-selectable A4 PDFs straight from the browser, or
                 flip a single toggle to publish a distraction-free recruiter link
-                with zero private notes exposed.
+                for signed-in readers without exposing private notes.
               </p>
             </div>
 
@@ -318,22 +318,15 @@ export default function HomePage() {
               Start writing in ten seconds.
             </h2>
             <p className="text-sm text-ink-muted">
-              No account needed to edit or export a vector PDF. Sign in only
-              when you want cloud variants or Gemini AI analysis.
+              Sign in to edit your resume and export a vector PDF.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Button asChild size="lg" variant="default">
-              <Link href="/editor-preview">Open guest editor</Link>
+              <Link href="/editor-preview">Open editor</Link>
             </Button>
             <Button asChild size="lg" variant="outline">
               <Link href="/templates">Explore templates</Link>
-            </Button>
-            <Button asChild size="lg" variant="ghost">
-              <Link href="/architecture">
-                Architecture &amp; evals
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
             </Button>
           </div>
         </div>

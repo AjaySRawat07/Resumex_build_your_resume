@@ -9,7 +9,7 @@ export default function GuestEditorPreviewPage() {
   return (
     <ResumeEditorWorkspace
       mode="guest"
-      initialTitle={`${seed.personalInfo.role} — Guest Draft`}
+      initialTitle={`${seed.personalInfo.role} — Local Draft`}
       initialTemplateId="white-minimalist-timeline"
       initialAccentColor="#334155"
       initialTargetRole={seed.personalInfo.role}

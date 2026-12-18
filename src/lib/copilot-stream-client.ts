@@ -1,4 +1,5 @@
 import type { CopilotOperation } from "@/lib/copilot-ops";
+import { authenticatedFetch } from "@/lib/access";
 import type { CopilotHistoryTurn } from "@/server/ai/copilot-prompts";
 import type { ResumeData, ResumeDesignConfig } from "@/types/resume";
 
@@ -40,7 +41,7 @@ export async function streamCopilotResponse(
   let rejectedCount = 0;
 
   try {
-    const response = await fetch("/api/ai/copilot", {
+    const response = await authenticatedFetch("/api/ai/copilot", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),

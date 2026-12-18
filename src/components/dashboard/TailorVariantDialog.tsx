@@ -103,8 +103,12 @@ export function TailorVariantDialog({
           />
 
           <Textarea
+            id="tailor-jd-input"
             label="Job description"
-            rows={5}
+            rows={8}
+            showCount
+            maxCount={50_000} maxLength={50_000}
+            className="h-44 max-h-52 sm:h-52"
             value={jobDescription}
             onChange={(e) => setJobDescription(e.target.value)}
             placeholder="Paste the job posting text so Gemini can compare keywords and rewrite weak bullets..."

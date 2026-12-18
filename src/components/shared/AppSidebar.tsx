@@ -1,5 +1,6 @@
 "use client";
 
+import { SocialReview } from "@/components/shared/SocialReview";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Show, UserButton } from "@clerk/nextjs";
@@ -82,6 +83,7 @@ export function AppSidebar() {
             </Link>
           );
         })}
+        <SocialReview navigation />
       </nav>
 
       <div className="space-y-2 border-t border-hairline p-3">

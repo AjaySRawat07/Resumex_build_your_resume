@@ -510,7 +510,7 @@ export function ResumeEditorWorkspace({
       setHistory(
         resetHistory({
           title: snap.targetRole
-            ? `${snap.targetRole} — Guest Draft`
+            ? `${snap.targetRole} — Local Draft`
             : initialTitle,
           templateId: snap.templateId,
           accentColor: snap.accentColor,

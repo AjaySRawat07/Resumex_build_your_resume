@@ -31,7 +31,7 @@ const copilotRequestSchema = z.object({
   command: z.string().trim().min(2).max(500),
   resumeData: resumeDataInputSchema,
   designConfig: resumeDesignConfigSchema,
-  jobDescription: z.string().max(10_000).optional(),
+  jobDescription: z.string().max(50_000).optional(),
   turnCount: z.number().int().min(0).max(MAX_COPILOT_TURNS),
   history: z
     .array(

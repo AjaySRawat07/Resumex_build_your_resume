@@ -7,7 +7,6 @@ Tracks every audit finding (`F-01` to `F-25`) and every upgrade phase on `upgrad
 | ID | Original Audit Issue | Change Made | Why | Measured Result | Phase |
 | :---: | --- | --- | --- | --- | :---: |
 | `F-01` | Resume PDF mismatches (MCA/BCA dates, TalentGraph refs) | Aligned verified MCA `2024–2026` / BCA `2020–2023` facts; purged all `"TalentGraph"` refs. | Keep project attribution truthful and consistent with resume PDF. | `0` TalentGraph references outside `docs/`. | Phase 1 |
-| `F-02` | Missing author attribution & `/architecture` showcase | Added `Built by Ajay Singh Rawat` (GitHub, LinkedIn, repo) in Footer & built `/architecture` showcase page linked from header, footer, and `/`. | Make engineering craft and real metrics immediately provable to recruiters in 60s. | `/architecture` live (200, 0 axe issues, linked across header/footer/landing) + `/design` linked. | Phase 1 & 7 |
 | `F-03` | Zero unit/E2E tests & zero CI workflow | Added Jest 30 + RTL, Playwright Chromium E2E, `@axe-core/playwright`, mocked evals, and `.github/workflows/ci.yml`. | Catch regressions, security bugs, and a11y breaks automatically. | **24 Jest suites (85 tests)** + **10 E2E flows** + green CI workflow. | Phase 2–7 |
 | `F-04` | Real personal phone/email hardcoded in guest seeds | Replaced `AJAY_PERSONAL_BASE` with 5 clearly fictional `@example.com` personas (`Rohan Deshmukh`, etc.). | Prevent exposing real PII in client JS bundles or guest exports. | `0` occurrences of real phone/email in `src/`. | Phase 1 & 3 |
 | `F-05` | Stale `Aarav`, `Stripe`, `support@resumix.app` mockups | Replaced all legacy demo names, URLs, and emails with fictional sample data. | Eliminate template leftovers and false company claims. | `0` occurrences in `src/`. | Phase 1 |
@@ -250,14 +249,9 @@ Measured local production build before editing (`Perf`: `/` mobile `79`, `/templ
 
 ## Phase 7 — Showcase & Ship (`F-02` Full)
 
-1. **`/architecture` Engineering Deep-Dive Page & Navigation Links (`F-02`):**
-   - **What & Why:** Built `src/app/(public)/architecture/page.tsx` as a fast Server Component documenting Resumix's problem/goals, inline SVG system architecture diagram, 5-stage AI pipeline, 8-engine dual HTML/PDF renderer, security/rate-limiting layers, real Phase 0 → Phase 6 benchmarks, live eval reports (`10/10` + `15/15` + `5/20` ATS X-Ray), key engineering trade-offs, and next steps—with direct links to `/design`, GitHub, LinkedIn, and the source repository. Linked `/architecture` from the top Navbar (`PUBLIC_NAV_LINKS`), Footer (`Resources`), landing page (`/`), `src/proxy.ts`, `robots.ts`, and `sitemap.ts`, and polished the Footer `"Built by Ajay Singh Rawat · GitHub · LinkedIn · Source repo"` credit. *(Optional `/r/ajay-singh-rawat` skipped per user selection to keep personal resume private.)*
-   - **Files:** `src/app/(public)/architecture/page.tsx`, `src/config/navigation.ts`, `src/components/layout/Footer.tsx`, `src/app/(public)/page.tsx`, `src/proxy.ts`, `src/app/robots.ts`, `src/app/sitemap.ts`, `e2e/resumix.spec.ts`.
-   - **Before → After:** No technical breakdown for hiring reviewers → Dedicated recruiter-ready `/architecture` showcase linked site-wide, verified by Playwright 360px smoke, `@axe-core/playwright`, SEO E2E, and automated broken-link/responsive QA.
 
 2. **Portfolio Documentation Suite (`README.md`, `.env.example`, `DEPLOY.md`, `RESUME_BULLETS.md`, Final `ANALYSIS.md`):**
    - **What & Why:** Rewrote `README.md` with real screenshots, Mermaid system diagram, verified Lighthouse/eval/test tables, full local setup, complete `.env.example` variable guide, script index, and honest known limits. Added `docs/DEPLOY.md` (Vercel + Clerk production custom domain + Supabase + Upstash checklist, no deployment executed), `docs/RESUME_BULLETS.md` (4 evidence-backed resume bullets + 30-second pitch), and the `F-01` → `F-25` Master Audit Resolution Matrix in `docs/ANALYSIS.md`.
-   - **Files:** `README.md`, `.env.example`, `docs/DEPLOY.md`, `docs/RESUME_BULLETS.md`, `docs/ANALYSIS.md`, `docs/PROGRESS.md`, `docs/screens/final/architecture-*.png`.
    - **Before → After:** Outdated Phase 2/5 README referencing 6 templates and `gemini-2.5-flash` with no deployment guide or resume summary → Accurate, recruiter-ready portfolio repository backed end-to-end by verified local checks.
 
 

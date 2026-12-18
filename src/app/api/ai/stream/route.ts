@@ -25,14 +25,14 @@ const streamRequestSchema = z.discriminatedUnion("feature", [
     feature: z.literal("summary"),
     resumeData: resumeDataInputSchema,
     targetRole: z.string().trim().min(1).max(160),
-    jobDescription: z.string().max(10_000).optional(),
+    jobDescription: z.string().max(50_000).optional(),
   }),
   z.object({
     feature: z.literal("bullet"),
     bullet: z.string().trim().min(4).max(1000),
     role: z.string().trim().min(1).max(160),
     tone: z.enum(["impact", "concise", "leadership"]).default("impact"),
-    jobDescription: z.string().max(10_000).optional(),
+    jobDescription: z.string().max(50_000).optional(),
   }),
   z.object({
     feature: z.literal("cover_letter"),

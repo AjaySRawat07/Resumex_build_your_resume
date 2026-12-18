@@ -1,5 +1,6 @@
 "use client";
 
+import { SocialReview } from "@/components/shared/SocialReview";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Show, UserButton } from "@clerk/nextjs";
@@ -105,7 +106,7 @@ export function DashboardHubClient({
       const result = await togglePublicShareAction(master.id, checked);
       if (!result.ok) {
         setMaster(prevMaster);
-        toast.error("Could not update public link", {
+        toast.error("Could not update shared link", {
           description: result.error,
         });
         return;
@@ -121,16 +122,16 @@ export function DashboardHubClient({
         const shareUrl = `${window.location.origin}/r/${result.slug}`;
         try {
           await navigator.clipboard.writeText(shareUrl);
-          toast.success("Public link copied", {
+          toast.success("Shared link copied", {
             description: `/r/${result.slug} is now live for recruiters.`,
           });
         } catch {
-          toast.success("Public link enabled", {
+          toast.success("Shared link enabled", {
             description: `Share URL: /r/${result.slug}`,
           });
         }
       } else {
-        toast.info("Public link turned off", {
+        toast.info("Shared link turned off", {
           description: "Your resume is now private.",
         });
       }
@@ -335,7 +336,7 @@ export function DashboardHubClient({
                             htmlFor="master-public-share"
                             className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-ink"
                           >
-                            <span>Public link active</span>
+                            <span>Shared link active (sign-in required)</span>
                             <Switch
                               id="master-public-share"
                               checked={master.isPublic}
@@ -533,6 +534,7 @@ export function DashboardHubClient({
               </section>
             </>
           )}
+          <SocialReview />
         </main>
       </div>
 

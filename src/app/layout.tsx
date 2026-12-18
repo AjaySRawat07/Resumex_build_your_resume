@@ -107,7 +107,7 @@ export default function RootLayout({
   return (
     <ClerkProvider
       appearance={clerkAppearance}
-      signInUrl="/sign-in"
+      signInUrl="/login"
       signUpUrl="/sign-up"
       afterSignOutUrl="/"
     >

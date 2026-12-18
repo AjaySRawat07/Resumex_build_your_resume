@@ -90,7 +90,7 @@ export function HeroWorkbenchClient() {
               alike.
             </h1>
             <p className="max-w-md text-base leading-relaxed text-ink-muted">
-              Typeset an ATS-safe A4 resume in the guest sandbox, tailor bullets
+              Typeset an ATS-safe A4 resume in the editor, tailor bullets
               to any job description with Gemini AI, and export selectable
               vector PDFs.
             </p>

@@ -86,14 +86,6 @@ export function Footer() {
             <ul className="space-y-2.5 text-sm">
               <li>
                 <Link
-                  href="/architecture"
-                  className="text-ink-muted transition-colors hover:text-accent-ink"
-                >
-                  Architecture &amp; benchmarks
-                </Link>
-              </li>
-              <li>
-                <Link
                   href="/ats-checker"
                   className="text-ink-muted transition-colors hover:text-accent-ink"
                 >
@@ -191,7 +183,7 @@ export function Footer() {
             </DialogTitle>
             <DialogDescription className="pt-1">
               {legalDialog === "privacy" ? (
-                "Guest drafts stay locally in your browser via localStorage until you sign in to sync with Clerk and Supabase. Uploaded PDFs are validated and parsed server-side with per-user isolation."
+                "Editor previews use browser storage. Shared resumes require sign-in. Uploaded PDFs are validated and parsed server-side with per-user isolation."
               ) : legalDialog === "terms" ? (
                 "You keep full ownership of every resume, tailored variant, cover letter, and PDF you create with Resumix. AI requests are rate-limited to protect quota fairness."
               ) : (

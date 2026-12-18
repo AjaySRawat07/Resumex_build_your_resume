@@ -17,7 +17,7 @@ export default function TemplatesGalleryPage() {
           </h1>
           <p className="max-w-2xl text-base leading-relaxed text-ink-muted">
             Filter by style or industry, test accent inks live, and open any
-            layout directly in the guest editor without signing up.
+            layout directly in the editor.
           </p>
         </header>
 

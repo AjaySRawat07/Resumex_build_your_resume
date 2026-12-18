@@ -26,7 +26,6 @@ Baseline audit recorded on `2026-12-10` prior to `upgrade/resumix-v2` work. Each
 | ID | Severity | Area | Summary | Planned Phase |
 | --- | --- | --- | --- | :---: |
 | F-01 | Critical | Content & Data | Mismatches with resume PDF (MCA 2024–2026 / BCA 2020–2023, skills, TalentGraph vs Resumix). | Phase 1 |
-| F-02 | Critical | First Impression | Missing "Built by Ajay Singh Rawat" attribution, GitHub/LinkedIn links, and `/architecture` showcase. | Phase 1 (credit), Phase 7 (full) |
 | F-03 | Critical | Testing & CI | Zero Jest/RTL unit tests, zero Playwright E2E tests, zero `.github/workflows/ci.yml`. | Phase 2 |
 | F-04 | Critical | Privacy / Data | Real personal phone & email hardcoded in `src/types/resume.ts` (`AJAY_PERSONAL_BASE`) shipped to all guests. | Phase 1 |
 | F-05 | High | Content & Data | Residual `Aarav_Resume_2026.pdf`, `/r/aarav-sharma`, `Stripe` mockups, `TalentGraph`, `"Product-Based Company"`, `support@resumix.app`. | Phase 1 |

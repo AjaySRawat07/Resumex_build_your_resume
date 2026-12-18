@@ -1,4 +1,5 @@
 "use client";
+import { authenticatedFetch } from "@/lib/access";
 
 import { useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
@@ -21,7 +22,7 @@ export function AiUsageMeter({ refreshKey = 0, className }: AiUsageMeterProps) {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/ai/usage", { cache: "no-store" })
+    authenticatedFetch("/api/ai/usage", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: UsagePayload | null) => {
         if (active && data) setUsage(data);

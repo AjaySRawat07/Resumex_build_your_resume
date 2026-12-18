@@ -38,8 +38,8 @@ export default function SignUpPage() {
         <SignUp
           path="/sign-up"
           routing="path"
-          signInUrl="/sign-in"
-          forceRedirectUrl="/dashboard"
+          signInUrl="/login"
+          fallbackRedirectUrl="/dashboard"
         />
       ) : (
         <Card elevation="2" className="w-full max-w-md">

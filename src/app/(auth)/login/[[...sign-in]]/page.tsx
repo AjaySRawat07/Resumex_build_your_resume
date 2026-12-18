@@ -13,7 +13,8 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function SignInPage() {
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ expired?: string }> }) {
+  const { expired } = await searchParams;
   const clerkActive = shouldMountClerkProvider();
 
   return (
@@ -34,12 +35,13 @@ export default function SignInPage() {
         </Link>
       </div>
 
+      {expired === "1" && <p role="status" className="mb-4">Your session expired. Sign in again to continue.</p>}
       {clerkActive ? (
         <SignIn
-          path="/sign-in"
+          path="/login"
           routing="path"
           signUpUrl="/sign-up"
-          forceRedirectUrl="/dashboard"
+          fallbackRedirectUrl="/dashboard"
         />
       ) : (
         <Card elevation="2" className="w-full max-w-md">

@@ -101,7 +101,11 @@ const CANONICAL_TERMS: ReadonlyArray<{
   { canonical: "System Design", aliases: ["system design", "distributed systems", "microservices", "scalability"] },
   { canonical: "Performance Optimization", aliases: ["performance", "core web vitals", "ssr", "caching", "latency"] },
   { canonical: "Java", aliases: ["java", "spring", "spring boot"] },
-  { canonical: "Go", aliases: ["golang", "go lang"] },
+  { canonical: "Go", aliases: ["golang", "go lang", "go"] },
+  { canonical: "Angular", aliases: ["angular", "angularjs"] },
+  { canonical: "Vue", aliases: ["vue", "vue.js", "vuejs"] },
+  { canonical: "C#", aliases: ["c#", "csharp"] },
+  { canonical: ".NET", aliases: [".net", "dotnet"] },
   { canonical: "C++", aliases: ["c++", "cpp"] },
   { canonical: "Data Analytics", aliases: ["tableau", "power bi", "powerbi", "looker", "data visualization", "analytics"] },
   { canonical: "Product Strategy", aliases: ["roadmap", "product strategy", "a/b testing", "experimentation", "kpi", "stakeholder"] },
@@ -224,11 +228,11 @@ function extractStemSet(text: string): Set<string> {
   return new Set(tokens.map(simpleStem));
 }
 
-function extractJdKeywords(jd: string): {
+export function extractJdKeywords(jd: string): {
   canonicalMatches: Array<{ canonical: string; aliases: readonly string[] }>;
   extraTokens: string[];
 } {
-  const sanitizedJd = jd.replace(/<[^>]+>/g, " ");
+  const sanitizedJd = jd.replace(/<[^<>]+>/g, " ");
   const lower = sanitizedJd.toLowerCase();
   const canonicalMatches: Array<{ canonical: string; aliases: readonly string[] }> = [];
   const coveredStems = new Set<string>();
@@ -248,7 +252,8 @@ function extractJdKeywords(jd: string): {
   const freq = new Map<string, { display: string; count: number }>();
   const rawTokens = sanitizedJd.match(/[A-Za-z][A-Za-z0-9.+#/-]{2,}/g) ?? [];
   for (const tok of rawTokens) {
-    const lowerTok = tok.toLowerCase();
+    const lowerTok = tok.toLowerCase().replace(/[.]+$/, "");
+    if (lowerTok.length > 80 || (lowerTok === "net" && canonicalMatches.some(t => t.canonical === ".NET"))) continue;
     if (STOP_WORDS.has(lowerTok)) continue;
     const stem = simpleStem(lowerTok);
     if (stem.length < 3 || coveredStems.has(stem)) continue;
@@ -275,9 +280,10 @@ function extractJdKeywords(jd: string): {
  */
 export function computeDeterministicAtsScore(
   resumeData: ResumeData,
-  jobDescription: string
+  jobDescription: string,
+  plain?: { text: string; bullets?: string[] }
 ): DeterministicAtsResult {
-  const resumeText = flattenResumeText(resumeData);
+  const resumeText = plain?.text ?? flattenResumeText(resumeData);
   const resumeLower = resumeText.toLowerCase();
   const resumeStems = extractStemSet(resumeText);
   const jdClean = jobDescription.trim();
@@ -335,14 +341,14 @@ export function computeDeterministicAtsScore(
         "Add a 2–3 sentence summary grounded in your target role, stack, and measurable outcomes.",
     });
   }
-  if (resumeData.experience.length > 0) sectionScore += 30;
-  if (resumeData.skills.some((g) => g.items.length > 0)) sectionScore += 20;
-  if (resumeData.education.length > 0) sectionScore += 15;
-  if (resumeData.projects.length > 0) sectionScore += 15;
+  if (resumeData.experience.length > 0 || (plain && /^(?:(?:work |professional )?experience|employment)\b/im.test(resumeText))) sectionScore += 30;
+  if (resumeData.skills.some((g) => g.items.length > 0) || (plain && /^(?:(?:technical )?skills)\b/im.test(resumeText))) sectionScore += 20;
+  if (resumeData.education.length > 0 || (plain && /^(?:education)\b/im.test(resumeText))) sectionScore += 15;
+  if (resumeData.projects.length > 0 || (plain && /^(?:projects)\b/im.test(resumeText))) sectionScore += 15;
   const sectionCompleteness = clamp(sectionScore);
 
   // 3 & 4. Quantified Bullet Share + Action-Verb Strength
-  const allBullets = [
+  const allBullets = plain?.bullets ?? [
     ...resumeData.experience.flatMap((e) => e.bullets),
     ...resumeData.projects.flatMap((p) => p.bullets),
   ]

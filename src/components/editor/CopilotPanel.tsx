@@ -645,7 +645,7 @@ export function CopilotPanel({
                   <GuestActionGate>
                     <Button type="button" variant="accent" size="xs">
                       <Sparkles className="h-3 w-3" aria-hidden="true" />
-                      Sign in for Copilot
+                      Sync for Copilot
                     </Button>
                   </GuestActionGate>
                 )}

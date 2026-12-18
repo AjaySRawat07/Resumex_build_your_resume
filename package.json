@@ -66,5 +66,12 @@
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.6"
+    },
+    "minimatch@>=7 <11.0.8": "11.0.18",
+    "glob": "14.0.9"
   }
 }
