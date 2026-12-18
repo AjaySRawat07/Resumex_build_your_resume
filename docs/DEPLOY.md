@@ -10,15 +10,15 @@
 - [ ] **Supabase** production project (PostgreSQL + private Storage bucket named `resume-uploads`).
 - [ ] **Clerk** **Production** instance (separate from the local `pk_test_` / `sk_test_` dev instance).
 - [ ] **Google AI Studio / Gemini API** billing-enabled key with adequate RPM/RPD quota for `gemini-3.5-flash-lite`.
-- [ ] **Upstash Redis** database (mandatory in Vercel serverless deployments so request and account limits hold across concurrent lambdas).
+- [ ] **Upstash Redis** database (recommended for shared burst limits across functions).
 
 ---
 
 ## 2. Environment Variables in Vercel
 
-Use [the env reference](../.env.example). Set public values before building and rebuild after any change. Production startup rejects missing settings by name. Keep the application origin identical to the browser origin. Strip incoming forwarding headers at the trusted ingress and set the real IP there. Allow the multipart envelope in addition to the 5 MB file limit. Verify the hosting platform accepts this size.
+Use [the env reference](../.env.example). Set public values before building and rebuild after any change. Production startup rejects missing settings by name. If the app URL is unset, Vercel system variables supply the production domain or deployment URL. The deployment origin is also accepted for previews. On a hosted `*.vercel.app` domain an existing matching Clerk development pair can run for testing. Use live keys and a custom domain for real applicants. Strip incoming forwarding headers at the trusted ingress and set the real IP there. Allow the multipart envelope in addition to the 5 MB file limit. Verify the hosting platform accepts this size.
 
-Clerk manages authentication cookies and credential submission. Verify cookie flags on the live HTTPS domain. The app creates no separate session cookie. Login and registration pages are limited to 30 requests per minute per IP. Scans are limited to 30 requests per minute per account and the existing daily AI quota. The API accepts browser requests from the configured application origin only.
+Clerk manages authentication cookies and credential submission. Verify cookie flags on the live HTTPS domain. The app creates no separate session cookie. Login and registration pages are limited to 30 requests per minute per IP. Scans are limited to 30 requests per minute per account and the existing daily AI quota. Without Upstash, burst limits apply per process and the daily quota uses PostgreSQL.
 
 For Node deployments send SIGTERM to Next.js and allow at least 30 seconds for in-flight requests to drain. Both `/health` and `/api/health` probe Postgres and return 503 when unavailable.
 
@@ -26,7 +26,7 @@ Configure under **Project Settings → Environment Variables** (strictly scope `
 
 | Variable | Environment | Secret? | Notes |
 | --- | --- | :---: | --- |
-| `NEXT_PUBLIC_APP_URL` | Production | No | Exact canonical URL, e.g. `https://resumix.app` (no trailing slash). Drives `robots.txt`, `sitemap.xml`, JSON-LD, and OpenGraph tags. |
+| `NEXT_PUBLIC_APP_URL` | Auto on Vercel | No | Exact canonical URL, e.g. `https://resumix.app` (no trailing slash). Drives `robots.txt`, `sitemap.xml`, JSON-LD, and OpenGraph tags. |
 | `DATABASE_URL` | Production | Yes | Supabase Transaction Pooler URI (`:6543/postgres?pgbouncer=true`). |
 | `DIRECT_URL` | Optional | Yes | Supabase Direct URI (`:5432/postgres`) used during build/migration commands. |
 | `NEXT_PUBLIC_SUPABASE_URL` | Optional | No | `https://<project-ref>.supabase.co`. |
@@ -37,8 +37,8 @@ Configure under **Project Settings → Environment Variables** (strictly scope `
 | `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | Optional | No | `/sign-up` |
 | `GEMINI_API_KEY` | Production | Yes | Production Gemini API key. |
 | `GEMINI_MODEL` | Optional | No | `gemini-3.5-flash-lite` (or newer verified Flash model). |
-| `UPSTASH_REDIS_REST_URL` | Production | Yes | Required for serverless rate limiting (`src/server/ai/rateLimit.ts`). |
-| `UPSTASH_REDIS_REST_TOKEN` | Production | Yes | Upstash REST token. |
+| `UPSTASH_REDIS_REST_URL` | Optional pair | Yes | Shared rate limiting (`src/server/ai/rateLimit.ts`). |
+| `UPSTASH_REDIS_REST_TOKEN` | Optional pair | Yes | Upstash REST token. |
 
 ---
 

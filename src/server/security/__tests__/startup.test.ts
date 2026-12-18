@@ -25,3 +25,40 @@ test("burst limits isolate authentication and scan buckets", async () => {
     if (url) process.env.UPSTASH_REDIS_REST_URL = url;
   }
 });
+
+describe("Vercel startup", () => {
+  const env = {
+    NODE_ENV: "production",
+    VERCEL_PROJECT_PRODUCTION_URL: "fixture.vercel.app",
+    DATABASE_URL: "postgresql://localhost/fixture",
+    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:
+      "pk_test_" +
+      Buffer.from("fixture.clerk.accounts.dev$").toString("base64"),
+    CLERK_SECRET_KEY: "sk_test_fixture",
+    NEXT_PUBLIC_CLERK_SIGN_IN_URL: "/sign-in",
+    NEXT_PUBLIC_CLERK_SIGN_UP_URL: "/sign-up",
+    GEMINI_API_KEY: "fixture",
+  } as const;
+
+  test("supports existing Vercel settings, the legacy login path and Prisma quota fallback", () => {
+    expect(() => validateProductionEnv(env)).not.toThrow();
+  });
+
+  test("rejects incomplete Redis configuration and mismatched Clerk environments", () => {
+    expect(() =>
+      validateProductionEnv({
+        ...env,
+        UPSTASH_REDIS_REST_URL: "https://redis.example",
+      })
+    ).toThrow(/UPSTASH_REDIS_REST_TOKEN/);
+    expect(() =>
+      validateProductionEnv({ ...env, CLERK_SECRET_KEY: "sk_live_fixture" })
+    ).toThrow(/CLERK_SECRET_KEY/);
+    expect(() =>
+      validateProductionEnv({
+        ...env,
+        NEXT_PUBLIC_APP_URL: "https://example.com",
+      })
+    ).toThrow(/NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY/);
+  });
+});

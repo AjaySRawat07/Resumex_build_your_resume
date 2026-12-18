@@ -104,7 +104,7 @@ All numbers below are measured directly on this repository ([docs/BASELINE.md](d
    ```bash
    cp -n .env.example .env
    ```
-   Fill in your Supabase, Clerk, and Gemini keys (Upstash Redis is optional locally and **required in production**).
+   Fill in your Supabase, Clerk, and Gemini keys (Upstash Redis is recommended for distributed rate limiting).
 
 3. **Generate Prisma client & sync schema:**
    ```bash
@@ -124,7 +124,7 @@ All numbers below are measured directly on this repository ([docs/BASELINE.md](d
 
 | Variable | Scope | Required | Purpose |
 | --- | :---: | :---: | --- |
-| `NEXT_PUBLIC_APP_URL` | Public | Prod | Canonical origin for `sitemap.xml`, `robots.txt`, JSON-LD, and OpenGraph tags. |
+| `NEXT_PUBLIC_APP_URL` | Public | Auto on Vercel | Canonical origin for `sitemap.xml`, `robots.txt`, JSON-LD, and OpenGraph tags. |
 | `DATABASE_URL` | Server-only | Cloud/AI | Supabase PostgreSQL transaction pooler URL used by Prisma 7 (`@prisma/adapter-pg`). |
 | `DIRECT_URL` | Server-only | Migrations | Direct Supabase PostgreSQL connection URL used by `prisma.config.ts` (`db push`/`migrate`). |
 | `NEXT_PUBLIC_SUPABASE_URL` | Public | Optional | Supabase project URL for optional PDF archiving. |
@@ -135,8 +135,8 @@ All numbers below are measured directly on this repository ([docs/BASELINE.md](d
 | `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | Public | Optional | Embedded sign-up route (`/sign-up`). |
 | `GEMINI_API_KEY` | Server-only | AI | Google Gemini API key (`@google/genai`, strictly server-only). |
 | `GEMINI_MODEL` | Server-only | Optional | Model override (defaults to `gemini-3.5-flash-lite`). |
-| `UPSTASH_REDIS_REST_URL` | Server-only | **Prod** | Upstash Redis REST endpoint for multi-instance distributed rate limiting. |
-| `UPSTASH_REDIS_REST_TOKEN` | Server-only | **Prod** | Upstash Redis REST token. Falls back to Prisma + in-memory IP limiter locally when unset. |
+| `UPSTASH_REDIS_REST_URL` | Server-only | Optional | Upstash Redis REST endpoint for multi-instance distributed rate limiting. |
+| `UPSTASH_REDIS_REST_TOKEN` | Server-only | Optional | Upstash Redis REST token. Falls back to Prisma + per-instance burst limits when unset. |
 
 ---
 
@@ -163,7 +163,7 @@ All numbers below are measured directly on this repository ([docs/BASELINE.md](d
 ## Known Limits
 
 - **Local Lighthouse Best Practices (`77`):** On `localhost` / `127.0.0.1`, Clerk's development instance sets one third-party cookie (`_cfuvid` on `*.clerk.accounts.dev`), triggering `-23` points across `third-party-cookies` and DevTools `inspector-issues`. Binding a first-party Clerk custom Frontend API domain in production resolves this ([docs/DEPLOY.md](docs/DEPLOY.md)).
-- **Rate limits** use Upstash in production. The local development fallback uses per-process counters and Prisma usage logs.
+- **Rate limits** use Upstash when configured. The fallback uses per-process counters and Prisma usage logs.
 - **Two-Column PDFs vs. Linear Extractors:** As measured in [docs/ATS_XRAY_AUDIT.md](docs/ATS_XRAY_AUDIT.md), two-column and sidebar templates naturally trigger a column jump in raw plain-text extractors. Only the 5 verified linear single-column presets display the `ATS-safe` gallery badge.
 - **Preview Pricing:** `/pricing` is labeled `"Preview: billing not enabled"`; Stripe/payment processing is intentionally out of scope.
 - **Dependencies** use scoped overrides for Prisma and Jest dependencies. Run `npm audit` and the test suite whenever updating those pins.

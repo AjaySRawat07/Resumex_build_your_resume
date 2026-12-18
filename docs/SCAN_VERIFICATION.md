@@ -29,7 +29,7 @@ One live provider call with synthetic resume text returned HTTP 503. The handler
 - Successful hybrid responses still include `atsReport` and `parsedResume`. On AI failure the response includes `atsReport`, `code`, `warning` and `requestId`. Editor import stays disabled until structured parsing succeeds. Rules-based formatting estimates rely on headings and line breaks. No database migration is required.
 - Error logs include a stage, safe message, request ID and code with an exception category or upstream HTTP status when available. Arbitrary provider messages can contain private input and are excluded.
 - The four AI routes require a session. The two health paths remain public. Clerk handles registration and password recovery. Legal dialogs remain on the landing page. Shared links require authenticated readers.
-- See [deployment](DEPLOY.md) and [environment settings](../.env.example). Production needs the public app origin, Clerk key pair, PostgreSQL URL, Gemini key and both Upstash settings. Optional settings cover the direct migration URL, model, Clerk paths and paired Supabase storage credentials.
+- See [deployment](DEPLOY.md) and [environment settings](../.env.example). Production needs a configured or Vercel-provided origin, Clerk key pair, PostgreSQL URL and Gemini key. Upstash is optional as a pair. Optional settings cover the direct migration URL, model, Clerk paths and paired Supabase storage credentials.
 
 ## Verification
 

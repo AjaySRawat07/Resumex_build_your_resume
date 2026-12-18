@@ -7,6 +7,7 @@ import { clerkMiddleware } from "@clerk/nextjs/server";
 import { hasValidClerkPublishableKey } from "@/lib/clerk-config";
 import { isPublicPage, loginPath } from "@/lib/access";
 
+import { appOrigin } from "@/lib/app-origin";
 import { retryAfter } from "@/server/security/request-limit";
 import { logFailure } from "@/server/security/sanitize-error";
 
@@ -28,9 +29,13 @@ async function access(
   if (api) {
     const origin = req.headers.get("origin");
     const allowed =
-      process.env.NEXT_PUBLIC_APP_URL ||
-      req.nextUrl.protocol + "//" + req.headers.get("host");
-    if (origin && origin !== allowed)
+      appOrigin() || req.nextUrl.protocol + "//" + req.headers.get("host");
+    const deployment = process.env.VERCEL_URL;
+    if (
+      origin &&
+      origin !== allowed &&
+      !(deployment && origin === "https://" + deployment)
+    )
       return NextResponse.json(
         { error: "Origin not allowed." },
         { status: 403 }

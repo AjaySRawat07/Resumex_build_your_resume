@@ -1,9 +1,10 @@
+import { appOrigin } from "./app-origin";
 import type { Metadata } from "next";
 
 const DEFAULT_APP_URL = "https://resumix.app";
 
 export function getAppBaseUrl(): string {
-  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  const configured = appOrigin();
   if (!configured) return DEFAULT_APP_URL;
 
   try {
