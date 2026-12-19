@@ -1,18 +1,29 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
+import { shouldMountClerkProvider } from "@/lib/clerk-config";
 import { Type, type Schema } from "@google/genai";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { AI_MODEL, getGeminiClient } from "@/server/ai/client";
+import { generateReply } from "@/server/ai/provider";
 import {
   blendHybridAtsScore,
   computeDeterministicAtsScore,
 } from "@/server/ai/ats-scorer";
-import { fenceXmlData, RESUMIX_SYSTEM_INSTRUCTION } from "@/server/ai/prompts";
+import { buildScanPrompt } from "@/server/ai/prompts";
 import { enforceAuthenticatedAiQuota } from "@/server/ai/rateLimit";
 import { extractPdf } from "@/server/ai/extract-pdf";
+import {
+  computeMatchingRoles,
+  mergeRecommendedRoles,
+  type RecommendedRole,
+} from "@/server/ai/role-matcher";
 import { normalizeScanText, scorePlainText } from "@/server/ai/scan-text";
 import { logAiUsage } from "@/server/ai/telemetry";
+import {
+  consumeGuestReviewAllowance,
+  GUEST_FREE_REVIEW_LIMIT,
+  peekGuestReviewAllowance,
+} from "@/server/security/guest-scan-limit";
 import { logFailure } from "@/server/security/sanitize-error";
 import { uploadResumeFile } from "@/server/supabase/admin";
 import {
@@ -109,6 +120,17 @@ const rawGeminiOutputSchema = z.object({
     actionableFixes: z.array(z.string()).catch([]),
     verdictLabel: z.string().catch("Good Foundation"),
   }),
+  recommendedRoles: z
+    .array(
+      z.object({
+        title: z.string().catch(""),
+        matchScore: z.number().catch(70),
+        summary: z.string().catch(""),
+        matchedSkills: z.array(z.string()).catch([]),
+      })
+    )
+    .optional()
+    .catch([]),
 });
 
 const geminiResponseSchema: Schema = {
@@ -239,6 +261,19 @@ const geminiResponseSchema: Schema = {
         "verdictLabel",
       ],
     },
+    recommendedRoles: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          title: { type: Type.STRING },
+          matchScore: { type: Type.INTEGER },
+          summary: { type: Type.STRING },
+          matchedSkills: { type: Type.ARRAY, items: { type: Type.STRING } },
+        },
+        required: ["title", "matchScore", "summary", "matchedSkills"],
+      },
+    },
   },
   required: ["parsedResume", "atsReport"],
 };
@@ -272,27 +307,119 @@ const failures = {
   ],
   RATE_LIMITED: [429, "Scan limit reached. Please try again later."],
   UNAUTHORIZED: [401, "Sign in to scan your resume."],
+  FREE_LIMIT_REACHED: [
+    401,
+    `Only ${GUEST_FREE_REVIEW_LIMIT} free resume reviews are available without signing in. Please log in to continue.`,
+  ],
   SERVICE_UNAVAILABLE: [
     503,
     "The scan service is temporarily unavailable. Please retry.",
   ],
 } as const;
 
+interface GuestAllowancePayload {
+  limit: number;
+  used: number;
+  remaining: number;
+}
+
+function withSetCookies(headers: Headers, cookies: readonly string[]): Headers {
+  for (const cookie of cookies) {
+    headers.append("Set-Cookie", cookie);
+  }
+  return headers;
+}
+
+async function scanSession() {
+  try { return await auth(); }
+  catch (error) {
+    if (!shouldMountClerkProvider()) return { userId: null };
+    throw error;
+  }
+}
+
+export async function GET(request: Request) {
+  try {
+    const { userId } = await scanSession();
+    if (userId) {
+      return NextResponse.json(
+        { authenticated: true, guestAllowance: null },
+        { status: 200, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    const allowance = await peekGuestReviewAllowance(request);
+    const headers = withSetCookies(
+      new Headers({ "Cache-Control": "no-store" }),
+      allowance.setCookies
+    );
+    return NextResponse.json(
+      {
+        authenticated: false,
+        guestAllowance: {
+          limit: allowance.limit,
+          used: allowance.used,
+          remaining: allowance.remaining,
+        },
+      },
+      { status: 200, headers }
+    );
+  } catch {
+    return NextResponse.json(
+      {
+        authenticated: false,
+        guestAllowance: {
+          limit: GUEST_FREE_REVIEW_LIMIT,
+          used: 0,
+          remaining: GUEST_FREE_REVIEW_LIMIT,
+        },
+      },
+      { status: 200, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+}
+
 export async function POST(request: Request) {
   const startedAt = Date.now();
   const requestId = randomUUID();
   let stage = "auth";
-  function fail(code: keyof typeof failures, cause?: unknown, retry?: number) {
+  function fail(
+    code: keyof typeof failures,
+    cause?: unknown,
+    retry?: number,
+    extra?: Record<string, unknown>,
+    cookies?: readonly string[]
+  ) {
     const [status, error] = failures[code];
     logFailure(stage, code, error, requestId, cause);
+    const headers = new Headers();
+    if (retry) headers.set("Retry-After", String(retry));
+    if (cookies?.length) withSetCookies(headers, cookies);
     return NextResponse.json(
-      { error, code, requestId },
-      { status, headers: retry ? { "Retry-After": String(retry) } : undefined }
+      { error, code, requestId, ...extra },
+      { status, headers }
     );
   }
   try {
-    const { userId } = await auth();
-    if (!userId) return fail("UNAUTHORIZED");
+    const { userId } = await scanSession();
+    if (!userId) {
+      const preview = await peekGuestReviewAllowance(request);
+      if (!preview.allowed) {
+        return fail(
+          "FREE_LIMIT_REACHED",
+          undefined,
+          undefined,
+          {
+            guestAllowance: {
+              limit: preview.limit,
+              used: preview.used,
+              remaining: 0,
+            },
+          },
+          preview.setCookies
+        );
+      }
+    }
     stage = "multipart";
     if (
       Number(request.headers.get("content-length")) >
@@ -344,47 +471,114 @@ export async function POST(request: Request) {
       return fail("TEXT_TOO_LONG");
     stage = "scoring";
     const score = scorePlainText(text, jobDescription);
+    const deterministicRoles = computeMatchingRoles(text);
     stage = "quota";
-    const quota = await enforceAuthenticatedAiQuota(userId);
-    if (!quota.allowed)
-      return fail("RATE_LIMITED", undefined, quota.retryAfterSeconds);
-    stage = "provider";
-    try {
-      return await analyze({
-        text,
-        jobDescription,
-        userId,
-        startedAt,
-        pdfBuffer,
-        onStage: (value) => {
-          stage = value;
-        },
-      });
-    } catch (err) {
-      const warning =
-        "AI analysis is unavailable. Showing rules-based scores only. Retry for editor import.";
-      logFailure(stage, "AI_UNAVAILABLE", warning, requestId, err);
-      await logAiUsage({
-        userId,
-        feature: "parse_resume",
-        latencyMs: Date.now() - startedAt,
-        status: "error",
-      });
-      return NextResponse.json({
-        code: "AI_UNAVAILABLE",
-        warning,
-        requestId,
-        atsReport: {
-          overallScore: score.score,
-          keywordMatch: score.keywordScore,
-          atsFormatting: score.formattingScore,
-          quantifiedImpact: score.impactScore,
-          missingKeywords: score.missingKeywords,
-          actionableFixes: score.fixes.map((f) => f.suggestion),
-          verdictLabel: "Rules-based score",
-        },
-      });
+    let guestCookies: string[] = [];
+    let guestAllowance: GuestAllowancePayload | undefined;
+    if (userId) {
+      const quota = await enforceAuthenticatedAiQuota(userId);
+      if (!quota.allowed)
+        return fail("RATE_LIMITED", undefined, quota.retryAfterSeconds);
+    } else {
+      const guestQuota = await consumeGuestReviewAllowance(request);
+      guestCookies = guestQuota.setCookies;
+      guestAllowance = {
+        limit: guestQuota.limit,
+        used: guestQuota.used,
+        remaining: guestQuota.remaining,
+      };
+      if (!guestQuota.allowed) {
+        return fail(
+          "FREE_LIMIT_REACHED",
+          undefined,
+          undefined,
+          { guestAllowance },
+          guestCookies
+        );
+      }
     }
+    const initial = {
+      breakdown: score.breakdown,
+      deterministicScore: score.score,
+      targeted: Boolean(jobDescription),
+    };
+    const finish = async () => {
+      stage = "provider";
+      try {
+        return await analyze({
+          text,
+          jobDescription,
+          userId: userId ?? null,
+          startedAt,
+          pdfBuffer,
+          deterministicRoles,
+          guestAllowance,
+          guestCookies,
+          signal: request.signal,
+          onStage: (value) => {
+            stage = value;
+          },
+        });
+      } catch (err) {
+        const warning =
+          "AI analysis is unavailable. Showing rules-based scores only. Retry for editor import.";
+        logFailure(stage, "AI_UNAVAILABLE", warning, requestId, err);
+        if (userId) {
+          await logAiUsage({
+            userId,
+            feature: "parse_resume",
+            latencyMs: Date.now() - startedAt,
+            status: "error",
+          });
+        }
+        const headers = withSetCookies(new Headers(), guestCookies);
+        return NextResponse.json(
+          {
+            code: "AI_UNAVAILABLE",
+            warning,
+            requestId,
+            ...(guestAllowance ? { guestAllowance } : {}),
+            recommendedRoles: deterministicRoles,
+            atsReport: {
+              ...initial,
+              matchedKeywords: score.matchedKeywords,
+              overallScore: score.score,
+              keywordMatch: score.keywordScore,
+              atsFormatting: score.formattingScore,
+              quantifiedImpact: score.impactScore,
+              missingKeywords: score.missingKeywords,
+              actionableFixes: score.fixes.map((f) => f.suggestion),
+              verdictLabel: "Rules-based score",
+            },
+          },
+          { headers }
+        );
+      }
+    };
+    if (!request.headers.get("accept")?.includes("application/x-ndjson"))
+      return await finish();
+    // Send the actual text checks while the provider evaluates the same input.
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      async start(controller) {
+        controller.enqueue(
+          encoder.encode(JSON.stringify({ preliminary: initial }) + "\n")
+        );
+        const response = await finish();
+        controller.enqueue(encoder.encode((await response.text()) + "\n"));
+        controller.close();
+      },
+    });
+    const streamHeaders = withSetCookies(
+      new Headers({
+        "Content-Type": "application/x-ndjson",
+        "Cache-Control": "no-store, no-transform",
+      }),
+      guestCookies
+    );
+    return new Response(stream, {
+      headers: streamHeaders,
+    });
   } catch (err) {
     return fail("SERVICE_UNAVAILABLE", err);
   }
@@ -396,38 +590,29 @@ async function analyze({
   userId,
   startedAt,
   pdfBuffer,
+  deterministicRoles,
+  guestAllowance,
+  guestCookies,
   onStage,
+  signal,
 }: {
   text: string;
   jobDescription: string;
-  userId: string;
+  userId: string | null;
   startedAt: number;
   pdfBuffer?: Buffer;
+  deterministicRoles: RecommendedRole[];
+  guestAllowance?: GuestAllowancePayload;
+  guestCookies: readonly string[];
+  signal: AbortSignal;
   onStage: (stage: string) => void;
 }) {
-  const client = getGeminiClient();
-  const prompt = [
-    "Read the resume text thoroughly and perform two tasks:",
-    fenceXmlData("resume_data", text),
-    "1) Extract ALL structured resume content accurately into parsedResume without inventing jobs, companies, tools, or degrees. Leave unknown fields as empty strings. Group skills into clean categories.",
-    "2) Audit the resume honestly against Applicant Tracking Systems (and the target job description below if provided) to produce atsReport.",
-    jobDescription
-      ? fenceXmlData("job_description", jobDescription)
-      : "No Target Job Description was provided — score general ATS readiness, keyword clarity, layout parseability, and quantified XYZ impact.",
-    "For actionableFixes, return 3 to 5 concise, high-impact improvements starting with action verbs.",
-    "For verdictLabel, pick one short phrase: 'Strong Match', 'Good Foundation', or 'Needs Tailoring'.",
-  ].join("\n\n");
-
-  const aiResponse = await client.models.generateContent({
-    model: AI_MODEL,
-    contents: prompt,
-    config: {
-      abortSignal: AbortSignal.timeout(20_000),
-      systemInstruction: RESUMIX_SYSTEM_INSTRUCTION,
-      responseMimeType: "application/json",
-      responseSchema: geminiResponseSchema,
-      temperature: 0.2,
-    },
+  const aiResponse = await generateReply({
+    contents: buildScanPrompt(text, jobDescription),
+    signal,
+    schema: geminiResponseSchema,
+    temperature: 0.2,
+    acceptsJson: (value) => rawGeminiOutputSchema.safeParse(value).success,
   });
 
   onStage("provider-json");
@@ -494,6 +679,13 @@ async function analyze({
     jobDescription,
     { text }
   );
+  const refinedDeterministicRoles = computeMatchingRoles(text, normalizedResume);
+  const recommendedRoles = mergeRecommendedRoles(
+    refinedDeterministicRoles.length > 0
+      ? refinedDeterministicRoles
+      : deterministicRoles,
+    structured.recommendedRoles, 4, text
+  );
   const hybrid = blendHybridAtsScore(deterministic, {
     score: clampScore(structured.atsReport.overallScore),
     keywordScore: clampScore(structured.atsReport.keywordMatch),
@@ -501,7 +693,7 @@ async function analyze({
     impactScore: clampScore(structured.atsReport.quantifiedImpact),
     matchedKeywords: [],
     missingKeywords: structured.atsReport.missingKeywords
-      .map((k) => k.trim())
+      .map((k) => k.trim().slice(0, 80))
       .filter(Boolean)
       .slice(0, 10),
     fixes: structured.atsReport.actionableFixes
@@ -521,11 +713,16 @@ async function analyze({
   const quantifiedImpact = hybrid.impactScore;
   const missingKeywords = hybrid.missingKeywords;
   const actionableFixes = structured.atsReport.actionableFixes
-    .map((f) => f.trim())
+    .map((f) => f.trim().slice(0, 500))
     .filter(Boolean)
     .slice(0, 5);
 
   const atsReport = {
+    breakdown: hybrid.breakdown,
+    targeted: Boolean(jobDescription),
+    deterministicScore: hybrid.deterministicScore,
+    semanticScore: hybrid.semanticScore,
+    matchedKeywords: hybrid.matchedKeywords,
     overallScore,
     keywordMatch,
     atsFormatting,
@@ -544,35 +741,43 @@ async function analyze({
           : "Needs Tailoring"),
   };
 
-  await logAiUsage({
-    userId,
-    feature: pdfBuffer ? "parse_resume_pdf" : "parse_resume_text",
-    latencyMs: Date.now() - startedAt,
-    tokens: aiResponse.usageMetadata?.totalTokenCount ?? 0,
-    status: "ok",
-  });
+  if (userId) {
+    await logAiUsage({
+      userId,
+      feature: pdfBuffer ? "parse_resume_pdf" : "parse_resume_text",
+      latencyMs: Date.now() - startedAt,
+      tokens: aiResponse.usageMetadata?.totalTokenCount ?? 0,
+      status: "ok",
+    });
 
-  // Best-effort archive in private Supabase Storage bucket using UUID filename
-  if (
-    pdfBuffer &&
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
-    process.env.SUPABASE_SERVICE_ROLE_KEY
-  ) {
-    try {
-      const storagePath = `${userId}/${Date.now()}-${randomUUID()}.pdf`;
-      await uploadResumeFile({
-        path: storagePath,
-        file: pdfBuffer,
-        contentType: "application/pdf",
-        upsert: false,
-      });
-    } catch {
-      // Non-fatal if bucket has not been provisioned yet
+    // Best-effort archive in private Supabase Storage bucket using UUID filename
+    if (
+      pdfBuffer &&
+      process.env.NEXT_PUBLIC_SUPABASE_URL &&
+      process.env.SUPABASE_SERVICE_ROLE_KEY
+    ) {
+      try {
+        const storagePath = `${userId}/${Date.now()}-${randomUUID()}.pdf`;
+        await uploadResumeFile({
+          path: storagePath,
+          file: pdfBuffer,
+          contentType: "application/pdf",
+          upsert: false,
+        });
+      } catch {
+        // Non-fatal if bucket has not been provisioned yet
+      }
     }
   }
 
-  return NextResponse.json({
-    parsedResume: normalizedResume,
-    atsReport,
-  });
+  const headers = withSetCookies(new Headers(), guestCookies);
+  return NextResponse.json(
+    {
+      parsedResume: normalizedResume,
+      atsReport,
+      recommendedRoles,
+      ...(guestAllowance ? { guestAllowance } : {}),
+    },
+    { headers }
+  );
 }

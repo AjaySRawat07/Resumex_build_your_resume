@@ -302,6 +302,7 @@ export type ResumeWhereInput = {
   updatedAt?: Prisma.DateTimeFilter<"Resume"> | Date | string
   parentResume?: Prisma.XOR<Prisma.ResumeNullableScalarRelationFilter, Prisma.ResumeWhereInput> | null
   variants?: Prisma.ResumeListRelationFilter
+  versions?: Prisma.ResumeVersionListRelationFilter
 }
 
 export type ResumeOrderByWithRelationInput = {
@@ -324,6 +325,7 @@ export type ResumeOrderByWithRelationInput = {
   updatedAt?: Prisma.SortOrder
   parentResume?: Prisma.ResumeOrderByWithRelationInput
   variants?: Prisma.ResumeOrderByRelationAggregateInput
+  versions?: Prisma.ResumeVersionOrderByRelationAggregateInput
 }
 
 export type ResumeWhereUniqueInput = Prisma.AtLeast<{
@@ -349,6 +351,7 @@ export type ResumeWhereUniqueInput = Prisma.AtLeast<{
   updatedAt?: Prisma.DateTimeFilter<"Resume"> | Date | string
   parentResume?: Prisma.XOR<Prisma.ResumeNullableScalarRelationFilter, Prisma.ResumeWhereInput> | null
   variants?: Prisma.ResumeListRelationFilter
+  versions?: Prisma.ResumeVersionListRelationFilter
 }, "id" | "slug">
 
 export type ResumeOrderByWithAggregationInput = {
@@ -418,6 +421,7 @@ export type ResumeCreateInput = {
   updatedAt?: Date | string
   parentResume?: Prisma.ResumeCreateNestedOneWithoutVariantsInput
   variants?: Prisma.ResumeCreateNestedManyWithoutParentResumeInput
+  versions?: Prisma.ResumeVersionCreateNestedManyWithoutResumeInput
 }
 
 export type ResumeUncheckedCreateInput = {
@@ -439,6 +443,7 @@ export type ResumeUncheckedCreateInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   variants?: Prisma.ResumeUncheckedCreateNestedManyWithoutParentResumeInput
+  versions?: Prisma.ResumeVersionUncheckedCreateNestedManyWithoutResumeInput
 }
 
 export type ResumeUpdateInput = {
@@ -460,6 +465,7 @@ export type ResumeUpdateInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   parentResume?: Prisma.ResumeUpdateOneWithoutVariantsNestedInput
   variants?: Prisma.ResumeUpdateManyWithoutParentResumeNestedInput
+  versions?: Prisma.ResumeVersionUpdateManyWithoutResumeNestedInput
 }
 
 export type ResumeUncheckedUpdateInput = {
@@ -481,6 +487,7 @@ export type ResumeUncheckedUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   variants?: Prisma.ResumeUncheckedUpdateManyWithoutParentResumeNestedInput
+  versions?: Prisma.ResumeVersionUncheckedUpdateManyWithoutResumeNestedInput
 }
 
 export type ResumeCreateManyInput = {
@@ -619,6 +626,11 @@ export type ResumeSumOrderByAggregateInput = {
   atsScore?: Prisma.SortOrder
 }
 
+export type ResumeScalarRelationFilter = {
+  is?: Prisma.ResumeWhereInput
+  isNot?: Prisma.ResumeWhereInput
+}
+
 export type ResumeCreateNestedOneWithoutVariantsInput = {
   create?: Prisma.XOR<Prisma.ResumeCreateWithoutVariantsInput, Prisma.ResumeUncheckedCreateWithoutVariantsInput>
   connectOrCreate?: Prisma.ResumeCreateOrConnectWithoutVariantsInput
@@ -701,6 +713,20 @@ export type ResumeUncheckedUpdateManyWithoutParentResumeNestedInput = {
   deleteMany?: Prisma.ResumeScalarWhereInput | Prisma.ResumeScalarWhereInput[]
 }
 
+export type ResumeCreateNestedOneWithoutVersionsInput = {
+  create?: Prisma.XOR<Prisma.ResumeCreateWithoutVersionsInput, Prisma.ResumeUncheckedCreateWithoutVersionsInput>
+  connectOrCreate?: Prisma.ResumeCreateOrConnectWithoutVersionsInput
+  connect?: Prisma.ResumeWhereUniqueInput
+}
+
+export type ResumeUpdateOneRequiredWithoutVersionsNestedInput = {
+  create?: Prisma.XOR<Prisma.ResumeCreateWithoutVersionsInput, Prisma.ResumeUncheckedCreateWithoutVersionsInput>
+  connectOrCreate?: Prisma.ResumeCreateOrConnectWithoutVersionsInput
+  upsert?: Prisma.ResumeUpsertWithoutVersionsInput
+  connect?: Prisma.ResumeWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.ResumeUpdateToOneWithWhereWithoutVersionsInput, Prisma.ResumeUpdateWithoutVersionsInput>, Prisma.ResumeUncheckedUpdateWithoutVersionsInput>
+}
+
 export type ResumeCreateWithoutVariantsInput = {
   id?: string
   userId: string
@@ -719,6 +745,7 @@ export type ResumeCreateWithoutVariantsInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   parentResume?: Prisma.ResumeCreateNestedOneWithoutVariantsInput
+  versions?: Prisma.ResumeVersionCreateNestedManyWithoutResumeInput
 }
 
 export type ResumeUncheckedCreateWithoutVariantsInput = {
@@ -739,6 +766,7 @@ export type ResumeUncheckedCreateWithoutVariantsInput = {
   content: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
+  versions?: Prisma.ResumeVersionUncheckedCreateNestedManyWithoutResumeInput
 }
 
 export type ResumeCreateOrConnectWithoutVariantsInput = {
@@ -764,6 +792,7 @@ export type ResumeCreateWithoutParentResumeInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   variants?: Prisma.ResumeCreateNestedManyWithoutParentResumeInput
+  versions?: Prisma.ResumeVersionCreateNestedManyWithoutResumeInput
 }
 
 export type ResumeUncheckedCreateWithoutParentResumeInput = {
@@ -784,6 +813,7 @@ export type ResumeUncheckedCreateWithoutParentResumeInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   variants?: Prisma.ResumeUncheckedCreateNestedManyWithoutParentResumeInput
+  versions?: Prisma.ResumeVersionUncheckedCreateNestedManyWithoutResumeInput
 }
 
 export type ResumeCreateOrConnectWithoutParentResumeInput = {
@@ -825,6 +855,7 @@ export type ResumeUpdateWithoutVariantsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   parentResume?: Prisma.ResumeUpdateOneWithoutVariantsNestedInput
+  versions?: Prisma.ResumeVersionUpdateManyWithoutResumeNestedInput
 }
 
 export type ResumeUncheckedUpdateWithoutVariantsInput = {
@@ -845,6 +876,7 @@ export type ResumeUncheckedUpdateWithoutVariantsInput = {
   content?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  versions?: Prisma.ResumeVersionUncheckedUpdateManyWithoutResumeNestedInput
 }
 
 export type ResumeUpsertWithWhereUniqueWithoutParentResumeInput = {
@@ -886,6 +918,106 @@ export type ResumeScalarWhereInput = {
   updatedAt?: Prisma.DateTimeFilter<"Resume"> | Date | string
 }
 
+export type ResumeCreateWithoutVersionsInput = {
+  id?: string
+  userId: string
+  title: string
+  isMaster?: boolean
+  slug?: string | null
+  isPublic?: boolean
+  templateId?: string
+  themeConfig?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  targetRole?: string | null
+  companyName?: string | null
+  jobDescription?: string | null
+  atsScore?: number | null
+  atsFeedback?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  content: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  parentResume?: Prisma.ResumeCreateNestedOneWithoutVariantsInput
+  variants?: Prisma.ResumeCreateNestedManyWithoutParentResumeInput
+}
+
+export type ResumeUncheckedCreateWithoutVersionsInput = {
+  id?: string
+  userId: string
+  title: string
+  isMaster?: boolean
+  parentResumeId?: string | null
+  slug?: string | null
+  isPublic?: boolean
+  templateId?: string
+  themeConfig?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  targetRole?: string | null
+  companyName?: string | null
+  jobDescription?: string | null
+  atsScore?: number | null
+  atsFeedback?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  content: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  variants?: Prisma.ResumeUncheckedCreateNestedManyWithoutParentResumeInput
+}
+
+export type ResumeCreateOrConnectWithoutVersionsInput = {
+  where: Prisma.ResumeWhereUniqueInput
+  create: Prisma.XOR<Prisma.ResumeCreateWithoutVersionsInput, Prisma.ResumeUncheckedCreateWithoutVersionsInput>
+}
+
+export type ResumeUpsertWithoutVersionsInput = {
+  update: Prisma.XOR<Prisma.ResumeUpdateWithoutVersionsInput, Prisma.ResumeUncheckedUpdateWithoutVersionsInput>
+  create: Prisma.XOR<Prisma.ResumeCreateWithoutVersionsInput, Prisma.ResumeUncheckedCreateWithoutVersionsInput>
+  where?: Prisma.ResumeWhereInput
+}
+
+export type ResumeUpdateToOneWithWhereWithoutVersionsInput = {
+  where?: Prisma.ResumeWhereInput
+  data: Prisma.XOR<Prisma.ResumeUpdateWithoutVersionsInput, Prisma.ResumeUncheckedUpdateWithoutVersionsInput>
+}
+
+export type ResumeUpdateWithoutVersionsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  isMaster?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  slug?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isPublic?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  templateId?: Prisma.StringFieldUpdateOperationsInput | string
+  themeConfig?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  targetRole?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  companyName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  jobDescription?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  atsScore?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  atsFeedback?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  content?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  parentResume?: Prisma.ResumeUpdateOneWithoutVariantsNestedInput
+  variants?: Prisma.ResumeUpdateManyWithoutParentResumeNestedInput
+}
+
+export type ResumeUncheckedUpdateWithoutVersionsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  isMaster?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  parentResumeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slug?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isPublic?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  templateId?: Prisma.StringFieldUpdateOperationsInput | string
+  themeConfig?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  targetRole?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  companyName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  jobDescription?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  atsScore?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  atsFeedback?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  content?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  variants?: Prisma.ResumeUncheckedUpdateManyWithoutParentResumeNestedInput
+}
+
 export type ResumeCreateManyParentResumeInput = {
   id?: string
   userId: string
@@ -923,6 +1055,7 @@ export type ResumeUpdateWithoutParentResumeInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   variants?: Prisma.ResumeUpdateManyWithoutParentResumeNestedInput
+  versions?: Prisma.ResumeVersionUpdateManyWithoutResumeNestedInput
 }
 
 export type ResumeUncheckedUpdateWithoutParentResumeInput = {
@@ -943,6 +1076,7 @@ export type ResumeUncheckedUpdateWithoutParentResumeInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   variants?: Prisma.ResumeUncheckedUpdateManyWithoutParentResumeNestedInput
+  versions?: Prisma.ResumeVersionUncheckedUpdateManyWithoutResumeNestedInput
 }
 
 export type ResumeUncheckedUpdateManyWithoutParentResumeInput = {
@@ -971,10 +1105,12 @@ export type ResumeUncheckedUpdateManyWithoutParentResumeInput = {
 
 export type ResumeCountOutputType = {
   variants: number
+  versions: number
 }
 
 export type ResumeCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   variants?: boolean | ResumeCountOutputTypeCountVariantsArgs
+  versions?: boolean | ResumeCountOutputTypeCountVersionsArgs
 }
 
 /**
@@ -992,6 +1128,13 @@ export type ResumeCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Exten
  */
 export type ResumeCountOutputTypeCountVariantsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.ResumeWhereInput
+}
+
+/**
+ * ResumeCountOutputType without action
+ */
+export type ResumeCountOutputTypeCountVersionsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.ResumeVersionWhereInput
 }
 
 
@@ -1015,6 +1158,7 @@ export type ResumeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   updatedAt?: boolean
   parentResume?: boolean | Prisma.Resume$parentResumeArgs<ExtArgs>
   variants?: boolean | Prisma.Resume$variantsArgs<ExtArgs>
+  versions?: boolean | Prisma.Resume$versionsArgs<ExtArgs>
   _count?: boolean | Prisma.ResumeCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["resume"]>
 
@@ -1084,6 +1228,7 @@ export type ResumeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
 export type ResumeInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   parentResume?: boolean | Prisma.Resume$parentResumeArgs<ExtArgs>
   variants?: boolean | Prisma.Resume$variantsArgs<ExtArgs>
+  versions?: boolean | Prisma.Resume$versionsArgs<ExtArgs>
   _count?: boolean | Prisma.ResumeCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type ResumeIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1098,6 +1243,7 @@ export type $ResumePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
   objects: {
     parentResume: Prisma.$ResumePayload<ExtArgs> | null
     variants: Prisma.$ResumePayload<ExtArgs>[]
+    versions: Prisma.$ResumeVersionPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1513,6 +1659,7 @@ export interface Prisma__ResumeClient<T, Null = never, ExtArgs extends runtime.T
   readonly [Symbol.toStringTag]: "PrismaPromise"
   parentResume<T extends Prisma.Resume$parentResumeArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Resume$parentResumeArgs<ExtArgs>>): Prisma.Prisma__ResumeClient<runtime.Types.Result.GetResult<Prisma.$ResumePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   variants<T extends Prisma.Resume$variantsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Resume$variantsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ResumePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  versions<T extends Prisma.Resume$versionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Resume$versionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ResumeVersionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -2000,6 +2147,30 @@ export type Resume$variantsArgs<ExtArgs extends runtime.Types.Extensions.Interna
   take?: number
   skip?: number
   distinct?: Prisma.ResumeScalarFieldEnum | Prisma.ResumeScalarFieldEnum[]
+}
+
+/**
+ * Resume.versions
+ */
+export type Resume$versionsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the ResumeVersion
+   */
+  select?: Prisma.ResumeVersionSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the ResumeVersion
+   */
+  omit?: Prisma.ResumeVersionOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ResumeVersionInclude<ExtArgs> | null
+  where?: Prisma.ResumeVersionWhereInput
+  orderBy?: Prisma.ResumeVersionOrderByWithRelationInput | Prisma.ResumeVersionOrderByWithRelationInput[]
+  cursor?: Prisma.ResumeVersionWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.ResumeVersionScalarFieldEnum | Prisma.ResumeVersionScalarFieldEnum[]
 }
 
 /**

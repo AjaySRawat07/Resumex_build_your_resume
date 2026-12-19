@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@clerk/nextjs/server";
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { z } from "zod";
 import { prisma } from "@/server/db/prisma";
 import {
@@ -336,7 +336,8 @@ export async function getResumeByIdAction(
 
 export async function updateResumeAction(
   id: string,
-  patch: z.infer<typeof updateResumePatchSchema>
+  patch: z.infer<typeof updateResumePatchSchema>,
+  expectedUpdatedAt: string
 ): Promise<{ ok: true; updatedAt: string } | { ok: false; error: string }> {
   try {
     const { userId } = await auth();
@@ -345,7 +346,7 @@ export async function updateResumeAction(
     }
 
     const parsed = updateResumePatchSchema.safeParse(patch);
-    if (!parsed.success) {
+    if (!parsed.success || !z.iso.datetime().safeParse(expectedUpdatedAt).success) {
       return { ok: false, error: "Invalid resume update fields." };
     }
 
@@ -375,7 +376,7 @@ export async function updateResumeAction(
     if (parsed.data.atsFeedback !== undefined) {
       data.atsFeedback =
         parsed.data.atsFeedback === null
-          ? undefined
+          ? Prisma.DbNull
           : toJsonValue(parsed.data.atsFeedback);
     }
     if (parsed.data.content !== undefined) {
@@ -383,7 +384,7 @@ export async function updateResumeAction(
     }
 
     const updated = await prisma.resume.update({
-      where: { id: existing.id },
+      where: { id: existing.id, userId, updatedAt: new Date(expectedUpdatedAt) },
       data,
       select: { updatedAt: true },
     });
@@ -393,7 +394,10 @@ export async function updateResumeAction(
     }
 
     return { ok: true, updatedAt: updated.updatedAt.toISOString() };
-  } catch {
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+      return {ok:false,error:"This resume changed in another tab. Copy your unsaved edits before reloading."};
+    }
     return {
       ok: false,
       error: "Failed to save resume changes. Please try again.",
@@ -525,18 +529,30 @@ export async function deleteResumeAction(
       return { ok: false, error: "Authentication required." };
     }
 
-    const existing = await prisma.resume.findFirst({
-      where: { id, userId },
-      select: { id: true, slug: true },
+    if (typeof id !== "string" || !id) return { ok: false, error: "Invalid resume." };
+    const existing = await prisma.$transaction(async (tx) => {
+      const row = await tx.resume.findFirst({
+        where: { id, userId },
+        select: { slug: true, isMaster: true },
+      });
+      if (!row) return null;
+      await tx.resume.delete({ where: { id, userId } });
+      if (row.isMaster) {
+        const next = await tx.resume.findFirst({
+          where: { userId },
+          orderBy: [{ isMaster: "desc" }, { updatedAt: "desc" }],
+          select: { id: true, isMaster: true },
+        });
+        if (next && !next.isMaster) {
+          await tx.resume.update({
+            where: { id: next.id, userId },
+            data: { isMaster: true, parentResumeId: null },
+          });
+        }
+      }
+      return row;
     });
-
-    if (!existing) {
-      return { ok: false, error: "Resume not found or access denied." };
-    }
-
-    await prisma.resume.delete({
-      where: { id: existing.id },
-    });
+    if (!existing) return { ok: false, error: "Resume not found or access denied." };
 
     revalidatePath("/dashboard");
     if (existing.slug) {

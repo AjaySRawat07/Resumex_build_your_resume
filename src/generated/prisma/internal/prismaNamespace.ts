@@ -398,7 +398,8 @@ type FieldRefInputType<Model, FieldType> = Model extends never ? never : FieldRe
 
 export const ModelName = {
   Resume: 'Resume',
-  AiUsageLog: 'AiUsageLog'
+  AiUsageLog: 'AiUsageLog',
+  ResumeVersion: 'ResumeVersion'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -414,7 +415,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "resume" | "aiUsageLog"
+    modelProps: "resume" | "aiUsageLog" | "resumeVersion"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -566,6 +567,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    ResumeVersion: {
+      payload: Prisma.$ResumeVersionPayload<ExtArgs>
+      fields: Prisma.ResumeVersionFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ResumeVersionFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeVersionPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ResumeVersionFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeVersionPayload>
+        }
+        findFirst: {
+          args: Prisma.ResumeVersionFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeVersionPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ResumeVersionFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeVersionPayload>
+        }
+        findMany: {
+          args: Prisma.ResumeVersionFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeVersionPayload>[]
+        }
+        create: {
+          args: Prisma.ResumeVersionCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeVersionPayload>
+        }
+        createMany: {
+          args: Prisma.ResumeVersionCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ResumeVersionCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeVersionPayload>[]
+        }
+        delete: {
+          args: Prisma.ResumeVersionDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeVersionPayload>
+        }
+        update: {
+          args: Prisma.ResumeVersionUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeVersionPayload>
+        }
+        deleteMany: {
+          args: Prisma.ResumeVersionDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ResumeVersionUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ResumeVersionUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeVersionPayload>[]
+        }
+        upsert: {
+          args: Prisma.ResumeVersionUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResumeVersionPayload>
+        }
+        aggregate: {
+          args: Prisma.ResumeVersionAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateResumeVersion>
+        }
+        groupBy: {
+          args: Prisma.ResumeVersionGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ResumeVersionGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ResumeVersionCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ResumeVersionCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -639,6 +714,18 @@ export const AiUsageLogScalarFieldEnum = {
 } as const
 
 export type AiUsageLogScalarFieldEnum = (typeof AiUsageLogScalarFieldEnum)[keyof typeof AiUsageLogScalarFieldEnum]
+
+
+export const ResumeVersionScalarFieldEnum = {
+  id: 'id',
+  resumeId: 'resumeId',
+  label: 'label',
+  snapshot: 'snapshot',
+  score: 'score',
+  createdAt: 'createdAt'
+} as const
+
+export type ResumeVersionScalarFieldEnum = (typeof ResumeVersionScalarFieldEnum)[keyof typeof ResumeVersionScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -924,6 +1011,7 @@ export type PrismaClientOptions = PrismaClientOptionsWithAccelerateUrl | PrismaC
 export type GlobalOmitConfig = {
   resume?: Prisma.ResumeOmit
   aiUsageLog?: Prisma.AiUsageLogOmit
+  resumeVersion?: Prisma.ResumeVersionOmit
 }
 
 /* Types for Logging */

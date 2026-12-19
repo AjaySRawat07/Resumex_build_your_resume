@@ -51,3 +51,8 @@ export type Resume = Prisma.ResumeModel
  * 
  */
 export type AiUsageLog = Prisma.AiUsageLogModel
+/**
+ * Model ResumeVersion
+ *
+ */
+export type ResumeVersion = Prisma.ResumeVersionModel

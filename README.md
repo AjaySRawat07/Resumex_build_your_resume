@@ -2,7 +2,7 @@
 
 **Resumix** is a full-stack AI resume studio and ATS analyzer built with **Next.js 16 (App Router)**, **React 19**, **TypeScript**, **Tailwind CSS v4**, **Prisma 7 + Supabase PostgreSQL**, **Clerk**, **Google Gemini Flash**, **`@react-pdf/renderer`**, and **`pdfjs-dist`**.
 
-Sign in to use the 20 A4 templates, edit a resume, export a vector PDF, or scan a resume against a job description. Shared links also require sign-in.
+Guests can run two resume scans, including evaluations against suggested roles. Sign in for the editor, saved versions, additional scans, PDF export and shared links.
 
 - **Built by:** Ajay Singh Rawat — [GitHub](https://github.com/AjaySRawat07) · [LinkedIn](https://linkedin.com/in/engineer-ajay)
 
@@ -135,10 +135,35 @@ All numbers below are measured directly on this repository ([docs/BASELINE.md](d
 | `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | Public | Optional | Embedded sign-up route (`/sign-up`). |
 | `GEMINI_API_KEY` | Server-only | AI | Google Gemini API key (`@google/genai`, strictly server-only). |
 | `GEMINI_MODEL` | Server-only | Optional | Model override (defaults to `gemini-3.5-flash-lite`). |
+| `GEMINI_FALLBACK_API_KEY` | Server-only | Optional | Second Gemini account. Uses the same model as the primary key and takes priority over OpenAI. Leave the OpenAI settings blank for Gemini-only operation. |
+| `OPENAI_API_KEY` and `OPENAI_FALLBACK_MODEL` | Server-only | Optional | Set both to allow a second provider to process AI prompts, including resume and job text. Use a Chat Completions model with JSON object support. |
+| `FEEDBACK_EMAIL_USER` and `FEEDBACK_EMAIL_APP_PASSWORD` | Server-only | Optional | Gmail sender and its app password for Nodemailer. |
+| `FEEDBACK_EMAIL_TO` | Server-only | Optional | One feedback inbox. Defaults to the sender address. |
+| `GUEST_LIMIT_SECRET` | Server-only | Optional | Stable secret for signing guest review cookies. Use the same value on every app instance. |
 | `UPSTASH_REDIS_REST_URL` | Server-only | Optional | Upstash Redis REST endpoint for multi-instance distributed rate limiting. |
 | `UPSTASH_REDIS_REST_TOKEN` | Server-only | Optional | Upstash Redis REST token. Falls back to Prisma + per-instance burst limits when unset. |
 
 ---
+
+## Phase 8 · Resume intelligence
+
+Open a saved resume and use **AI Match** to enter a job description. **Tailor to job** prepares suggested edits. Select changes individually or select all, compare highlighted text and apply only what you approve. Closing the review discards the proposal. If AI is unavailable, a limited set of skill ordering and action verb edits can still be proposed.
+
+Both sides of the comparison use the same job description and the same rules-based scorer. The baseline starts with the opened document and resets to the previous draft when applying or restoring. The AI review in **Run AI ATS match** is separate. Reordering skills may improve readability without increasing the score.
+
+**Version history** lets you name a saved copy, compare it with the current draft and restore it. Approval saves both the previous draft and the approved one. Restore saves the outgoing draft first. The newest 20 versions per resume include text, title, job description, template and layout. They exclude sharing preferences and public URLs. Deleting a resume also removes its saved versions.
+
+### Database setup
+
+For a database with the existing Resume table, apply [the Phase 8 SQL](prisma/phase8.sql) once using the database owner before enabling cloud version saves. The script creates a table with row-level security and a cascading foreign key. The server database role needs access to the new table. Regenerate the Prisma client with `npx prisma generate` after installing dependencies. The browser tests use a separate in-memory PostgreSQL database and synthetic resumes.
+
+## Feedback, scoring and deletion
+
+Set optional credentials in the ignored local environment file and restart the app. Signed-in users can send three reports per minute. Only the selected topic and comment are emailed. No resume or account details are attached automatically.
+
+The scan shows preliminary text checks while the model reviews the resume. The report explains the weighted rule score and any AI contribution. Provider errors leave the rules available. The backup can take over before the first visible token. A cancelled or partially delivered stream is never replayed.
+
+Hub settings require a typed confirmation and a recent Clerk verification for account deletion. The app removes the user's private scan archive, database records and Clerk identity in that order. Keep storage configured if it has ever held scans. There is no cross-service transaction, so failed deletions may require a retry. Deleting a single resume disables its link and leaves separate uploads alone. Deleting the master promotes the most recently updated remaining resume.
 
 ## Scripts, Tests & Eval Commands
 

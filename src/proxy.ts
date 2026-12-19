@@ -4,7 +4,7 @@ import {
   type NextRequest,
 } from "next/server";
 import { clerkMiddleware } from "@clerk/nextjs/server";
-import { hasValidClerkPublishableKey } from "@/lib/clerk-config";
+import { shouldMountClerkProvider } from "@/lib/clerk-config";
 import { isPublicPage, loginPath } from "@/lib/access";
 
 import { appOrigin } from "@/lib/app-origin";
@@ -20,7 +20,9 @@ async function access(
   if (pathname === "/architecture")
     return new NextResponse(null, { status: 404 });
   const api = pathname.startsWith("/api/");
-  if (api && pathname !== "/api/health" && !signedIn) {
+  const isGuestAllowedApi =
+    pathname === "/api/health" || pathname === "/api/ai/parse-resume";
+  if (api && !isGuestAllowedApi && !signedIn) {
     return NextResponse.json(
       { error: "Sign in required.", code: "UNAUTHORIZED" },
       { status: 401 }
@@ -42,7 +44,14 @@ async function access(
       );
   }
   const login = /^\/(login|sign-up)(\/|$)/.test(pathname);
-  if (login || pathname === "/api/ai/parse-resume") {
+  const isPrefetch =
+    req.headers.has("next-router-prefetch") ||
+    req.headers.has("next-router-segment-prefetch") ||
+    Boolean(req.headers.get("sec-purpose")?.includes("prefetch")) ||
+    req.headers.get("purpose") === "prefetch";
+  const isScanPost =
+    pathname === "/api/ai/parse-resume" && req.method === "POST";
+  if ((login && !isPrefetch) || isScanPost) {
     const ip =
       req.headers.get("x-real-ip") ||
       req.headers.get("x-forwarded-for")?.split(",")[0] ||
@@ -76,9 +85,9 @@ async function access(
   if (
     signedIn ||
     isPublicPage(pathname) ||
+    isGuestAllowedApi ||
     [
       "/health",
-      "/api/health",
       "/robots.txt",
       "/sitemap.xml",
       "/opengraph-image",
@@ -97,7 +106,7 @@ const clerkHandler = clerkMiddleware(async (auth, req) => {
 });
 
 export default function proxy(req: NextRequest, event: NextFetchEvent) {
-  if (hasValidClerkPublishableKey() && process.env.CLERK_SECRET_KEY) {
+  if (shouldMountClerkProvider()) {
     return clerkHandler(req, event);
   }
   return access(req, false);

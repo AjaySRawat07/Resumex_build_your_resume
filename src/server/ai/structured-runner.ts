@@ -2,30 +2,10 @@ import "server-only";
 
 import type { Schema } from "@google/genai";
 import type { z } from "zod";
-import { AI_MODEL, getGeminiClient } from "@/server/ai/client";
-import { RESUMIX_SYSTEM_INSTRUCTION } from "@/server/ai/prompts";
+import { generateReply } from "./provider";
 import { logAiUsage } from "@/server/ai/telemetry";
 
 const DEFAULT_TIMEOUT_MS = 20_000;
-
-async function withTimeout<T>(
-  promise: Promise<T>,
-  timeoutMs: number
-): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      promise,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => {
-          reject(new Error("AI_REQUEST_TIMEOUT"));
-        }, timeoutMs);
-      }),
-    ]);
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-}
 
 export interface RunStructuredJsonParams<T> {
   userId: string;
@@ -42,9 +22,9 @@ export type RunStructuredJsonResult<T> =
   | { ok: false; error: string };
 
 /**
- * Executes a Gemini structured JSON request with:
+ * Executes a structured JSON request with:
  * - Strict `systemInstruction` fencing
- * - Hard request timeout (default 20s)
+ * - Per-provider deadlines
  * - Zod validation + 1 automatic repair retry on schema failure
  * - Non-blocking `AiUsageLog` telemetry (feature, latencyMs, tokens, status)
  */
@@ -61,37 +41,16 @@ export async function runStructuredGeminiJson<T>({
   let totalTokens = 0;
 
   try {
-    const ai = getGeminiClient();
-
     const invokeOnce = async (contents: string) => {
-      const attemptCall = async () => {
-        const response = await withTimeout(
-          ai.models.generateContent({
-            model: AI_MODEL,
-            contents,
-            config: {
-              systemInstruction: RESUMIX_SYSTEM_INSTRUCTION,
-              responseMimeType: "application/json",
-              responseSchema,
-              temperature,
-            },
-          }),
-          timeoutMs
-        );
-        totalTokens += response.usageMetadata?.totalTokenCount ?? 0;
-        return response.text?.trim() ?? "";
-      };
-
-      try {
-        return await attemptCall();
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "";
-        if (/(503|UNAVAILABLE|high demand|overloaded)/i.test(msg)) {
-          await new Promise((r) => setTimeout(r, 1200));
-          return await attemptCall();
-        }
-        throw err;
-      }
+      const response = await generateReply({
+        contents,
+        schema: responseSchema,
+        temperature,
+        timeoutMs,
+        acceptsJson: (value) => zodSchema.safeParse(value).success,
+      });
+      totalTokens += response.usageMetadata?.totalTokenCount ?? 0;
+      return response.text?.trim() ?? "";
     };
 
     const firstRaw = await invokeOnce(prompt);
@@ -160,7 +119,7 @@ export async function runStructuredGeminiJson<T>({
   } catch (err) {
     const latencyMs = Date.now() - startedAt;
     const isTimeout =
-      err instanceof Error && err.message === "AI_REQUEST_TIMEOUT";
+      err instanceof Error && ["AbortError", "TimeoutError"].includes(err.name);
 
     await logAiUsage({
       userId,
@@ -173,7 +132,7 @@ export async function runStructuredGeminiJson<T>({
     return {
       ok: false,
       error: isTimeout
-        ? "AI request timed out after 20 seconds. Please retry."
+        ? "AI request timed out. Please retry."
         : "AI service could not complete this request right now. Please try again shortly.",
     };
   }

@@ -1,3 +1,4 @@
+import { RULE_WEIGHT, weightedScore, ruleValues } from "@/lib/scorecard";
 import type { ResumeData } from "@/types/resume";
 
 export interface DeterministicAtsBreakdown {
@@ -56,7 +57,7 @@ export interface HybridAtsResult {
  * Curated canonical skill/phrase dictionary + common synonyms for tech, product,
  * and data roles. Each entry maps aliases to a clean canonical display term.
  */
-const CANONICAL_TERMS: ReadonlyArray<{
+export const CANONICAL_TERMS: ReadonlyArray<{
   canonical: string;
   aliases: readonly string[];
 }> = [
@@ -190,7 +191,7 @@ function escapeRegExp(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function containsAlias(haystackLower: string, alias: string): boolean {
+export function containsAlias(haystackLower: string, alias: string): boolean {
   if (alias.length <= 2 || alias.includes("+") || alias.includes(".") || alias.includes("/")) {
     const pattern = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(alias)}(?:$|[^a-z0-9])`, "i");
     return pattern.test(haystackLower);
@@ -507,31 +508,14 @@ export function computeDeterministicAtsScore(
       contactInfo * 0.15 +
       lengthDensity * 0.15
   );
-  const impactScore = clamp(quantifiedBullets * 0.6 + actionVerbs * 0.4);
-
-  const score = clamp(
-    keywordMatch * 0.38 +
-      impactScore * 0.27 +
-      sectionCompleteness * 0.12 +
-      formattingSafety * 0.1 +
-      lengthDensity * 0.07 +
-      contactInfo * 0.06
-  );
-
+  const breakdown = { keywordMatch, sectionCompleteness, quantifiedBullets, actionVerbs,
+    lengthDensity, contactInfo, formattingSafety };
   return {
-    score,
+    score: weightedScore(breakdown),
     keywordScore,
     formattingScore,
-    impactScore,
-    breakdown: {
-      keywordMatch,
-      sectionCompleteness,
-      quantifiedBullets,
-      actionVerbs,
-      lengthDensity,
-      contactInfo,
-      formattingSafety,
-    },
+    impactScore: ruleValues(breakdown).impactScore,
+    breakdown,
     matchedKeywords: matchedKeywords.slice(0, 20),
     missingKeywords: missingKeywords.slice(0, 10),
     wordCount,
@@ -601,7 +585,7 @@ export function blendHybridAtsScore(
   }
 
   return {
-    score: clamp(deterministic.score * 0.6 + semantic.score * 0.4),
+    score: clamp((deterministic.score * RULE_WEIGHT + clamp(semantic.score) * (100 - RULE_WEIGHT)) / 100),
     deterministicScore: deterministic.score,
     semanticScore: clamp(semantic.score),
     keywordScore: clamp(

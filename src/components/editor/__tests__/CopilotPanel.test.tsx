@@ -3,6 +3,8 @@ import { CopilotPanel } from "@/components/editor/CopilotPanel";
 import { streamCopilotResponse } from "@/lib/copilot-stream-client";
 import { DEFAULT_RESUME_DESIGN, PERSONA_SEEDS } from "@/types/resume";
 
+jest.mock("@/actions/feedback", () => ({ sendFeedback: jest.fn() }));
+
 jest.mock("@/lib/copilot-stream-client", () => ({
   streamCopilotResponse: jest.fn(),
 }));

@@ -12,7 +12,7 @@ import {
   ScanSearch,
   Settings,
 } from "lucide-react";
-import { toast } from "sonner";
+import { AccountSettings } from "@/components/dashboard/AccountSettings";
 import { cn } from "cn";
 import {
   DASHBOARD_SIDEBAR_ITEMS,
@@ -87,18 +87,7 @@ export function AppSidebar() {
       </nav>
 
       <div className="space-y-2 border-t border-hairline p-3">
-        <button
-          type="button"
-          onClick={() =>
-            toast.info("Workspace settings", {
-              description: "Theme and profile controls are shown below.",
-            })
-          }
-          className="flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
-        >
-          <Settings className="h-4 w-4" aria-hidden="true" />
-          <span>Settings</span>
-        </button>
+        {clerkMounted && <Show when="signed-in"><AccountSettings /></Show>}
 
         <div className="flex items-center justify-between rounded-md border border-hairline bg-surface px-3 py-2 shadow-e0">
           <ThemeToggle />

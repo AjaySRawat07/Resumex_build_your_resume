@@ -17,12 +17,14 @@ import {
 } from "@/components/ui/dialog";
 
 interface DeleteResumeDialogProps {
+  master?: boolean;
   variant: SerializedResumeRecord | null;
   onClose: () => void;
   onDeleted: (deletedId: string) => void;
 }
 
 export function DeleteResumeDialog({
+  master,
   variant,
   onClose,
   onDeleted,
@@ -41,7 +43,7 @@ export function DeleteResumeDialog({
       }
 
       onDeleted(variant.id);
-      toast.success("Deleted tailored variant");
+      toast.success(master ? "Deleted master resume" : "Deleted tailored variant");
       onClose();
     } catch {
       toast.error("Could not delete resume. Try again.");
@@ -64,11 +66,11 @@ export function DeleteResumeDialog({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Delete tailored variant?</DialogTitle>
+          <DialogTitle>{master ? "Delete master resume?" : "Delete tailored variant?"}</DialogTitle>
           <DialogDescription>
             This permanently removes{" "}
             <span className="font-semibold text-ink">{label}</span> from your
-            hub. Your master resume remains untouched.
+            hub and disables its public link. {master ? "Your other resumes stay saved. The most recent becomes your master." : "Your master resume remains untouched."} Separately archived scans remain until account deletion.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -80,7 +82,7 @@ export function DeleteResumeDialog({
             loading={isDeleting}
             onClick={handleConfirm}
           >
-            {isDeleting ? "Deleting..." : "Delete variant"}
+            {isDeleting ? "Deleting..." : master ? "Delete master" : "Delete variant"}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -12,6 +12,7 @@ export type SaveStatus = "idle" | "saving" | "saved" | "error" | "local";
 export interface ResumeEditorInitialProps {
   mode: "cloud" | "guest";
   resumeId?: string;
+  initialUpdatedAt?: string;
   initialTitle: string;
   initialTemplateId: string;
   initialAccentColor: string;

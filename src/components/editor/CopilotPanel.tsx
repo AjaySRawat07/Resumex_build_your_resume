@@ -35,6 +35,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { AiFeedback } from "@/components/shared/AiFeedback";
 import { Textarea } from "@/components/ui/textarea";
 
 const STARTER_COMMANDS = [
@@ -574,6 +575,7 @@ export function CopilotPanel({
 
         {/* Bottom Command Composer */}
         <div className="border-t border-hairline bg-surface p-4">
+          {mode === "cloud" && <AiFeedback area="Copilot" />}
           {turnLimitReached ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warn/30 bg-warn-tint px-3 py-2.5 text-xs text-warn">
               <span>

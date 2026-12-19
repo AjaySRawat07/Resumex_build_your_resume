@@ -111,7 +111,7 @@ export function TailorVariantDialog({
             className="h-44 max-h-52 sm:h-52"
             value={jobDescription}
             onChange={(e) => setJobDescription(e.target.value)}
-            placeholder="Paste the job posting text so Gemini can compare keywords and rewrite weak bullets..."
+            placeholder="Paste the job posting text so AI can compare keywords and rewrite weak bullets..."
           />
 
           <DialogFooter>

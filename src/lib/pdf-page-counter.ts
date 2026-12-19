@@ -1,7 +1,6 @@
 "use client";
 
-import React from "react";
-import type { DocumentProps } from "@react-pdf/renderer";
+import { generateResumeBlob } from "@/components/pdf/generateResumePdf";
 import {
   executeFitToOnePagePlan,
   type FitProgressUpdate,
@@ -24,22 +23,11 @@ export async function measureRealPdfPageCount({
   accentColor?: string;
   designConfig?: Partial<ResumeDesignConfig> | null;
 }): Promise<{ pageCount: number; byteLength: number }> {
-  const [{ pdf }, { ResumePdfDocument }, pdfjs] = await Promise.all([
-    import("@react-pdf/renderer"),
-    import("@/components/pdf/ResumePdfDocument"),
+  const [blob, pdfjs] = await Promise.all([
+    generateResumeBlob({data, templateId, accentColor, designConfig}),
     import("pdfjs-dist"),
   ]);
-
   pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
-
-  const docElement = React.createElement(ResumePdfDocument, {
-    data,
-    templateId,
-    accentColor,
-    designConfig,
-  }) as unknown as React.ReactElement<DocumentProps>;
-
-  const blob = await pdf(docElement).toBlob();
   const buffer = await blob.arrayBuffer();
   const bytes = new Uint8Array(buffer);
 

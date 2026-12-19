@@ -21,6 +21,7 @@ import {
 } from "@/actions/resume";
 import { streamAiText } from "@/lib/ai-stream-client";
 import { CoverLetterDialog } from "@/components/dashboard/CoverLetterDialog";
+import { AccountSettings } from "./AccountSettings";
 import { DeleteResumeDialog } from "@/components/dashboard/DeleteResumeDialog";
 import { TailorVariantDialog } from "@/components/dashboard/TailorVariantDialog";
 import { ResumixLogoMark } from "@/components/layout/Navbar";
@@ -228,6 +229,7 @@ export function DashboardHubClient({
             <ThemeToggle />
             {clerkMounted && (
               <Show when="signed-in">
+                <AccountSettings />
                 <UserButton />
               </Show>
             )}
@@ -380,6 +382,9 @@ export function DashboardHubClient({
                             size="sm"
                             label="Export PDF"
                           />
+                          <Button variant="ghost" size="sm" className="text-danger" onClick={() => setVariantToDelete(master)}>
+                            Delete master
+                          </Button>
                         </div>
                       </div>
                     </div>
@@ -562,9 +567,11 @@ export function DashboardHubClient({
       <DeleteResumeDialog
         variant={variantToDelete}
         onClose={() => setVariantToDelete(null)}
-        onDeleted={(deletedId) =>
-          setVariants((prev) => prev.filter((v) => v.id !== deletedId))
-        }
+        master={Boolean(master && variantToDelete?.id === master.id)}
+        onDeleted={(deletedId) => {
+          if (deletedId === master?.id) window.location.reload();
+          else setVariants((prev) => prev.filter((v) => v.id !== deletedId));
+        }}
       />
     </div>
   );

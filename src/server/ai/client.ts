@@ -12,10 +12,11 @@ export const AI_MODEL =
 let cachedGeminiClient: GoogleGenAI | null = null;
 
 /**
- * Returns the server-only Google GenAI client initialized with `GEMINI_API_KEY`.
+ * Cache only the primary client. A backup request must use its own key.
  */
-export function getGeminiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
+export function getGeminiClient(backupKey?: string): GoogleGenAI {
+  if (backupKey) return new GoogleGenAI({ apiKey: backupKey });
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     throw new Error(
       "Missing GEMINI_API_KEY environment variable. Add it to .env.local."

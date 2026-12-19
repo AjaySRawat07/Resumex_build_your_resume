@@ -10,4 +10,5 @@
  */
 export type * from './models/Resume'
 export type * from './models/AiUsageLog'
+export type * from './models/ResumeVersion'
 export type * from './commonInputTypes'

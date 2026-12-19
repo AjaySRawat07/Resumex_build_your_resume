@@ -54,6 +54,8 @@ export default async function CloudResumeEditorPage({
   return (
     <ResumeEditorWorkspace
       mode="cloud"
+      key={resume.id}
+      initialUpdatedAt={resume.updatedAt}
       resumeId={resume.id}
       initialTitle={resume.title}
       initialTemplateId={resume.templateId}

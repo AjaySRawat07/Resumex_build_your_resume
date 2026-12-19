@@ -42,6 +42,9 @@ yarn-error.log*
 next-env.d.ts
 
 # generated prisma client & test outputs
-/src/generated/prisma
+/src/generated/prisma/*
+!/src/generated/prisma/models/
+/src/generated/prisma/models/*
+!/src/generated/prisma/models/ResumeVersion.ts
 /playwright-report
 /test-results

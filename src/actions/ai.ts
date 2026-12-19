@@ -1,6 +1,7 @@
 "use server";
 
 import { auth } from "@clerk/nextjs/server";
+import { prepareEdits, suggestionsFormat, suggestionsSchema, tailorPrompt } from "@/server/ai/tailoring";
 import { Type, type Schema } from "@google/genai";
 import { z } from "zod";
 import {
@@ -58,6 +59,7 @@ const atsSemanticOutputSchema = z.object({
 
 export interface AtsAnalysisResult {
   score: number;
+  targeted?: boolean;
   deterministicScore?: number;
   semanticScore?: number;
   keywordScore: number;
@@ -243,7 +245,7 @@ export async function analyzeAtsMatchAction(input: {
   });
 
   if (!semanticResult.ok) {
-    return semanticResult;
+    return { ok: true, data: { ...deterministic, deterministicScore: deterministic.score } };
   }
 
   const hybrid = blendHybridAtsScore(deterministic, semanticResult.data);
@@ -668,5 +670,43 @@ export async function writeQuantifiedBulletAction(input: {
     error:
       secondAttempt.check.reason ||
       "Rejected AI draft because it included unverified numbers. Try adding your real metrics or click Retry.",
+  };
+}
+
+export async function proposeTailoringAction(input: {
+  resumeData: ResumeData;
+  jobDescription: string;
+}) {
+  const checked = z
+    .object({
+      resumeData: resumeDataInputSchema,
+      jobDescription: z.string().trim().min(10).max(50000),
+    })
+    .safeParse(input);
+  if (!checked.success)
+    return {
+      ok: false as const,
+      error:
+        "Check your resume and enter at least 10 characters of the job description.",
+    };
+  const guard = await requireAuthAndQuota("tailor_resume");
+  if (!guard.ok) return guard;
+  const { resumeData, jobDescription } = checked.data;
+  const result = await runStructuredGeminiJson({
+    userId: guard.userId,
+    feature: "tailor_resume",
+    prompt: tailorPrompt(resumeData, jobDescription),
+    responseSchema: suggestionsFormat,
+    zodSchema: suggestionsSchema,
+    temperature: 0.2,
+  });
+  return {
+    ok: true as const,
+    offline: !result.ok,
+    edits: prepareEdits(
+      resumeData,
+      jobDescription,
+      result.ok ? result.data.edits : []
+    ),
   };
 }

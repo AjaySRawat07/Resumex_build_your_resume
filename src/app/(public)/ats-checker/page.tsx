@@ -1,7 +1,7 @@
 "use client";
-import { authenticatedFetch } from "@/lib/access";
 
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import {
@@ -9,7 +9,7 @@ import {
   ArrowRight,
   CheckCircle2,
   FileText,
-  Loader2,
+  Lock,
   Sparkles,
   Upload,
   X,
@@ -18,16 +18,31 @@ import { toast } from "sonner";
 import { cn } from "cn";
 import { createResumeFromParsedAction } from "@/actions/resume";
 import { ATS_CHECKER_SAMPLE_PREVIEW } from "@/config/sample-data";
+import { clearDraft, loginPath, redirectExpiredSession } from "@/lib/access";
 import { useClerkMounted } from "@/components/providers/AppProviders";
+import { MatchingRolesSection } from "@/components/shared/MatchingRolesSection";
 import { ScoreRing } from "@/components/shared/ScoreRing";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { useGuestResumeStore } from "@/store/useGuestResumeStore";
+import type { RecommendedRole } from "@/server/ai/role-matcher";
 import type { ResumeData } from "@/types/resume";
 
-interface AtsReportState {
+import { ScanProgress, ScoreBreakdown } from "@/components/shared/ScanProgress";
+import { AiFeedback } from "@/components/shared/AiFeedback";
+import { readScanResponse } from "@/lib/scan-response";
+import type { ScoreDetails } from "@/lib/scorecard";
+
+interface GuestAllowanceState {
+  limit: number;
+  used: number;
+  remaining: number;
+}
+
+interface AtsReportState extends Partial<ScoreDetails> {
+  matchedKeywords?: string[];
   overallScore: number;
   keywordMatch: number;
   atsFormatting: number;
@@ -49,6 +64,49 @@ const SAMPLE_REPORT_STATE: AtsReportState = {
   isLiveScan: false,
 };
 
+const SAMPLE_RECOMMENDED_ROLES: RecommendedRole[] = [
+  {
+    id: "frontend-developer",
+    title: "Frontend Developer",
+    matchScore: 84,
+    summary:
+      'Your experience with React, Next.js, and TypeScript aligns closely with Frontend Developer expectations, demonstrated by shipping responsive web interfaces and reusable UI components.',
+    matchedSkills: ["React", "Next.js", "TypeScript", "Tailwind CSS"],
+    targetJobDescription:
+      "Frontend Developer responsible for building responsive, accessible web applications with React, Next.js, TypeScript, and Tailwind CSS, integrating REST APIs, and writing automated tests.",
+  },
+  {
+    id: "backend-developer",
+    title: "Backend Developer",
+    matchScore: 79,
+    summary:
+      "Your experience with Node.js, PostgreSQL, and REST APIs aligns closely with Backend Developer responsibilities across data modeling, authentication, and service reliability.",
+    matchedSkills: ["Node.js", "PostgreSQL", "REST APIs", "Prisma"],
+    targetJobDescription:
+      "Backend Developer to design and maintain scalable APIs, relational data models, authentication, and backend services using Node.js, Python, PostgreSQL, and Redis.",
+  },
+  {
+    id: "full-stack-developer",
+    title: "Full Stack Developer",
+    matchScore: 88,
+    summary:
+      "Your end-to-end delivery across React, Next.js, Node.js, and PostgreSQL makes you a strong fit for Full Stack Developer roles owning features from schema to UI.",
+    matchedSkills: ["React", "Next.js", "Node.js", "TypeScript", "PostgreSQL"],
+    targetJobDescription:
+      "Full Stack Developer to build and ship end-to-end features across React/Next.js frontend interfaces and Node.js/Python backend APIs with PostgreSQL and automated testing.",
+  },
+  {
+    id: "devops-engineer",
+    title: "DevOps Engineer",
+    matchScore: 71,
+    summary:
+      "Your work automating CI/CD pipelines with GitHub Actions and maintaining Docker environments gives you a solid foundation for DevOps and deployment reliability workflows.",
+    matchedSkills: ["Docker", "CI/CD", "GitHub Actions", "Observability"],
+    targetJobDescription:
+      "DevOps Engineer to automate CI/CD pipelines (GitHub Actions), containerize services with Docker and Kubernetes, and improve observability and cloud deployment reliability.",
+  },
+];
+
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 function ClerkAuthSyncObserver({
@@ -69,12 +127,17 @@ export default function AtsCheckerPage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [isSignedIn, setIsSignedIn] = useState(false);
+  const [guestAllowance, setGuestAllowance] =
+    useState<GuestAllowanceState | null>(null);
   const [inputMode, setInputMode] = useState<"pdf" | "text">("pdf");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [resumeText, setResumeText] = useState<string>("");
   const [jobDescription, setJobDescription] = useState<string>("");
   const [isDragging, setIsDragging] = useState(false);
+  const scanRequest = useRef<AbortController | null>(null);
+  const [preliminary, setPreliminary] = useState<ScoreDetails>();
   const [isScanning, setIsScanning] = useState(false);
+  const [evaluatingRoleId, setEvaluatingRoleId] = useState<string | null>(null);
   const [isOpeningEditor, setIsOpeningEditor] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const [scanErrorCode, setScanErrorCode] = useState<string | null>(null);
@@ -82,6 +145,42 @@ export default function AtsCheckerPage() {
 
   const [report, setReport] = useState<AtsReportState | null>(null);
   const [parsedResume, setParsedResume] = useState<ResumeData | null>(null);
+  const [recommendedRoles, setRecommendedRoles] = useState<RecommendedRole[]>(
+    []
+  );
+  const [unlockedRoleIds, setUnlockedRoleIds] = useState<Set<string>>(
+    () => new Set()
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/ai/parse-resume", { method: "GET", cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            authenticated?: boolean;
+            guestAllowance?: GuestAllowanceState | null;
+          } | null
+        ) => {
+          if (cancelled || !data) return;
+          if (typeof data.authenticated === "boolean") {
+            setIsSignedIn(data.authenticated);
+          }
+          if (data.authenticated) {
+            setGuestAllowance(null);
+          } else if (data.guestAllowance) {
+            setGuestAllowance(data.guestAllowance);
+          }
+        }
+      )
+      .catch(() => {
+        // Non-blocking status check
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const setGuestResumeData = useGuestResumeStore((s) => s.setResumeData);
   const setGuestJobDescription = useGuestResumeStore(
@@ -120,6 +219,7 @@ export default function AtsCheckerPage() {
     }
 
     setInputMode("pdf");
+    handleClearFile();
     setSelectedFile(file);
   };
 
@@ -151,14 +251,28 @@ export default function AtsCheckerPage() {
 
   const handleClearFile = () => {
     setSelectedFile(null);
+    resetReport();
+  };
+
+  const resetReport = () => {
     setParsedResume(null);
     setScanError(null);
     setScanErrorCode(null);
     setScanWarning(null);
     setReport(null);
+    setRecommendedRoles([]);
+    setUnlockedRoleIds(new Set());
   };
 
-  const handleScanResume = async () => {
+  const handleScanResume = async (
+    overrideJobDescription?: string,
+    roleId?: string
+  ) => {
+    const activeJd =
+      typeof overrideJobDescription === "string"
+        ? overrideJobDescription
+        : jobDescription;
+
     if (inputMode === "pdf" && !selectedFile) {
       fileInputRef.current?.click();
       return;
@@ -173,9 +287,12 @@ export default function AtsCheckerPage() {
       return;
     }
 
+    const controller = new AbortController();
+    scanRequest.current = controller;
+    setPreliminary(undefined);
     setIsScanning(true);
-    setReport(null);
-    setParsedResume(null);
+    setEvaluatingRoleId(roleId ?? null);
+
     setScanError(null);
     setScanErrorCode(null);
     setScanWarning(null);
@@ -187,20 +304,38 @@ export default function AtsCheckerPage() {
       } else {
         formData.append("resumeText", resumeText);
       }
-      formData.append("jobDescription", jobDescription);
+      formData.append("jobDescription", activeJd);
 
-      const response = await authenticatedFetch("/api/ai/parse-resume", {
+      const response = await fetch("/api/ai/parse-resume", {
         method: "POST",
+        signal: controller.signal,
+        headers: { Accept: "application/x-ndjson" },
         body: formData,
       });
 
-      const payload = (await response.json()) as {
+      const payload = (await readScanResponse(response, setPreliminary)) as {
         error?: string;
         code?: string;
         warning?: string;
+        guestAllowance?: GuestAllowanceState;
+        recommendedRoles?: RecommendedRole[];
         parsedResume?: ResumeData;
         atsReport?: Omit<AtsReportState, "isLiveScan">;
       };
+
+      if (payload.guestAllowance) {
+        setGuestAllowance(payload.guestAllowance);
+      }
+
+      if (
+        response.status === 401 &&
+        payload.code === "UNAUTHORIZED" &&
+        isSignedIn
+      ) {
+        clearDraft();
+        redirectExpiredSession(location.pathname + location.search);
+        return;
+      }
 
       if (!response.ok || !payload.atsReport) {
         const errMsg =
@@ -208,27 +343,79 @@ export default function AtsCheckerPage() {
           "Unable to complete ATS analysis right now. Please try again.";
         setScanError(errMsg);
         setScanErrorCode(payload.code ?? null);
-        toast.error("ATS scan failed", { description: errMsg });
+        toast.error(
+          payload.code === "FREE_LIMIT_REACHED"
+            ? "Free review limit reached"
+            : "ATS scan failed",
+          { description: errMsg }
+        );
         return;
       }
 
+      setJobDescription(activeJd);
       setParsedResume(payload.parsedResume ?? null);
       setScanWarning(payload.warning ?? null);
+      setRecommendedRoles(payload.recommendedRoles ?? []);
+      if (roleId) {
+        setUnlockedRoleIds((prev) => new Set(prev).add(roleId));
+      }
       setReport({
         ...payload.atsReport,
         isLiveScan: true,
       });
 
+      requestAnimationFrame(() =>
+        document
+          .getElementById("scan-report")
+          ?.scrollIntoView({ block: "start", behavior: "smooth" })
+      );
       toast.success("Instant ATS report ready", {
         description: `Overall match: ${payload.atsReport.overallScore}/100`,
       });
     } catch {
+      if (controller.signal.aborted) return;
       const msg = "Network error while analyzing your resume. Try again.";
       setScanError(msg);
       toast.error("Scan failed", { description: msg });
     } finally {
+      scanRequest.current = null;
       setIsScanning(false);
+      setEvaluatingRoleId(null);
     }
+  };
+
+  const handleEvaluateRecommendedRole = (role: RecommendedRole) => {
+    const hasResumeInput =
+      (inputMode === "pdf" && Boolean(selectedFile)) ||
+      (inputMode === "text" && resumeText.trim().length >= 40);
+
+    if (!isSignedIn && guestAllowance && guestAllowance.remaining <= 0) {
+      const msg =
+        "Only 2 free resume reviews are available without signing in. Please log in to continue.";
+      setScanError(msg);
+      setScanErrorCode("FREE_LIMIT_REACHED");
+      toast.error("Free review limit reached", { description: msg });
+      document
+        .getElementById("ats-upload-card")
+        ?.scrollIntoView({ block: "start", behavior: "smooth" });
+      return;
+    }
+
+    setJobDescription(role.targetJobDescription);
+
+
+    if (!hasResumeInput) {
+      toast.info(`Loaded ${role.title} target job description`, {
+        description:
+          "Upload a PDF or paste your resume text above and click Scan resume.",
+      });
+      document
+        .getElementById("ats-upload-card")
+        ?.scrollIntoView({ block: "start", behavior: "smooth" });
+      return;
+    }
+
+    void handleScanResume(role.targetJobDescription, role.id);
   };
 
   const handleAutoFixInEditor = async () => {
@@ -249,6 +436,11 @@ export default function AtsCheckerPage() {
             atsFeedback: report?.isLiveScan
               ? {
                   score: report.overallScore,
+                  targeted: report.targeted,
+                  deterministicScore: report.deterministicScore,
+                  semanticScore: report.semanticScore,
+                  breakdown: report.breakdown,
+                  matchedKeywords: report.matchedKeywords,
                   keywordScore: report.keywordMatch,
                   formattingScore: report.atsFormatting,
                   impactScore: report.quantifiedImpact,
@@ -297,7 +489,11 @@ export default function AtsCheckerPage() {
       <main className="mx-auto max-w-6xl px-4 pb-16 pt-10 sm:px-6 lg:px-8">
         <header className="mx-auto max-w-2xl text-center">
           <p className="font-mono text-xs font-medium text-signal">
-            PDF &amp; text ATS analyzer · Server-validated · Hybrid scoring
+            {isSignedIn
+              ? "PDF & text ATS analyzer · Server-validated · Hybrid scoring"
+              : guestAllowance
+                ? `Free ATS check · ${guestAllowance.remaining} of ${guestAllowance.limit} free reviews left without sign-in`
+                : "Free ATS check · First 2 resume reviews free without sign-in"}
           </p>
           <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-ink sm:text-5xl">
             Optimise your resume for ATS instantly.
@@ -311,7 +507,7 @@ export default function AtsCheckerPage() {
 
         <div className="mt-10 grid gap-6 lg:grid-cols-2 lg:items-start">
           {/* Card 01: Upload & Target Job */}
-          <Card elevation="1" className="min-w-0 p-6">
+          <Card id="ats-upload-card" elevation="1" className="min-w-0 scroll-mt-24 p-6">
             <div className="flex items-center justify-between border-b border-hairline pb-3.5">
               <h2 className="font-display text-xl font-semibold tracking-tight text-ink">
                 Upload &amp; target job
@@ -340,6 +536,7 @@ export default function AtsCheckerPage() {
                   type="button"
                   aria-pressed={inputMode === "pdf"}
                   onClick={() => {
+                    if(inputMode!=="pdf")resetReport();
                     setInputMode("pdf");
                     setScanError(null);
                     setScanErrorCode(null);
@@ -357,6 +554,7 @@ export default function AtsCheckerPage() {
                   type="button"
                   aria-pressed={inputMode === "text"}
                   onClick={() => {
+                    if(inputMode!=="text")resetReport();
                     setInputMode("text");
                     setScanError(null);
                     setScanErrorCode(null);
@@ -456,7 +654,7 @@ export default function AtsCheckerPage() {
                   maxLength={50_000}
                   className="h-60 max-h-72 sm:h-72"
                   value={resumeText}
-                  onChange={(e) => setResumeText(e.target.value)}
+                  onChange={(e) => { if (report) resetReport(); setResumeText(e.target.value); }}
                   placeholder="Paste your full resume text here..."
                 />
               )}
@@ -464,15 +662,37 @@ export default function AtsCheckerPage() {
               {scanError && (
                 <div
                   role="alert"
-                  className="mt-3 space-y-2 rounded-md border border-danger/25 bg-danger-tint px-3 py-2 text-xs text-danger"
+                  className={cn(
+                    "mt-3 space-y-2.5 rounded-md border px-3 py-2.5 text-xs",
+                    scanErrorCode === "FREE_LIMIT_REACHED"
+                      ? "border-accent-ink/30 bg-accent-tint text-ink"
+                      : "border-danger/25 bg-danger-tint text-danger"
+                  )}
                 >
                   <div className="flex items-start gap-2">
-                    <AlertTriangle
-                      className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                      aria-hidden="true"
-                    />
+                    {scanErrorCode === "FREE_LIMIT_REACHED" ? (
+                      <Lock
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-ink"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <AlertTriangle
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                    )}
                     <span>{scanError}</span>
                   </div>
+                  {scanErrorCode === "FREE_LIMIT_REACHED" && (
+                    <div className="pl-5">
+                      <Button asChild variant="accent" size="xs">
+                        <Link href={loginPath("/ats-checker")} prefetch={false}>
+                          Sign in to continue
+                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Link>
+                      </Button>
+                    </div>
+                  )}
                   {(scanErrorCode === "PDF_NO_TEXT" ||
                     scanErrorCode === "PDF_ENCRYPTED" ||
                     scanErrorCode === "PDF_CORRUPT") &&
@@ -518,7 +738,7 @@ export default function AtsCheckerPage() {
                   maxLength={50_000}
                   className="h-60 max-h-72 sm:h-72"
                   value={jobDescription}
-                  onChange={(e) => setJobDescription(e.target.value)}
+                  onChange={(e) => { if(report?.isLiveScan) resetReport(); setJobDescription(e.target.value); }}
                   placeholder="Paste the job requirements, stack keywords, or role responsibilities..."
                 />
               </div>
@@ -528,7 +748,7 @@ export default function AtsCheckerPage() {
                   variant="accent"
                   size="lg"
                   loading={isScanning}
-                  onClick={handleScanResume}
+                  onClick={() => void handleScanResume()}
                   className="flex-1"
                 >
                   {!isScanning &&
@@ -558,13 +778,12 @@ export default function AtsCheckerPage() {
               </div>
 
               <p className="mt-3 text-[11px] leading-relaxed text-ink-muted">
-                Google Gemini processes resume and job description text for AI feedback.
+                Google Gemini processes your resume and job description for AI feedback. If configured, OpenAI may process the same text as a backup.
               </p>
             </CardContent>
           </Card>
 
-          {/* Card 02: Instant AI ATS Report */}
-          <Card elevation="1" className="min-w-0 p-6">
+          <Card id="scan-report" elevation="1" className="min-w-0 scroll-mt-24 p-6">
             <div className="flex items-center justify-between border-b border-hairline pb-3.5">
               <div className="flex items-center gap-2">
                 <h2 className="font-display text-xl font-semibold tracking-tight text-ink">
@@ -581,21 +800,7 @@ export default function AtsCheckerPage() {
 
             <CardContent className="px-0 pb-0 pt-5">
               {isScanning ? (
-                <div className="flex min-h-[340px] flex-col items-center justify-center space-y-3 text-center">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-accent-tint text-accent-ink">
-                    <Loader2
-                      className="h-6 w-6 animate-spin"
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <p className="text-sm font-semibold text-ink">
-                    Parsing PDF sections &amp; scoring ATS match...
-                  </p>
-                  <p className="max-w-xs text-xs text-ink-muted">
-                    Gemini Flash is extracting your work history, projects,
-                    and missing role keywords.
-                  </p>
-                </div>
+                <ScanProgress preliminary={preliminary} onCancel={() => scanRequest.current?.abort()} />
               ) : !report ? (
                 <div className="flex min-h-[340px] flex-col items-center justify-center space-y-4 text-center">
                   <ScoreRing score={null} size="lg" />
@@ -606,7 +811,7 @@ export default function AtsCheckerPage() {
                     <p className="max-w-xs text-xs leading-relaxed text-ink-muted">
                       Attach your resume on the left and click{" "}
                       <span className="font-semibold text-ink">Scan resume</span>{" "}
-                      to receive a hybrid deterministic + Gemini Flash breakdown.
+                      to see your score and suggestions.
                     </p>
                   </div>
                   <Button
@@ -614,6 +819,7 @@ export default function AtsCheckerPage() {
                     size="sm"
                     onClick={() => {
                       setReport(SAMPLE_REPORT_STATE);
+                      setRecommendedRoles(SAMPLE_RECOMMENDED_ROLES);
                       if (!jobDescription.trim()) {
                         setJobDescription(
                           ATS_CHECKER_SAMPLE_PREVIEW.jobDescription
@@ -681,6 +887,8 @@ export default function AtsCheckerPage() {
                     </div>
                   </div>
 
+                  <ScoreBreakdown report={report} />
+                  {report.isLiveScan && isSignedIn && <AiFeedback area="Resume scan" />}
                   {report.missingKeywords.length > 0 && (
                     <div className="mt-5">
                       <h3 className="text-xs font-semibold text-ink">
@@ -738,6 +946,17 @@ export default function AtsCheckerPage() {
             </CardContent>
           </Card>
         </div>
+
+        {report && recommendedRoles.length > 0 && (
+          <MatchingRolesSection
+            roles={recommendedRoles}
+            isSignedIn={isSignedIn}
+            unlockedRoleIds={unlockedRoleIds}
+            evaluatingRoleId={evaluatingRoleId}
+            disabled={isScanning}
+            onEvaluateRole={handleEvaluateRecommendedRole}
+          />
+        )}
       </main>
     </div>
   );

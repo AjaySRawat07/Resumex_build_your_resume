@@ -1,5 +1,8 @@
 export function isPublicPage(path: string) {
-  return path === "/" || /^\/(login|sign-up|sign-in)(\/|$)/.test(path);
+  return (
+    path === "/" ||
+    /^\/(login|sign-up|sign-in|ats-checker)(\/|$)/.test(path)
+  );
 }
 
 export function loginPath(path: string, expired = false) {

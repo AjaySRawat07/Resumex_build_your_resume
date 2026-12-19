@@ -119,7 +119,7 @@ export function Navbar() {
               </>
             ) : (
               <Button asChild variant="outline" size="sm">
-                <Link href="/login">Sign in</Link>
+                <Link href="/login" prefetch={false}>Sign in</Link>
               </Button>
             )}
 
@@ -205,7 +205,7 @@ export function Navbar() {
                     </>
                   ) : (
                     <Button asChild variant="outline" className="w-full">
-                      <Link href="/login">Sign in</Link>
+                      <Link href="/login" prefetch={false}>Sign in</Link>
                     </Button>
                   )}
                 </div>

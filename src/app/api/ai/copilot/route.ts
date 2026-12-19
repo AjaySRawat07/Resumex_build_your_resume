@@ -6,14 +6,13 @@ import {
   parseRawCopilotOperations,
   validateCopilotOperations,
 } from "@/lib/copilot-ops";
-import { AI_MODEL, getGeminiClient } from "@/server/ai/client";
+import { streamReply, generateReply } from "@/server/ai/provider";
 import {
   buildCopilotExplanationPrompt,
   buildCopilotOperationsPrompt,
   buildCopilotResumeSnapshot,
   COPILOT_GEMINI_RESPONSE_SCHEMA,
 } from "@/server/ai/copilot-prompts";
-import { RESUMIX_SYSTEM_INSTRUCTION } from "@/server/ai/prompts";
 import {
   enforceAuthenticatedAiQuota,
   USER_DAILY_AI_LIMIT,
@@ -45,20 +44,6 @@ const copilotRequestSchema = z.object({
 });
 
 const OPS_TIMEOUT_MS = 20_000;
-
-async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      promise,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error("AI_REQUEST_TIMEOUT")), ms);
-      }),
-    ]);
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-}
 
 export async function POST(request: Request) {
   const startedAt = Date.now();
@@ -154,17 +139,7 @@ export async function POST(request: Request) {
       request.signal.addEventListener("abort", onAbort);
 
       try {
-        const ai = getGeminiClient();
-
-        // Stage 1: Stream concise plain-text explanation
-        const explainStream = await ai.models.generateContentStream({
-          model: AI_MODEL,
-          contents: explanationPrompt,
-          config: {
-            systemInstruction: RESUMIX_SYSTEM_INSTRUCTION,
-            temperature: 0.3,
-          },
-        });
+        const explainStream = streamReply({ contents: explanationPrompt, signal: request.signal, temperature: 0.3 });
 
         for await (const chunk of explainStream) {
           if (aborted || request.signal.aborted) {
@@ -194,34 +169,10 @@ export async function POST(request: Request) {
           return;
         }
 
-        // Stage 2: Generate structured typed edit operations (with 503 + schema retry)
-        const generateOps = async (contents: string) => {
-          const invoke = () =>
-            withTimeout(
-              ai.models.generateContent({
-                model: AI_MODEL,
-                contents,
-                config: {
-                  systemInstruction: RESUMIX_SYSTEM_INSTRUCTION,
-                  responseMimeType: "application/json",
-                  responseSchema: COPILOT_GEMINI_RESPONSE_SCHEMA,
-                  temperature: 0.2,
-                },
-              }),
-              OPS_TIMEOUT_MS
-            );
-
-          try {
-            return await invoke();
-          } catch (err) {
-            const msg = err instanceof Error ? err.message : "";
-            if (/(503|UNAVAILABLE|high demand|overloaded)/i.test(msg)) {
-              await new Promise((r) => setTimeout(r, 1200));
-              return await invoke();
-            }
-            throw err;
-          }
-        };
+        const generateOps = (contents: string) => generateReply({
+          contents, schema: COPILOT_GEMINI_RESPONSE_SCHEMA, temperature: 0.2,
+          signal: request.signal, timeoutMs: OPS_TIMEOUT_MS,
+        });
 
         const firstOpsResp = await generateOps(operationsPrompt);
         totalTokens += firstOpsResp.usageMetadata?.totalTokenCount ?? 0;
@@ -285,7 +236,7 @@ export async function POST(request: Request) {
         controller.close();
       } catch (err) {
         const isTimeout =
-          err instanceof Error && err.message === "AI_REQUEST_TIMEOUT";
+          err instanceof Error && ["AbortError","TimeoutError"].includes(err.name);
         await logAiUsage({
           userId,
           feature: "copilot",

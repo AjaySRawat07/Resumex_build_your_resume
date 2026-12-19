@@ -43,6 +43,7 @@ export const atsBreakdownSchema = z.object({
 
 export const strictAtsFeedbackSchema = z.object({
   score: z.number().min(0).max(100),
+  targeted: z.boolean().optional(),
   deterministicScore: z.number().min(0).max(100).optional(),
   semanticScore: z.number().min(0).max(100).optional(),
   keywordScore: z.number().min(0).max(100),

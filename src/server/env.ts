@@ -51,6 +51,11 @@ export function validateProductionEnv(env: NodeJS.ProcessEnv) {
       invalid.add(env[endpoint]?.trim() ? key : endpoint);
     }
   }
+  if (env.VERCEL_ENV === "production" && testInstance) {
+    console.warn(
+      "Clerk development keys detected on a production deployment. Configure the live key pair and rebuild before launch."
+    );
+  }
   if (invalid.size)
     throw new Error(
       "Missing or invalid production variables — " + [...invalid].join(", ")

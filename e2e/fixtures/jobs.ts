@@ -24,4 +24,5 @@ export const short = "1234567890";
 export const skills = "C++, C#, .NET and CI/CD";
 export const resume =
   "Sample Developer\nSoftware Engineer\nExperience\n" +
-  "Built React and Node.js APIs for 500 users.\n".repeat(7);
+  "Built React and Node.js APIs for 500 users.\n".repeat(7) +
+  "Automated deployments with Docker and CI/CD.";

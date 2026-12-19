@@ -9,6 +9,8 @@ import {
 } from "node:fs";
 import { spawn, execFileSync } from "node:child_process";
 import { resolve } from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 
 mkdirSync(".next", { recursive: true });
 const cwd = mkdtempSync(resolve(".next/browser-"));
@@ -54,6 +56,8 @@ edit(
 );
 for (const file of [
   "src/actions/resume.ts",
+  "src/actions/ai.ts",
+  "src/actions/versions.ts",
   ...["usage", "parse-resume", "stream", "copilot"].map(
     (name) => "src/app/api/ai/" + name + "/route.ts"
   ),
@@ -85,13 +89,80 @@ export default async function Login({searchParams}:{searchParams:Promise<{redire
   return <form action={login}><button>Test login</button></form>;
 }`
 );
-write(
+// Exercise real Prisma queries against an isolated, disposable database.
+// The fixture's environment contains no credentials from the development app.
+// PGlite has one backend, so share one connection between Next.js routes.
+edit("src/server/db/prisma.ts", "max: 10,", "max: 1,");
+edit(
   "src/server/db/prisma.ts",
-  `import type { PrismaClient } from "@/generated/prisma/client";
-export const prisma = {
-  $queryRaw: async () => [{ok:1}], aiUsageLog: { count: async () => 0, create: async () => ({}) },
-  resume: { findMany: async () => [], findFirst: async () => null },
-} as unknown as PrismaClient;`
+  'if (process.env.NODE_ENV !== "production") {\n  globalForPrisma.prisma',
+  "{\n  globalForPrisma.prisma"
+);
+const db = await PGlite.create();
+write(
+  "prisma.config.ts",
+  `import { defineConfig } from "prisma/config"; export default defineConfig({datasource:{url:"postgresql://localhost/fixture"}});`
+);
+const schema = execFileSync(
+  process.execPath,
+  [
+    resolve("node_modules/prisma/build/index.js"),
+    "migrate",
+    "diff",
+    "--from-empty",
+    "--to-schema",
+    resolve("prisma/schema.prisma"),
+    "--script",
+  ],
+  { cwd, env, encoding: "utf8" }
+);
+await db.exec(schema);
+const server = new PGLiteSocketServer({ db, host: "127.0.0.1", port: 0 });
+await server.start();
+env.DATABASE_URL =
+  "postgresql://postgres:postgres@" + server.getServerConn() + "/postgres";
+const sample = {
+  personalInfo: {
+    fullName: "Example Candidate",
+    role: "Engineer",
+    email: "",
+    phone: "",
+    location: "",
+    linkedin: "",
+    github: "",
+    portfolio: "",
+  },
+  summary: "Engineer building data products and accessible dashboards.",
+  experience: [
+    {
+      id: "job",
+      role: "Developer",
+      company: "Sample",
+      location: "",
+      startDate: "2023",
+      endDate: "Present",
+      bullets: [
+        "Responsible for building dashboards for 200 customers.",
+        "Responsible for automating data imports.",
+      ],
+    },
+  ],
+  projects: [],
+  skills: [
+    { id: "group", category: "Development", items: ["CSS", "Python", "SQL"] },
+  ],
+  education: [],
+  sectionOrder: ["summary", "experience", "skills", "education", "projects"],
+};
+await db.query(
+  `INSERT INTO "Resume" ("id","userId","title","content","jobDescription","updatedAt") VALUES ($1,$2,$3,$4,$5,now())`,
+  [
+    "phase8",
+    "fixture",
+    "Version fixture",
+    JSON.stringify(sample),
+    "Develop Python and SQL dashboards for customers.",
+  ]
 );
 execFileSync(process.execPath, [next, "build"], {
   cwd,

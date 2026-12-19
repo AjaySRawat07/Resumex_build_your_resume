@@ -15,6 +15,7 @@ model Resume {
   parentResumeId String?
   parentResume   Resume?  @relation("ResumeVariants", fields: [parentResumeId], references: [id], onDelete: SetNull)
   variants       Resume[] @relation("ResumeVariants")
+  versions       ResumeVersion[]
   slug           String?  @unique
   isPublic       Boolean  @default(false)
   templateId     String   @default("white-minimalist-timeline")
@@ -43,4 +44,16 @@ model AiUsageLog {
   createdAt DateTime @default(now())
 
   @@index([userId, createdAt])
+}
+
+model ResumeVersion {
+  id        String   @id @default(cuid())
+  resumeId  String
+  resume    Resume   @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  label     String
+  snapshot  Json
+  score     Int
+  createdAt DateTime @default(now())
+
+  @@index([resumeId, createdAt])
 }

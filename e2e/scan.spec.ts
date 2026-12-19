@@ -46,25 +46,76 @@ import {
 
 test.describe("Authentication", () => {
   test.use({ signedIn: false });
-  test("all protected APIs deny anonymous requests", async ({ request }) => {
-    for (const name of ["usage", "parse-resume", "stream", "copilot"]) {
+  test("protected APIs deny anonymous requests and private routes redirect to login", async ({
+    request,
+    page,
+  }) => {
+    for (const name of ["usage", "stream", "copilot"]) {
       const response = await request.fetch("/api/ai/" + name, {
         method: name === "usage" ? "GET" : "POST",
         maxRedirects: 0,
       });
       expect(response.status()).toBe(401);
     }
+
+    await page.goto("/dashboard?from=landing");
+    await expect(page).toHaveURL(
+      /\/login\?redirect_url=%2Fdashboard%3Ffrom%3Dlanding/
+    );
   });
 
-  test("login returns to the checker and paste produces a report", async ({
+  test("guests get 2 free ATS reviews with matching role suggestions, then login is required on attempt 3", async ({
     page,
   }) => {
-    await page.goto("/ats-checker?from=landing");
-    await expect(page).toHaveURL(
-      /\/login\?redirect_url=%2Fats-checker%3Ffrom%3Dlanding/
-    );
+    await page.goto("/ats-checker");
+    await expect(page).toHaveURL(/\/ats-checker/);
+    await expect(
+      page.getByText(/2 of 2 free reviews left without sign-in/i)
+    ).toBeVisible();
+
+    // Attempt 1: paste resume & LinkedIn JD without logging in
+    await page.getByRole("button", { name: "Paste resume text" }).click();
+    await page.getByLabel("Paste resume text", { exact: true }).fill(resume);
+    await page.getByLabel("Paste target job description").fill(linkedin);
+    await page.getByRole("button", { name: "Scan resume" }).click();
+
+    await expect(
+      page.getByText("Rules-based score", { exact: true })
+    ).toBeVisible();
+    await expect(
+      page.getByText(/1 of 2 free reviews left without sign-in/i)
+    ).toBeVisible();
+
+    // Verify "Other Roles That Match Your Experience" section appears below report
+    const rolesHeading = page.getByRole("heading", {
+      name: "Other Roles That Match Your Experience",
+    });
+    await expect(rolesHeading).toBeVisible();
+    const roleCtas = page.getByRole("button", {
+      name: /Get Resume Score and Evaluation/i,
+    });
+    await expect(roleCtas).toHaveCount(4);
+
+    // Attempt 2: click "Get Resume Score and Evaluation" on first recommended role
+    await roleCtas.first().click();
+    await expect(
+      page.getByText(/0 of 2 free reviews left without sign-in/i)
+    ).toBeVisible();
+
+    // Attempt 3: scanning again while logged out prompts to sign in
+    await page.getByRole("button", { name: "Scan resume" }).click();
+    await expect(
+      page.getByRole("alert").filter({ hasText: /2 free resume reviews/i })
+    ).toBeVisible();
+    const signInCta = page.getByRole("link", { name: /Sign in to continue/i });
+    await expect(signInCta).toBeVisible();
+
+    // Logging in returns to /ats-checker and restores scanning
+    await signInCta.click();
+    await expect(page).toHaveURL(/\/login\?redirect_url=%2Fats-checker/);
     await page.getByText("Test login").click();
-    await expect(page).toHaveURL(/\/ats-checker\?from=landing/);
+    await expect(page).toHaveURL(/\/ats-checker/);
+
     await page.getByRole("button", { name: "Paste resume text" }).click();
     await page.getByLabel("Paste resume text", { exact: true }).fill(resume);
     await page.getByLabel("Paste target job description").fill(linkedin);
@@ -72,6 +123,14 @@ test.describe("Authentication", () => {
     await expect(
       page.getByText("Rules-based score", { exact: true })
     ).toBeVisible();
+    await page.getByText("How your score was calculated").click();
+    await expect(page.getByText(/Only the rules below/)).toBeVisible();
+    await expect(page.getByText("Target job and keywords")).toBeVisible();
+    await page.getByRole("button", { name: "Report an AI suggestion" }).click();
+    await expect(page.getByRole("combobox")).toHaveValue("Resume scan");
+    await expect(
+      page.getByRole("button", { name: "Send feedback" })
+    ).toBeDisabled();
   });
 });
 
@@ -162,4 +221,57 @@ test("scanned file offers a paste fallback and retains the JD", async ({
   await expect(page.getByLabel("Paste target job description")).toHaveValue(
     linkedin
   );
+});
+
+test("mobile editor previews the exported PDF and zooms inside the page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/editor-preview");
+  await page.getByRole("button", { name: "Live Preview" }).click();
+  await page.getByRole("tab", { name: "PDF preview" }).click();
+  const canvas = page.locator("canvas[aria-label='PDF page 1']");
+  await expect(canvas).toBeVisible({ timeout: 30000 });
+  const width = await canvas.evaluate((el) => el.clientWidth);
+  expect(width).toBeGreaterThan(250);
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect
+    .poll(() => canvas.evaluate((el) => el.clientWidth))
+    .toBeGreaterThan(width);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth)
+  ).toBeLessThanOrEqual(360);
+});
+
+test("cancelling a scan keeps the resume available for retry", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/ats-checker");
+  await page.getByRole("button", { name: "Paste resume text" }).click();
+  const field = page.getByLabel("Paste resume text", { exact: true });
+  await field.fill(resume);
+  let unblock!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    unblock = resolve;
+  });
+  await page.route("**/api/ai/parse-resume", async (route) => {
+    await gate;
+    await route.abort();
+  });
+  try {
+    await page.getByRole("button", { name: "Scan resume" }).click();
+    const checklist = page.getByRole("dialog", {
+      name: "Resume check in progress",
+    });
+    await expect(checklist.getByRole("listitem")).toHaveCount(6);
+    await checklist.screenshot({
+      path: testInfo.outputPath("checklist.png"),
+      animations: "disabled",
+    });
+    await checklist.getByRole("button", { name: "Cancel scan" }).click();
+    await expect(checklist).toBeHidden();
+    await expect(field).toHaveValue(resume);
+  } finally {
+    unblock();
+  }
 });

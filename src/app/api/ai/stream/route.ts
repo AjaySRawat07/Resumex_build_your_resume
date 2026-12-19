@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
-import { AI_MODEL, getGeminiClient } from "@/server/ai/client";
+import { streamReply } from "@/server/ai/provider";
 import {
   buildBulletRewritePrompt,
   buildCoverLetterPrompt,
   buildSummaryPrompt,
-  RESUMIX_SYSTEM_INSTRUCTION,
 } from "@/server/ai/prompts";
 import {
   enforceAuthenticatedAiQuota,
@@ -146,14 +145,9 @@ export async function POST(request: Request) {
       request.signal.addEventListener("abort", onAbort);
 
       try {
-        const ai = getGeminiClient();
-        const responseStream = await ai.models.generateContentStream({
-          model: AI_MODEL,
-          contents: prompt,
-          config: {
-            systemInstruction: RESUMIX_SYSTEM_INSTRUCTION,
-            temperature: parsed.data.feature === "cover_letter" ? 0.4 : 0.3,
-          },
+        const responseStream = streamReply({
+          contents: prompt, signal: request.signal,
+          temperature: parsed.data.feature === "cover_letter" ? 0.4 : 0.3,
         });
 
         for await (const chunk of responseStream) {

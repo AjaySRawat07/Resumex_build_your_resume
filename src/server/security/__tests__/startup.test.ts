@@ -44,6 +44,19 @@ describe("Vercel startup", () => {
     expect(() => validateProductionEnv(env)).not.toThrow();
   });
 
+  test("warns when production still uses a Clerk development instance", () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      validateProductionEnv({ ...env, VERCEL_ENV: "production" });
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining("Clerk development keys")
+      );
+      expect(warn.mock.calls[0][0]).not.toContain(env.CLERK_SECRET_KEY);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   test("rejects incomplete Redis configuration and mismatched Clerk environments", () => {
     expect(() =>
       validateProductionEnv({

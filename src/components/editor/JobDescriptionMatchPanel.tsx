@@ -24,6 +24,8 @@ import type { ResumeData } from "@/types/resume";
 import { GuestActionGate } from "@/components/editor/GuestActionGate";
 import { QuantifyItDialog } from "@/components/editor/QuantifyItDialog";
 import { AiUsageMeter } from "@/components/shared/AiUsageMeter";
+import { ScanProgress, ScoreBreakdown } from "@/components/shared/ScanProgress";
+import { AiFeedback } from "@/components/shared/AiFeedback";
 import { ScoreRing } from "@/components/shared/ScoreRing";
 import { WordDiffView } from "@/components/shared/WordDiffView";
 import { Badge } from "@/components/ui/badge";
@@ -138,7 +140,7 @@ export function JobDescriptionMatchPanel({
     const res = await analyzeAtsMatchAction({
       resumeData: data,
       jobDescription: jd,
-    });
+    }).catch(() => ({ok:false as const, error:"Connection failed. Please try again."}));
     setAnalyzing(false);
     setUsageRefreshKey((k) => k + 1);
 
@@ -148,7 +150,7 @@ export function JobDescriptionMatchPanel({
     }
 
     onAtsResult(res.data);
-    toast.success(`Hybrid ATS match: ${res.data.score}%`, {
+    toast.success(`${res.data.semanticScore === undefined ? "Rules-only" : "Hybrid"} ATS match: ${res.data.score}%`, {
       description: `${res.data.missingKeywords.length} missing keywords identified.`,
     });
   };
@@ -273,6 +275,7 @@ export function JobDescriptionMatchPanel({
       {/* Live Daily AI Usage Meter */}
       <AiUsageMeter refreshKey={usageRefreshKey} />
 
+      {mode === "cloud" && <AiFeedback area="Job match" />}
       {/* Card 1: Job Description Customizer & Hybrid ATS Breakdown */}
       <Card elevation="1">
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3.5">
@@ -314,25 +317,26 @@ export function JobDescriptionMatchPanel({
             placeholder="Paste the target job posting here to compare keywords and score ATS alignment..."
           />
 
-          {/* Hybrid Breakdown (60% deterministic + 40% Gemini semantic) */}
-          {atsFeedback && (
+          {analyzing && <ScanProgress compact />}
+          {!analyzing && atsFeedback && (
             <div className="space-y-3 rounded-md border border-hairline bg-canvas p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <ScoreRing score={atsFeedback.score} size="sm" />
                 <div className="flex flex-wrap items-center gap-1.5">
                   {typeof atsFeedback.deterministicScore === "number" && (
                     <Badge variant="secondary" className="font-mono">
-                      Rules 60%: {atsFeedback.deterministicScore}%
+                      Rules {atsFeedback.semanticScore === undefined ? 100 : 60}%: {atsFeedback.deterministicScore}%
                     </Badge>
                   )}
                   {typeof atsFeedback.semanticScore === "number" && (
                     <Badge variant="accent" className="font-mono">
-                      Gemini 40%: {atsFeedback.semanticScore}%
+                      AI 40%: {atsFeedback.semanticScore}%
                     </Badge>
                   )}
                 </div>
               </div>
 
+              <ScoreBreakdown report={atsFeedback} />
               <div className="grid gap-2.5 sm:grid-cols-2">
                 {breakdownBars.map((bar) => (
                   <div key={bar.label}>
@@ -503,7 +507,7 @@ export function JobDescriptionMatchPanel({
             <p className="text-xs leading-relaxed text-ink-muted">
               {beforeBullet
                 ? `• ${beforeBullet}`
-                : "Add an experience bullet in the Experience tab to rewrite it with Gemini."}
+                : "Add an experience bullet in the Experience tab to rewrite it with AI."}
             </p>
           </div>
 
@@ -562,7 +566,7 @@ export function JobDescriptionMatchPanel({
                 />
                 {streaming && (
                   <p className="font-mono text-[11px] text-accent-ink">
-                    Streaming from Gemini Flash...
+                    Writing your suggestion…
                   </p>
                 )}
               </div>

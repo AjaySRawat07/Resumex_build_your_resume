@@ -14,19 +14,19 @@ export function buildResumixPdfFilename(fullName?: string): string {
   return `${safeBase || "Candidate"}_Resumix.pdf`;
 }
 
-export async function downloadResumePdf({
-  data,
-  templateId = "white-minimalist-timeline",
-  accentColor = "#334155",
-  designConfig,
-  fileName,
-}: {
+export interface PdfOptions {
   data: ResumeData;
   templateId?: string;
   accentColor?: string;
   designConfig?: Partial<ResumeDesignConfig> | null;
-  fileName?: string;
-}): Promise<string> {
+}
+
+export async function generateResumeBlob({
+  data,
+  templateId = "white-minimalist-timeline",
+  accentColor = "#334155",
+  designConfig,
+}: PdfOptions): Promise<Blob> {
   const [{ pdf }, { ResumePdfDocument }] = await Promise.all([
     import("@react-pdf/renderer"),
     import("./ResumePdfDocument"),
@@ -39,9 +39,16 @@ export async function downloadResumePdf({
     designConfig,
   }) as unknown as React.ReactElement<DocumentProps>;
 
-  const blob = await pdf(docElement).toBlob();
+  return pdf(docElement).toBlob();
+}
+
+export async function downloadResumePdf({
+  fileName,
+  ...options
+}: PdfOptions & { fileName?: string }): Promise<string> {
+  const blob = await generateResumeBlob(options);
   const resolvedName =
-    fileName ?? buildResumixPdfFilename(data.personalInfo.fullName);
+    fileName ?? buildResumixPdfFilename(options.data.personalInfo.fullName);
 
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement("a");

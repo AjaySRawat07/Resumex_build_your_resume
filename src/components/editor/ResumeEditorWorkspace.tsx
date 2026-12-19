@@ -31,6 +31,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "cn";
 import type { AtsAnalysisResult } from "@/actions/ai";
+import { rulesReport, type ResumeSnapshot } from "@/lib/tailoring";
 import { updateResumeAction } from "@/actions/resume";
 import { EDITOR_SECTIONS, type EditorSectionId } from "@/config/navigation";
 import {
@@ -69,6 +70,7 @@ import {
 } from "@/components/ui/popover";
 import { ResumixLogoMark } from "@/components/layout/Navbar";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { AiFeedback } from "@/components/shared/AiFeedback";
 import { DownloadPdfButton } from "@/components/pdf/DownloadPdfButton";
 import { downloadResumePdf } from "@/components/pdf/generateResumePdf";
 import { useClerkMounted } from "@/components/providers/AppProviders";
@@ -99,6 +101,11 @@ function PanelLoadingFallback() {
     </div>
   );
 }
+
+const PdfPreview = dynamic(() => import("@/components/pdf/PdfPreview"), {
+  ssr: false,
+  loading: () => <p role="status">Loading PDF preview…</p>,
+});
 
 const SectionForms = dynamic(
   () =>
@@ -153,17 +160,15 @@ const SECTION_ICONS: Record<EditorSectionId, typeof User> = {
   education: GraduationCap,
 };
 
-interface EditorSnapshot {
-  title: string;
-  templateId: string;
-  accentColor: string;
-  designConfig: ResumeDesignConfig;
-  data: ResumeData;
-}
+const ResumeIntelligence = dynamic(
+  () => import("./ResumeIntelligence").then((m) => m.ResumeIntelligence),
+  { ssr: false }
+);
 
 export function ResumeEditorWorkspace({
   mode,
   resumeId,
+  initialUpdatedAt,
   initialTitle,
   initialTemplateId,
   initialAccentColor,
@@ -179,8 +184,9 @@ export function ResumeEditorWorkspace({
   const guestStoreHydrated = useGuestResumeStore((s) => s.isHydrated);
 
   const [isHydrated, setIsHydrated] = useState(mode === "cloud");
-  const [history, setHistory] = useState<HistoryState<EditorSnapshot>>(() =>
+  const [history, setHistory] = useState<HistoryState<ResumeSnapshot>>(() =>
     createHistoryState({
+      jobDescription: initialJobDescription,
       title: initialTitle,
       templateId: initialTemplateId,
       accentColor: initialAccentColor,
@@ -191,14 +197,14 @@ export function ResumeEditorWorkspace({
       data: initialData,
     })
   );
-  const { title, templateId, accentColor, designConfig, data } =
+  const { title, templateId, accentColor, designConfig, data, jobDescription } =
     history.present;
   const canUndo = canUndoHistory(history);
   const canRedo = canRedoHistory(history);
 
   const commitSnapshot = useCallback(
     (
-      updater: (prev: EditorSnapshot) => EditorSnapshot,
+      updater: (prev: ResumeSnapshot) => ResumeSnapshot,
       options?: { forceNewEntry?: boolean }
     ) => {
       setHistory((prev) =>
@@ -263,8 +269,7 @@ export function ResumeEditorWorkspace({
       commitSnapshot(
         (prev) => ({
           ...prev,
-          data:
-            typeof nextData === "function" ? nextData(prev.data) : nextData,
+          data: typeof nextData === "function" ? nextData(prev.data) : nextData,
         }),
         options
       ),
@@ -279,11 +284,22 @@ export function ResumeEditorWorkspace({
     setHistory((prev) => redoHistory(prev));
   }, []);
 
-  const [jobDescription, setJobDescription] = useState(initialJobDescription);
-  const [atsScore, setAtsScore] = useState<number | null>(initialAtsScore);
-  const [atsFeedback, setAtsFeedback] = useState<AtsAnalysisResult | null>(
-    initialAtsFeedback
-  );
+  const setJobDescription = (value: string) =>
+    commitSnapshot((prev) => ({ ...prev, jobDescription: value }));
+  const [savedRevision, setSavedRevision] = useState({
+    snapshot: history.present,
+    updatedAt: initialUpdatedAt ?? "",
+  });
+  const [review, setReview] = useState({
+    data: initialData,
+    jobDescription: initialJobDescription,
+    score: initialAtsScore,
+    feedback: initialAtsFeedback,
+  });
+  const applicable =
+    review.data === data && review.jobDescription === jobDescription;
+  const atsFeedback = applicable ? review.feedback : null;
+  const atsScore = applicable ? review.score : null;
   const [activeTab, setActiveTab] = useState<EditorTabMode>("jd-match");
   const [mobilePanel, setMobilePanel] = useState<
     "editor" | "ai-match" | "preview"
@@ -308,9 +324,9 @@ export function ResumeEditorWorkspace({
     renderKey: string;
     pageCount: number;
   } | null>(null);
-  const [previewViewMode, setPreviewViewMode] = useState<"human" | "xray">(
-    "human"
-  );
+  const [previewViewMode, setPreviewViewMode] = useState<
+    "human" | "xray" | "pdf"
+  >("human");
   const [xrayReport, setXrayReport] = useState<AtsXrayReport | null>(null);
   const [xrayLoading, setXrayLoading] = useState(false);
   const [xrayError, setXrayError] = useState<string | null>(null);
@@ -471,7 +487,7 @@ export function ResumeEditorWorkspace({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
-      if (!mod || e.altKey) return;
+      if (!mod || e.altKey || document.querySelector('[role="dialog"]')) return;
 
       const key = e.key.toLowerCase();
       if (key === "k") {
@@ -509,6 +525,7 @@ export function ResumeEditorWorkspace({
       hasHydratedGuestRef.current = true;
       setHistory(
         resetHistory({
+          jobDescription: snap.jobDescription || "",
           title: snap.targetRole
             ? `${snap.targetRole} — Local Draft`
             : initialTitle,
@@ -521,7 +538,7 @@ export function ResumeEditorWorkspace({
           data: snap.resumeData,
         })
       );
-      setJobDescription(snap.jobDescription || "");
+
       setIsHydrated(true);
     };
 
@@ -583,26 +600,39 @@ export function ResumeEditorWorkspace({
     };
   }, [mode, isHydrated, persistGuestDraft]);
 
+  const revisionRef = useRef(initialUpdatedAt ?? "");
+  const savingRef = useRef(false);
+  const committedRef = useRef<ResumeSnapshot | null>(null);
   const persistCloudDraftRef = useRef<() => Promise<void>>(async () => {});
 
   const persistCloudDraft = useCallback(async () => {
-    if (mode !== "cloud" || !resumeId) return;
+    if (mode !== "cloud" || !resumeId || savingRef.current) return;
+    savingRef.current = true;
     setSaveStatus("saving");
     try {
-      const res = await updateResumeAction(resumeId, {
-        title,
-        templateId,
-        themeConfig: {
-          ...designConfig,
-          accentColor,
+      const res = await updateResumeAction(
+        resumeId,
+        {
+          title,
+          templateId,
+          themeConfig: {
+            ...designConfig,
+            accentColor,
+          },
+          jobDescription,
+          atsScore,
+          atsFeedback,
+          content: data,
         },
-        jobDescription,
-        atsScore,
-        atsFeedback,
-        content: data,
-      });
+        revisionRef.current
+      );
 
       if (res.ok) {
+        revisionRef.current = res.updatedAt;
+        setSavedRevision({
+          snapshot: history.present,
+          updatedAt: res.updatedAt,
+        });
         setSaveStatus("saved");
       } else {
         setSaveStatus("error");
@@ -623,6 +653,11 @@ export function ResumeEditorWorkspace({
           onClick: () => void persistCloudDraftRef.current(),
         },
       });
+    } finally {
+      savingRef.current = false;
+      // Changes made during a slow request must follow its new revision.
+      if (persistCloudDraftRef.current !== persistCloudDraft)
+        void persistCloudDraftRef.current();
     }
   }, [
     mode,
@@ -635,6 +670,7 @@ export function ResumeEditorWorkspace({
     atsScore,
     atsFeedback,
     data,
+    history.present,
   ]);
 
   useEffect(() => {
@@ -646,6 +682,10 @@ export function ResumeEditorWorkspace({
   useEffect(() => {
     if (mode !== "cloud" || !resumeId || !isHydrated) return;
 
+    if (committedRef.current === history.present) {
+      committedRef.current = null;
+      return;
+    }
     if (isFirstCloudRender.current) {
       isFirstCloudRender.current = false;
       return;
@@ -657,7 +697,7 @@ export function ResumeEditorWorkspace({
     }, 800);
 
     return () => clearTimeout(timer);
-  }, [mode, resumeId, isHydrated, persistCloudDraft]);
+  }, [mode, resumeId, isHydrated, persistCloudDraft, history.present]);
 
   const activeTemplate = getTemplateFromRegistry(templateId);
 
@@ -769,8 +809,7 @@ export function ResumeEditorWorkspace({
   }, []);
 
   const handleAtsResult = (result: AtsAnalysisResult) => {
-    setAtsFeedback(result);
-    setAtsScore(result.score);
+    setReview({ data, jobDescription, score: result.score, feedback: result });
   };
 
   return (
@@ -850,8 +889,8 @@ export function ResumeEditorWorkspace({
       {/* Main Studio Shell */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Editor Bar */}
-        <header className="flex h-16 items-center justify-between gap-2 border-b border-hairline bg-canvas/95 px-3 backdrop-blur-md print:hidden sm:gap-3 sm:px-6">
-          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
+        <header className="flex flex-wrap items-center justify-between gap-2 py-2 lg:h-16 lg:flex-nowrap border-b border-hairline bg-canvas/95 px-3 backdrop-blur-md print:hidden sm:gap-3 sm:px-6">
+          <div className="flex min-w-0 basis-full items-center gap-2 lg:flex-1 sm:gap-2.5">
             <Button asChild variant="outline" size="sm" className="shrink-0">
               <Link href={mode === "cloud" ? "/dashboard" : "/templates"}>
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -863,9 +902,12 @@ export function ResumeEditorWorkspace({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               aria-label="Document Name"
-              className="h-8 min-w-0 max-w-[140px] border-transparent bg-transparent px-2 text-sm font-semibold text-ink hover:border-hairline focus-visible:border-accent-ink focus-visible:bg-surface sm:max-w-[230px]"
+              className="h-10 min-w-0 flex-1 border-transparent bg-transparent px-2 text-base lg:text-sm font-semibold text-ink hover:border-hairline focus-visible:border-accent-ink focus-visible:bg-surface sm:max-w-[230px]"
             />
-            <span className="hidden text-ink-muted sm:inline" aria-hidden="true">
+            <span
+              className="hidden text-ink-muted sm:inline"
+              aria-hidden="true"
+            >
               /
             </span>
             <span className="hidden text-xs font-medium text-ink-muted sm:inline">
@@ -920,7 +962,7 @@ export function ResumeEditorWorkspace({
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex w-full flex-wrap items-center justify-between gap-1.5 lg:w-auto sm:gap-2">
             <Button
               type="button"
               variant="outline"
@@ -1007,7 +1049,7 @@ export function ResumeEditorWorkspace({
         </header>
 
         {/* Mobile < lg Tab Switcher */}
-        <div className="flex items-center justify-center gap-2 border-b border-hairline bg-surface px-4 py-2 print:hidden lg:hidden">
+        <div className="sticky top-0 z-20 grid grid-cols-3 gap-1 border-b border-hairline bg-surface px-2 py-1 print:hidden lg:hidden">
           {(
             [
               ["editor", "Editor"],
@@ -1017,15 +1059,17 @@ export function ResumeEditorWorkspace({
           ).map(([id, label]) => (
             <button
               key={id}
+              aria-pressed={mobilePanel === id}
               type="button"
               onClick={() => {
                 setMobilePanel(id);
+                window.scrollTo({ top: 0 });
                 if (id === "ai-match") setActiveTab("jd-match");
                 if (id === "editor" && activeTab === "jd-match")
                   setActiveTab("profile");
               }}
               className={cn(
-                "cursor-pointer rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors",
+                "min-h-11 cursor-pointer rounded-md px-1 py-1.5 text-xs font-semibold transition-colors",
                 mobilePanel === id
                   ? "bg-primary text-primary-foreground"
                   : "text-ink-muted hover:bg-surface-subtle hover:text-ink"
@@ -1041,10 +1085,42 @@ export function ResumeEditorWorkspace({
           {/* Center Panel */}
           <div
             className={cn(
-              "overflow-y-auto border-r border-hairline p-4 print:hidden sm:p-6 lg:col-span-6",
+              "min-w-0 overflow-y-auto border-r border-hairline p-3 print:hidden max-lg:[&_input]:text-base max-lg:[&_textarea]:text-base sm:p-6 lg:col-span-6",
               mobilePanel === "preview" && "hidden lg:block"
             )}
           >
+            {mode === "cloud" && resumeId && (
+              <ResumeIntelligence
+                resumeId={resumeId}
+                updatedAt={savedRevision.updatedAt}
+                current={history.present}
+                saved={
+                  saveStatus === "saved" &&
+                  savedRevision.snapshot === history.present
+                }
+                onNeedJob={() => {
+                  setActiveTab("jd-match");
+                  setMobilePanel("ai-match");
+                  toast.info("Paste a job description to start tailoring.");
+                  requestAnimationFrame(() =>
+                    document.getElementById("editor-jd-input")?.focus()
+                  );
+                }}
+                onCommit={(next, updatedAt) => {
+                  const feedback = rulesReport(next.data, next.jobDescription);
+                  revisionRef.current = updatedAt;
+                  committedRef.current = next;
+                  commitSnapshot(() => next, { forceNewEntry: true });
+                  setSavedRevision({ snapshot: next, updatedAt });
+                  setReview({
+                    data: next.data,
+                    jobDescription: next.jobDescription,
+                    score: feedback.score,
+                    feedback,
+                  });
+                }}
+              />
+            )}
             {/* Mobile Section Pills */}
             {mobilePanel === "editor" && (
               <div className="mb-4 flex flex-wrap gap-1.5 lg:hidden">
@@ -1054,7 +1130,7 @@ export function ResumeEditorWorkspace({
                     type="button"
                     onClick={() => setActiveTab(sec.id)}
                     className={cn(
-                      "cursor-pointer rounded-md border px-3 py-1 text-xs font-semibold transition-colors",
+                      "min-h-10 cursor-pointer rounded-md border px-3 py-1 text-xs font-semibold transition-colors",
                       activeTab === sec.id
                         ? "border-accent-ink bg-accent-tint text-accent-ink"
                         : "border-hairline bg-surface text-ink-muted hover:text-ink"
@@ -1067,7 +1143,7 @@ export function ResumeEditorWorkspace({
                   type="button"
                   onClick={() => setActiveTab("design")}
                   className={cn(
-                    "cursor-pointer rounded-md border px-3 py-1 text-xs font-semibold transition-colors",
+                    "min-h-10 cursor-pointer rounded-md border px-3 py-1 text-xs font-semibold transition-colors",
                     activeTab === "design"
                       ? "border-accent-ink bg-accent-tint text-accent-ink"
                       : "border-hairline bg-surface text-ink-muted hover:text-ink"
@@ -1100,10 +1176,9 @@ export function ResumeEditorWorkspace({
                 templateDefaultAccent={activeTemplate.defaultAccentColor}
                 onChangeDesign={setDesignConfig}
                 onReorderSections={(nextOrder) =>
-                  setData(
-                    (prev) => ({ ...prev, sectionOrder: nextOrder }),
-                    { forceNewEntry: true }
-                  )
+                  setData((prev) => ({ ...prev, sectionOrder: nextOrder }), {
+                    forceNewEntry: true,
+                  })
                 }
                 onChangeAccent={setAccentColor}
                 onResetAll={() =>
@@ -1128,15 +1203,34 @@ export function ResumeEditorWorkspace({
                 targetRole={initialTargetRole}
                 jobDescription={jobDescription}
                 onChange={setData}
-                onJumpToJdMatch={() => setActiveTab("jd-match")}
+                onJumpToJdMatch={() => {
+                  setActiveTab("jd-match");
+                  setMobilePanel("ai-match");
+                }}
               />
             )}
+            {mode === "cloud" &&
+              (activeTab === "skills" ||
+                activeTab === "summary" ||
+                activeTab === "experience" ||
+                activeTab === "projects") && (
+                <AiFeedback
+                  key={activeTab}
+                  area={
+                    activeTab === "skills"
+                      ? "Skills"
+                      : activeTab === "summary"
+                        ? "Summary"
+                        : "Bullet rewrite"
+                  }
+                />
+              )}
           </div>
 
           {/* Right Panel: Live A4 Canvas & Floating Controls */}
           <div
             className={cn(
-              "overflow-y-auto bg-surface-subtle/50 p-4 sm:p-6 lg:col-span-6",
+              "min-w-0 overflow-y-auto bg-surface-subtle/50 p-2 sm:p-6 lg:col-span-6",
               mobilePanel !== "preview" && "hidden lg:block"
             )}
           >
@@ -1185,7 +1279,10 @@ export function ResumeEditorWorkspace({
                             >
                               <span>{tpl.name}</span>
                               {isCurrent && (
-                                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                <Check
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
                               )}
                             </button>
                           );
@@ -1330,7 +1427,7 @@ export function ResumeEditorWorkspace({
                   aria-selected={previewViewMode === "human"}
                   onClick={() => setPreviewViewMode("human")}
                   className={cn(
-                    "flex-1 cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors sm:flex-initial",
+                    "min-h-11 flex-1 cursor-pointer rounded-md px-2 py-1.5 text-xs font-semibold transition-colors sm:flex-initial",
                     previewViewMode === "human"
                       ? "bg-primary text-primary-foreground shadow-e0"
                       : "text-ink-muted hover:text-ink"
@@ -1349,13 +1446,22 @@ export function ResumeEditorWorkspace({
                     }
                   }}
                   className={cn(
-                    "flex-1 cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors sm:flex-initial",
+                    "min-h-11 flex-1 cursor-pointer rounded-md px-2 py-1.5 text-xs font-semibold transition-colors sm:flex-initial",
                     previewViewMode === "xray"
                       ? "bg-accent-ink text-white shadow-e0 dark:text-canvas"
                       : "text-ink-muted hover:text-ink"
                   )}
                 >
                   What a text extractor reads
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={previewViewMode === "pdf"}
+                  onClick={() => setPreviewViewMode("pdf")}
+                  className="min-h-11 flex-1 cursor-pointer rounded-md px-2 text-xs font-semibold text-ink-muted aria-selected:bg-primary aria-selected:text-primary-foreground sm:flex-initial"
+                >
+                  PDF preview
                 </button>
               </div>
 
@@ -1402,12 +1508,23 @@ export function ResumeEditorWorkspace({
               </div>
             </div>
 
-            {previewViewMode === "xray" ? (
+            {previewViewMode === "pdf" ? (
+              <PdfPreview
+                key={currentRenderKey}
+                data={data}
+                templateId={templateId}
+                accentColor={accentColor}
+                designConfig={designConfig}
+                onPageCount={handleMeasuredPdfPages}
+              />
+            ) : previewViewMode === "xray" ? (
               <AtsXrayPreviewPanel
                 report={xrayReport}
                 loading={xrayLoading}
                 error={xrayError}
-                isStale={Boolean(xrayReport && xrayScanKey !== currentRenderKey)}
+                isStale={Boolean(
+                  xrayReport && xrayScanKey !== currentRenderKey
+                )}
                 onRescan={() => void runXrayScan()}
                 onJumpToTab={(tab) => {
                   setActiveTab(tab);
