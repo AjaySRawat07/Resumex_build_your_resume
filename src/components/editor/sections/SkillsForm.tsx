@@ -148,7 +148,7 @@ export function SkillsForm({
               {group.items.map((skill) => (
                 <span
                   key={skill}
-                  className="inline-flex items-center gap-1 rounded-[var(--radius-xs)] border border-hairline bg-surface px-2 py-0.5 text-xs font-medium text-ink"
+                  className="inline-flex max-w-full items-center rounded-xl border border-hairline bg-surface pl-3 text-sm font-medium wrap-anywhere text-ink"
                 >
                   {skill}
                   <button
@@ -167,9 +167,9 @@ export function SkillsForm({
                         ),
                       })
                     }
-                    className="cursor-pointer rounded text-ink-muted hover:text-danger"
+                    className="grid size-11 shrink-0 place-items-center rounded-xl text-ink-muted hover:bg-danger-tint hover:text-danger"
                   >
-                    <X className="h-3 w-3" />
+                    <X size={16} aria-hidden />
                   </button>
                 </span>
               ))}
@@ -209,7 +209,7 @@ export function SkillsForm({
         {suggestedGroups.length > 0 && (
           <div className="space-y-2.5 rounded-md border border-accent-ink/20 bg-accent-tint p-3.5">
             <p className="text-xs font-semibold text-accent-ink">
-              Suggested skills — click only skills you actually use
+              Select skills you use
             </p>
             <div className="flex flex-wrap gap-1.5">
               {suggestedGroups.flatMap((grp) =>
@@ -240,7 +240,7 @@ export function SkillsForm({
                       }
                       toast.success(`Added "${item}"`);
                     }}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-xs)] border border-accent-ink/25 bg-surface px-2.5 py-1 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-tint"
+                    className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-1 wrap-anywhere rounded-[var(--radius-xs)] border border-accent-ink/25 bg-surface px-2.5 py-1 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-tint"
                   >
                     {item}
                     <Plus className="h-3 w-3" aria-hidden="true" />

@@ -87,7 +87,7 @@ export function CoverLetterDialog({
         onOpenChange(nextOpen);
       }}
     >
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="studio max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileText className="h-4 w-4 text-accent-ink" aria-hidden="true" />

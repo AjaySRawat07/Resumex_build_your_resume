@@ -20,6 +20,8 @@ interface ScaledTemplatePreviewProps {
   designConfig?: Partial<ResumeDesignConfig> | null;
   highlightOverlay?: PreviewHighlightContextValue;
   initialScale?: number;
+  /** Show the entire draft in reading views, keeping gallery thumbnails at A4. */
+  fullLength?: boolean;
   className?: string;
   /**
    * When true, defers mounting the full A4 template DOM tree and ResizeObserver
@@ -46,6 +48,7 @@ export function ScaledTemplatePreview({
   designConfig,
   highlightOverlay,
   initialScale = 0.34,
+  fullLength = false,
   className,
   lazy = false,
   inertPreview = false,
@@ -54,6 +57,7 @@ export function ScaledTemplatePreview({
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const onEstimatedPagesRef = useRef(onEstimatedPagesChange);
+  const [contentHeight, setContentHeight] = useState(BASE_HEIGHT);
   const [scale, setScale] = useState(initialScale);
   const [hasEnteredViewport, setHasEnteredViewport] = useState(!lazy);
 
@@ -106,7 +110,7 @@ export function ScaledTemplatePreview({
   }, [hasEnteredViewport]);
 
   useEffect(() => {
-    if (!hasEnteredViewport || !onEstimatedPagesChange) return;
+    if (!hasEnteredViewport || (!fullLength && !onEstimatedPagesChange)) return;
     const node = contentRef.current;
     if (!node) return;
 
@@ -114,6 +118,7 @@ export function ScaledTemplatePreview({
       const target = (node.firstElementChild as HTMLElement | null) ?? node;
       const height = Math.max(target.scrollHeight, node.scrollHeight);
       if (height > 0) {
+        if (fullLength) setContentHeight(Math.max(BASE_HEIGHT, height));
         const est = Math.max(1, Math.ceil((height - 16) / BASE_HEIGHT));
         onEstimatedPagesRef.current?.(est);
       }
@@ -125,7 +130,7 @@ export function ScaledTemplatePreview({
       observer.observe(node.firstElementChild);
     }
     return () => observer.disconnect();
-  }, [hasEnteredViewport, onEstimatedPagesChange, templateId, data, designConfig]);
+  }, [hasEnteredViewport, fullLength, onEstimatedPagesChange, templateId, data, designConfig]);
 
   const entry = getTemplateFromRegistry(templateId);
 
@@ -147,7 +152,7 @@ export function ScaledTemplatePreview({
         className
       )}
       style={{
-        aspectRatio: `${BASE_WIDTH} / ${BASE_HEIGHT}`,
+        aspectRatio: `${BASE_WIDTH} / ${fullLength ? contentHeight : BASE_HEIGHT}`,
         ...(lazy
           ? {
               contentVisibility: "auto",

@@ -1,0 +1,86 @@
+.home-width {
+  width: min(92%, 1216px);
+  margin-inline: auto;
+}
+.home-hero {
+  display: grid;
+  align-items: center;
+  gap: 36px;
+  padding-block: clamp(32px, 4.1vw, 60px) clamp(40px, 4.75vw, 68px);
+}
+.home-hero h1 {
+  font-size: clamp(36px, 11.3vw, 66px);
+  line-height: 1.07;
+  letter-spacing: -0.059em;
+}
+.home-hero em {
+  font-size: 1.12em;
+  letter-spacing: -0.056em;
+  line-height: 1;
+}
+@media (min-width: 900px) {
+  .home-hero {
+    grid-template-columns: 1fr 50%;
+    gap: 3%;
+  }
+  .home-hero h1 {
+    font-size: min(5.48vw, 72px);
+  }
+}
+@media (max-width: 899px) {
+  .home-hero {
+    max-width: 608px;
+  }
+}
+.sample-review {
+  container-type: inline-size;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 608 / 524;
+  border-radius: clamp(18px, 2.2vw, 32px);
+  background: linear-gradient(#234ced, #173fda);
+}
+.sample-paper {
+  position: absolute;
+  top: 15%;
+  left: 15%;
+  rotate: -6deg;
+  background: white;
+  width: 69%;
+  min-height: 100%;
+  padding: 5%;
+  border-radius: 2cqw;
+  box-shadow: 0 3cqw 9cqw #00156355;
+  font-size: 1.8cqw;
+  color: #101d37;
+}
+.sample-callout {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 2.2cqw;
+  padding: 2.4cqw 3.5cqw 2.4cqw 2.6cqw;
+  border-radius: 2.8cqw;
+  box-shadow:
+    0 2cqw 6cqw #08173d38,
+    0 0.6cqw 1.5cqw #08173d0d;
+  font-size: 2.35cqw;
+  line-height: 1.65;
+}
+
+@container (max-width: 465px) {
+  .sample-callout,
+  .sample-review .sample-label {
+    font-size: 3.1cqw;
+  }
+  .sample-callout p {
+    font-size: 2.8cqw;
+  }
+  .sample-paper {
+    font-size: 2.4cqw;
+  }
+  .sample-paper ul {
+    font-size: 2.75cqw;
+  }
+}

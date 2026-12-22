@@ -293,61 +293,37 @@ export function CopilotPanel({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="flex w-full flex-col gap-0 p-0 sm:max-w-md"
+        className="studio gap-0 overflow-y-auto p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md"
       >
-        <SheetHeader className="border-b border-hairline px-5 py-4 pr-12">
+        <SheetHeader className="shrink-0 gap-3 border-b border-hairline p-4">
+          <SheetTitle className="flex min-h-9 items-center gap-2 pr-11 text-xl">
+            <Bot className="size-6 shrink-0 text-accent-ink" aria-hidden />
+            Resumix Copilot
+          </SheetTitle>
+          <SheetDescription>Review each edit before applying it.</SheetDescription>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <SheetTitle className="flex items-center gap-2 text-base">
-              <Bot className="h-4 w-4 text-accent-ink" aria-hidden="true" />
-              Resumix Copilot
-            </SheetTitle>
-            <div className="flex items-center gap-1.5">
-              <Badge variant="outline" className="font-mono text-[10px]">
-                Turn {turnCount}/{MAX_COPILOT_TURNS}
-              </Badge>
-              {entries.length > 0 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  onClick={handleResetChat}
-                >
-                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                  New chat
-                </Button>
-              )}
-            </div>
+            <AiUsageMeter compact refreshKey={usageRefreshKey} className="border-0 p-0" />
+            {entries.length > 0 && (
+              <Button variant="outline" size="sm" onClick={handleResetChat}>
+                <RotateCcw aria-hidden />
+                New chat
+              </Button>
+            )}
           </div>
-          <SheetDescription className="text-xs">
-            Type natural commands to propose typed resume diffs. Review every
-            edit before applying; job-description text can never trigger edits.
-          </SheetDescription>
         </SheetHeader>
 
-        <div className="border-b border-hairline bg-canvas px-4 py-2.5">
-          <AiUsageMeter refreshKey={usageRefreshKey} />
-        </div>
-
-        {/* Conversation Feed */}
-        <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
+        <div className="min-h-44 flex-1 space-y-4 overflow-y-auto bg-canvas p-4 wrap-anywhere">
           {entries.length === 0 ? (
-            <div className="space-y-3 rounded-lg border border-dashed border-hairline bg-canvas p-4">
-              <p className="text-xs font-semibold text-ink">
-                Try a command to start
-              </p>
-              <p className="text-xs leading-relaxed text-ink-muted">
-                Copilot streams an explanation and returns strictly validated
-                diffs across text, section order, section visibility, and layout
-                design.
-              </p>
-              <div className="flex flex-wrap gap-1.5 pt-1">
+            <div className="space-y-3">
+              <p className="text-sm font-bold">Try a suggestion</p>
+              <div className="grid gap-2">
                 {STARTER_COMMANDS.map((cmd) => (
                   <button
                     key={cmd}
                     type="button"
                     disabled={mode !== "cloud"}
                     onClick={() => void handleRunCommand(cmd)}
-                    className="cursor-pointer rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-left text-[11px] font-medium text-ink transition-colors hover:border-accent-ink/40 hover:bg-accent-tint hover:text-accent-ink disabled:cursor-not-allowed disabled:opacity-60"
+                    className="min-h-11 rounded-xl border border-hairline bg-surface px-3 py-2 text-left text-sm font-semibold text-ink shadow-e1 transition-colors hover:border-accent-ink/40 hover:bg-accent-tint hover:text-accent-ink disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {cmd}
                   </button>
@@ -424,7 +400,7 @@ export function CopilotPanel({
                   {isOutdated && (
                     <div
                       role="status"
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warn/30 bg-warn-tint px-2.5 py-2 text-[11px] text-warn"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warn/30 bg-warn-tint px-2.5 py-2 text-xs text-warn"
                     >
                       <span className="flex items-center gap-1.5">
                         <AlertTriangle
@@ -451,7 +427,7 @@ export function CopilotPanel({
                     <div className="space-y-2.5 pt-1">
                       {pendingOps.length >= 2 && (
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold text-ink-muted">
+                          <span className="text-xs font-semibold text-ink-muted">
                             {pendingOps.length} proposed changes
                           </span>
                           <Button
@@ -501,7 +477,7 @@ export function CopilotPanel({
                               ) : null}
                             </div>
 
-                            <p className="text-[11px] text-ink-muted">
+                            <p className="text-xs text-ink-muted">
                               {opItem.operation.reason}
                             </p>
 
@@ -511,7 +487,7 @@ export function CopilotPanel({
                                 after={diff.after}
                               />
                             ) : (
-                              <div className="space-y-1 rounded-sm border border-hairline bg-surface p-2 text-[11px]">
+                              <div className="space-y-1 rounded-sm border border-hairline bg-surface p-2 text-xs">
                                 <p className="text-ink-muted line-through">
                                   {diff.before}
                                 </p>
@@ -522,7 +498,7 @@ export function CopilotPanel({
                             )}
 
                             {opItem.status === "pending" && (
-                              <div className="flex items-center justify-end gap-1.5 pt-0.5">
+                              <div className="flex flex-wrap items-center justify-end gap-1.5 pt-0.5">
                                 <Button
                                   type="button"
                                   variant="ghost"
@@ -560,7 +536,7 @@ export function CopilotPanel({
                   {!entry.streaming &&
                     !entry.error &&
                     entry.operations.length === 0 && (
-                      <p className="text-[11px] text-ink-muted">
+                      <p className="text-xs text-ink-muted">
                         No safe edit operations were proposed for that command.
                         {entry.rejectedGuardrailCount > 0
                           ? ` (${entry.rejectedGuardrailCount} invalid operation blocked by guardrails.)`
@@ -574,8 +550,13 @@ export function CopilotPanel({
         </div>
 
         {/* Bottom Command Composer */}
-        <div className="border-t border-hairline bg-surface p-4">
-          {mode === "cloud" && <AiFeedback area="Copilot" />}
+        <div className="shrink-0 border-t border-hairline bg-surface px-4 pt-1 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            {mode === "cloud" && <AiFeedback area="Copilot" />}
+            <span className="text-xs font-semibold text-ink-muted">
+              Turn {turnCount}/{MAX_COPILOT_TURNS}
+            </span>
+          </div>
           {turnLimitReached ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warn/30 bg-warn-tint px-3 py-2.5 text-xs text-warn">
               <span>
@@ -606,7 +587,7 @@ export function CopilotPanel({
                 rows={2}
                 value={commandInput}
                 disabled={isStreaming}
-                placeholder='e.g. "Shorten my summary" or "Move Skills above Education"'
+                placeholder="What should change?"
                 onChange={(e) => setCommandInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey && mode === "cloud") {
@@ -614,11 +595,11 @@ export function CopilotPanel({
                     void handleRunCommand(commandInput);
                   }
                 }}
-                className="min-h-14 text-xs"
+                className="min-h-16"
               />
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] text-ink-muted">
-                  Enter to send · Ctrl+Z undoes applied edits
+                <span className="hidden text-xs text-ink-muted sm:inline">
+                  Enter to send · Shift+Enter for a new line
                 </span>
 
                 {mode === "cloud" ? (
@@ -635,8 +616,7 @@ export function CopilotPanel({
                   ) : (
                     <Button
                       type="submit"
-                      variant="accent"
-                      size="xs"
+                      className="max-sm:w-full"
                       disabled={commandInput.trim().length < 2}
                     >
                       <Send className="h-3 w-3" aria-hidden="true" />

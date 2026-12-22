@@ -29,7 +29,7 @@ import {
   SortableItemWrapper,
   SortableListContainer,
 } from "@/components/editor/SortablePrimitives";
-import { GALLERY_ACCENT_SWATCHES } from "@/components/templates/types";
+import { AccentSwatches } from "@/components/templates/AccentSwatches";
 import { isDefaultDesignConfig } from "@/components/templates/design-tokens";
 import { Button } from "@/components/ui/button";
 import {
@@ -124,7 +124,7 @@ export function DesignControlsPanel({
           <div>
             <CardTitle>Design &amp; layout</CardTitle>
             <CardDescription className="mt-0.5">
-              Changes apply live to both the A4 preview and exported vector PDF.
+              Applies to your resume and PDF.
             </CardDescription>
           </div>
           <Button
@@ -177,7 +177,7 @@ export function DesignControlsPanel({
           </fieldset>
 
           {/* Font Size, Spacing & Margins */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4">
             <fieldset className="space-y-2">
               <legend className="text-xs font-semibold text-ink">
                 Font size
@@ -194,7 +194,7 @@ export function DesignControlsPanel({
                         onChangeDesign({ ...designConfig, fontSize: opt.value })
                       }
                       className={cn(
-                        "cursor-pointer rounded-[var(--radius-xs)] px-1.5 py-1.5 text-[11px] font-semibold transition-colors",
+                        "min-h-11 cursor-pointer rounded-lg px-1.5 py-1.5 text-xs font-semibold transition-colors",
                         selected
                           ? "bg-surface text-accent-ink shadow-e0"
                           : "text-ink-muted hover:text-ink"
@@ -223,7 +223,7 @@ export function DesignControlsPanel({
                         onChangeDesign({ ...designConfig, spacing: opt.value })
                       }
                       className={cn(
-                        "cursor-pointer rounded-[var(--radius-xs)] px-1.5 py-1.5 text-[11px] font-semibold transition-colors",
+                        "min-h-11 cursor-pointer rounded-lg px-1.5 py-1.5 text-xs font-semibold transition-colors",
                         selected
                           ? "bg-surface text-accent-ink shadow-e0"
                           : "text-ink-muted hover:text-ink"
@@ -252,7 +252,7 @@ export function DesignControlsPanel({
                         onChangeDesign({ ...designConfig, margins: opt.value })
                       }
                       className={cn(
-                        "cursor-pointer rounded-[var(--radius-xs)] px-1.5 py-1.5 text-[11px] font-semibold transition-colors",
+                        "min-h-11 cursor-pointer rounded-lg px-1.5 py-1.5 text-xs font-semibold transition-colors",
                         selected
                           ? "bg-surface text-accent-ink shadow-e0"
                           : "text-ink-muted hover:text-ink"
@@ -271,28 +271,9 @@ export function DesignControlsPanel({
             <legend className="text-xs font-semibold text-ink">
               Accent ink
             </legend>
-            <div className="flex flex-wrap items-center gap-2.5">
-              {GALLERY_ACCENT_SWATCHES.map((sw) => {
-                const active =
-                  accentColor.toUpperCase() === sw.hex.toUpperCase();
-                return (
-                  <button
-                    key={sw.id}
-                    type="button"
-                    aria-label={`Set accent ink to ${sw.label}`}
-                    aria-pressed={active}
-                    onClick={() => onChangeAccent(sw.hex)}
-                    className={cn(
-                      "h-7 w-7 cursor-pointer rounded-full border border-hairline transition-transform hover:scale-110",
-                      active &&
-                        "ring-2 ring-accent-ink ring-offset-2 ring-offset-surface"
-                    )}
-                    style={{ backgroundColor: sw.hex }}
-                  />
-                );
-              })}
-
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-hairline bg-canvas px-2.5 py-1 text-xs font-medium text-ink">
+            <div className="flex flex-wrap items-center gap-y-2">
+              <AccentSwatches accent={accentColor} onSelect={onChangeAccent} />
+              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-hairline bg-canvas px-2.5 py-1 text-xs font-medium text-ink">
                 <input
                   type="color"
                   aria-label="Pick custom accent color"
@@ -314,8 +295,7 @@ export function DesignControlsPanel({
         <CardHeader className="border-b border-hairline pb-3">
           <CardTitle>Section order &amp; visibility</CardTitle>
           <CardDescription>
-            Drag sections (or use Space + Arrow keys) to reorder your A4 layout,
-            or toggle any section off without deleting its content.
+            Drag or use the arrows to reorder sections. Hidden sections stay saved.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-2.5 pt-4">
@@ -344,14 +324,14 @@ export function DesignControlsPanel({
               )
             }
           >
-            <div className="space-y-2">
+            <div className="@container/sections space-y-2">
               {orderedSections.map((key, idx) => {
                 const isVisible = !hiddenSet.has(key);
                 const switchId = `design-vis-${key}`;
                 return (
                   <SortableItemWrapper key={key} id={key}>
                     {({ attributes, listeners }) => (
-                      <div className="flex items-center justify-between gap-2 rounded-md border border-hairline bg-canvas px-2 py-2">
+                      <div className="flex flex-col gap-x-2 rounded-xl border border-hairline bg-canvas px-2 py-1 @min-[24rem]/sections:flex-row @min-[24rem]/sections:items-center">
                         <div className="flex min-w-0 items-center gap-1.5">
                           <DragHandleButton
                             attributes={attributes}
@@ -360,7 +340,7 @@ export function DesignControlsPanel({
                           />
                           <label
                             htmlFor={switchId}
-                            className="flex min-w-0 cursor-pointer items-center gap-2 text-xs font-medium text-ink"
+                            className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 text-sm font-medium text-ink"
                           >
                             {isVisible ? (
                               <Eye
@@ -373,13 +353,13 @@ export function DesignControlsPanel({
                                 aria-hidden="true"
                               />
                             )}
-                            <span className="truncate">
+                            <span className="wrap-anywhere">
                               {SECTION_LABELS[key]}
                             </span>
                           </label>
                         </div>
 
-                        <div className="flex shrink-0 items-center gap-1">
+                        <div className="ml-auto flex shrink-0 items-center gap-1 pr-1">
                           <Button
                             type="button"
                             variant="ghost"
@@ -410,6 +390,7 @@ export function DesignControlsPanel({
                           </Button>
                           <Switch
                             id={switchId}
+                            className="mx-2 after:-inset-x-1.5 after:-inset-y-3.5"
                             checked={isVisible}
                             onCheckedChange={(checked) =>
                               toggleSection(key, checked)

@@ -2,10 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import {
-  deleteResumeAction,
-  type SerializedResumeRecord,
-} from "@/actions/resume";
+import { deleteResumeAction, type SerializedResumeRecord } from "@/actions/resume";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -43,7 +40,7 @@ export function DeleteResumeDialog({
       }
 
       onDeleted(variant.id);
-      toast.success(master ? "Deleted master resume" : "Deleted tailored variant");
+      toast.success(master ? "Deleted main resume" : "Deleted tailored copy");
       onClose();
     } catch {
       toast.error("Could not delete resume. Try again.");
@@ -52,10 +49,7 @@ export function DeleteResumeDialog({
     }
   };
 
-  const label =
-    variant?.companyName && variant?.targetRole
-      ? `${variant.companyName} — ${variant.targetRole}`
-      : variant?.title;
+  const label = variant?.title || variant?.content.personalInfo.fullName || "Untitled resume";
 
   return (
     <Dialog
@@ -64,25 +58,24 @@ export function DeleteResumeDialog({
         if (!open && !isDeleting) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="studio max-h-[92dvh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{master ? "Delete master resume?" : "Delete tailored variant?"}</DialogTitle>
+          <DialogTitle>{master ? "Delete main resume?" : "Delete tailored copy?"}</DialogTitle>
           <DialogDescription>
-            This permanently removes{" "}
-            <span className="font-semibold text-ink">{label}</span> from your
-            hub and disables its public link. {master ? "Your other resumes stay saved. The most recent becomes your master." : "Your master resume remains untouched."} Separately archived scans remain until account deletion.
+            This permanently deletes <strong className="wrap-anywhere text-ink">{label}</strong>{" "}
+            and disables its shared link.{" "}
+            {master
+              ? "If you have other resumes, the most recent becomes your main resume."
+              : "Your main resume stays unchanged."}{" "}
+            Archived scans stay until you delete your account.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" disabled={isDeleting} onClick={onClose}>
             Cancel
           </Button>
-          <Button
-            variant="destructive"
-            loading={isDeleting}
-            onClick={handleConfirm}
-          >
-            {isDeleting ? "Deleting..." : master ? "Delete master" : "Delete variant"}
+          <Button variant="destructive" loading={isDeleting} onClick={handleConfirm}>
+            {isDeleting ? "Deleting..." : master ? "Delete main resume" : "Delete copy"}
           </Button>
         </DialogFooter>
       </DialogContent>

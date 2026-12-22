@@ -7,14 +7,12 @@ import {
   Check,
   Plus,
   RotateCcw,
-  Sparkles,
-  Target,
   Trash2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { enhanceBulletAction, type BulletRewriteOption } from "@/actions/ai";
-import { GuestActionGate } from "@/components/editor/GuestActionGate";
+import { BulletField } from "./BulletField";
 import { QuantifyItDialog } from "@/components/editor/QuantifyItDialog";
 import {
   DragHandleButton,
@@ -33,7 +31,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 
 export function ExperienceForm({
   mode,
@@ -141,7 +138,7 @@ export function ExperienceForm({
                 {({ attributes, listeners }) => (
                   <Card elevation="1">
                     <CardContent className="space-y-4 pt-4">
-                      <div className="flex items-center justify-between border-b border-hairline pb-2.5">
+                      <div className="flex flex-wrap items-center justify-between border-b border-hairline pb-2.5">
                         <div className="flex items-center gap-1.5">
                           <DragHandleButton
                             attributes={attributes}
@@ -152,7 +149,7 @@ export function ExperienceForm({
                             Role #{idx + 1}
                           </span>
                         </div>
-                        <div className="flex items-center gap-1">
+                        <div className="ml-auto flex items-center gap-1">
                   <Button
                     variant="ghost"
                     size="icon-xs"
@@ -200,7 +197,7 @@ export function ExperienceForm({
                 </div>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 @xl:grid-cols-2">
                 <Input
                   label="Company"
                   value={exp.company}
@@ -336,119 +333,25 @@ export function ExperienceForm({
                           key={bulletSortId}
                           id={bulletSortId}
                         >
-                          {({
-                            attributes: bulletAttrs,
-                            listeners: bulletListeners,
-                          }) => (
+                          {(handle) => (
                             <div className="space-y-2">
-                              <div className="flex items-start gap-1.5 sm:gap-2">
-                                <div className="flex flex-col items-center gap-0.5 pt-6">
-                                  <DragHandleButton
-                                    attributes={bulletAttrs}
-                                    listeners={bulletListeners}
-                                    label={`Drag to reorder bullet ${bIdx + 1}`}
-                                  />
-                                  <Button
-                                    variant="ghost"
-                                    size="icon-xs"
-                                    aria-label={`Move bullet ${bIdx + 1} up`}
-                                    disabled={bIdx === 0}
-                                    onClick={() =>
-                                      onChange({
-                                        ...data,
-                                        experience: data.experience.map((item) =>
-                                          item.id === exp.id
-                                            ? {
-                                                ...item,
-                                                bullets: reorderByIndex(
-                                                  item.bullets,
-                                                  bIdx,
-                                                  bIdx - 1
-                                                ),
-                                              }
-                                            : item
-                                        ),
-                                      })
-                                    }
-                                  >
-                                    <ArrowUp className="h-3 w-3" />
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon-xs"
-                                    aria-label={`Move bullet ${bIdx + 1} down`}
-                                    disabled={bIdx === exp.bullets.length - 1}
-                                    onClick={() =>
-                                      onChange({
-                                        ...data,
-                                        experience: data.experience.map((item) =>
-                                          item.id === exp.id
-                                            ? {
-                                                ...item,
-                                                bullets: reorderByIndex(
-                                                  item.bullets,
-                                                  bIdx,
-                                                  bIdx + 1
-                                                ),
-                                              }
-                                            : item
-                                        ),
-                                      })
-                                    }
-                                  >
-                                    <ArrowDown className="h-3 w-3" />
-                                  </Button>
-                                </div>
-
-                                <div className="min-w-0 flex-1">
-                                  <Textarea
-                                    label={`Bullet ${bIdx + 1}`}
-                                    rows={2}
-                                    value={bullet}
-                                    onChange={(e) =>
-                                      onChange({
-                                        ...data,
-                                        experience: data.experience.map((item) =>
-                                          item.id === exp.id
-                                            ? {
-                                                ...item,
-                                                bullets: item.bullets.map(
-                                                  (b, i) =>
-                                                    i === bIdx
-                                                      ? e.target.value
-                                                      : b
-                                                ),
-                                              }
-                                            : item
-                                        ),
-                                      })
-                                    }
-                                    className="min-h-16"
-                                  />
-                                </div>
-
-                        <div className="flex flex-col gap-1.5 pt-6">
-                          {mode === "cloud" ? (
-                            <>
-                              <Button
-                                variant="outline"
-                                size="xs"
-                                loading={isLoading}
-                                onClick={() => handlePolish(bulletKey, bullet)}
-                                className="border-accent-ink/30 bg-accent-tint text-accent-ink hover:bg-accent-tint/80"
-                              >
-                                {!isLoading && (
-                                  <Sparkles
-                                    className="h-3 w-3"
-                                    aria-hidden="true"
-                                  />
-                                )}
-                                Polish
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="xs"
-                                onClick={() =>
+                              <BulletField
+                                kind="Bullet"
+                                mode={mode}
+                                handle={handle}
+                                bullets={exp.bullets}
+                                index={bIdx}
+                                polishing={isLoading}
+                                onChange={(bullets) =>
+                                  onChange({
+                                    ...data,
+                                    experience: data.experience.map((item) =>
+                                      item.id === exp.id ? { ...item, bullets } : item
+                                    ),
+                                  })
+                                }
+                                onPolish={() => handlePolish(bulletKey, bullet)}
+                                onQuantify={() =>
                                   setQuantifyTarget({
                                     expId: exp.id,
                                     bIdx,
@@ -460,66 +363,7 @@ export function ExperienceForm({
                                       "Software Engineer",
                                   })
                                 }
-                              >
-                                <Target
-                                  className="h-3 w-3 text-accent-ink"
-                                  aria-hidden="true"
-                                />
-                                Quantify
-                              </Button>
-                            </>
-                          ) : (
-                            <>
-                              <GuestActionGate>
-                                <Button
-                                  variant="outline"
-                                  size="xs"
-                                  className="border-accent-ink/30 bg-accent-tint text-accent-ink"
-                                >
-                                  <Sparkles
-                                    className="h-3 w-3"
-                                    aria-hidden="true"
-                                  />
-                                  Polish
-                                </Button>
-                              </GuestActionGate>
-                              <GuestActionGate>
-                                <Button variant="outline" size="xs">
-                                  <Target
-                                    className="h-3 w-3 text-accent-ink"
-                                    aria-hidden="true"
-                                  />
-                                  Quantify
-                                </Button>
-                              </GuestActionGate>
-                            </>
-                          )}
-
-                          <Button
-                            variant="ghost"
-                            size="icon-xs"
-                            aria-label={`Delete bullet ${bIdx + 1}`}
-                            onClick={() =>
-                              onChange({
-                                ...data,
-                                experience: data.experience.map((item) =>
-                                  item.id === exp.id
-                                    ? {
-                                        ...item,
-                                        bullets: item.bullets.filter(
-                                          (_, i) => i !== bIdx
-                                        ),
-                                      }
-                                    : item
-                                ),
-                              })
-                            }
-                            className="self-end text-ink-muted hover:bg-danger-tint hover:text-danger"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      </div>
+                              />
 
                       {undoMap[bulletKey] && (
                         <div className="flex items-center justify-end">

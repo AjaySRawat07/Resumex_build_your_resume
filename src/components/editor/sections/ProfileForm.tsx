@@ -2,17 +2,16 @@
 
 import { useRef, useState, type ChangeEvent } from "react";
 import Image from "next/image";
-import { Camera, Link2, Sparkles, X } from "lucide-react";
+import { Camera, Link2, X } from "lucide-react";
 import { toast } from "sonner";
 import type { PersonalInfo, ResumeData } from "@/types/resume";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
 import { Input } from "@/components/ui/input";
 
 interface ProfileFormProps {
   data: ResumeData;
   onChange: (next: ResumeData) => void;
-  onJumpToJdMatch: () => void;
 }
 
 const PROFILE_FIELDS: ReadonlyArray<
@@ -28,11 +27,7 @@ const PROFILE_FIELDS: ReadonlyArray<
   ["portfolio", "Portfolio or website", "yourdomain.com"],
 ];
 
-export function ProfileForm({
-  data,
-  onChange,
-  onJumpToJdMatch,
-}: ProfileFormProps) {
+export function ProfileForm({ data, onChange }: ProfileFormProps) {
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const [showPhotoUrlInput, setShowPhotoUrlInput] = useState(false);
 
@@ -94,24 +89,17 @@ export function ProfileForm({
   };
 
   return (
-    <Card elevation="1">
-      <CardHeader className="flex-row items-center justify-between border-b border-hairline pb-3.5">
-        <CardTitle>Personal profile</CardTitle>
-        <Button variant="link" size="xs" onClick={onJumpToJdMatch}>
-          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          Job description match
-        </Button>
-      </CardHeader>
-
-      <CardContent className="space-y-5 pt-4">
+    <div className="space-y-5">
+      <h1 className="hidden text-[28px] lg:block">Personal profile</h1>
+      <div className="space-y-5">
         {/* Optional Photo Control */}
-        <div className="rounded-md border border-hairline bg-canvas p-3.5">
+        <div className="rounded-2xl border border-hairline bg-canvas p-4">
           <input
             ref={photoInputRef}
             type="file"
             accept="image/png,image/jpeg,image/webp"
             onChange={handlePhotoUpload}
-            className="sr-only"
+            className="hidden"
             aria-label="Upload profile photo"
           />
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -126,20 +114,13 @@ export function ProfileForm({
                   className="h-11 w-11 rounded-full border border-hairline object-cover"
                 />
               ) : (
-                <div className="flex h-11 w-11 items-center justify-center rounded-full border border-accent-ink/20 bg-accent-tint text-xs font-bold text-accent-ink">
+                <div className="flex size-11 shrink-0 items-center justify-center rounded-full border border-accent-ink/20 bg-accent-tint text-xs font-bold text-accent-ink">
                   {initials || "RS"}
                 </div>
               )}
               <div>
-                <p className="text-xs font-semibold text-ink">
-                  Resume photo{" "}
-                  <span className="font-normal text-ink-muted">
-                    (Optional · Photo CVs)
-                  </span>
-                </p>
-                <p className="text-xs text-ink-muted">
-                  Displayed in Photo CV layouts; initials appear when empty.
-                </p>
+                <p className="text-sm font-bold">Resume photo</p>
+                <p className="text-xs text-ink-muted">Optional for photo templates</p>
               </div>
             </div>
 
@@ -152,11 +133,7 @@ export function ProfileForm({
                 <Camera className="h-3.5 w-3.5" aria-hidden="true" />
                 Upload
               </Button>
-              <Button
-                variant="ghost"
-                size="xs"
-                onClick={() => setShowPhotoUrlInput((v) => !v)}
-              >
+              <Button variant="ghost" size="xs" onClick={() => setShowPhotoUrlInput((v) => !v)}>
                 <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
                 URL
               </Button>
@@ -204,7 +181,7 @@ export function ProfileForm({
         </div>
 
         {/* Contact & Links Grid */}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-5 @lg:grid-cols-2 [&_label]:text-sm">
           {PROFILE_FIELDS.map(([field, label, placeholder]) => (
             <Input
               key={field}
@@ -223,7 +200,7 @@ export function ProfileForm({
             />
           ))}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }

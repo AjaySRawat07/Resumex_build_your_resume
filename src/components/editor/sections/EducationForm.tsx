@@ -60,7 +60,7 @@ export function EducationForm({ data, onChange }: EducationFormProps) {
           <Card key={edu.id} elevation="1">
             <CardContent className="space-y-3.5 pt-4">
               <div className="flex items-center justify-between border-b border-hairline pb-2.5">
-                <span className="text-xs font-semibold text-ink">
+                <span className="min-w-0 text-sm font-semibold wrap-anywhere text-ink">
                   {edu.institution || "Education entry"}
                 </span>
                 <Button
@@ -79,7 +79,7 @@ export function EducationForm({ data, onChange }: EducationFormProps) {
                 </Button>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 @lg:grid-cols-2">
                 <Input
                   label="Institution"
                   value={edu.institution}
@@ -110,6 +110,7 @@ export function EducationForm({ data, onChange }: EducationFormProps) {
                 />
                 <Input
                   label="Field of study"
+                  wrapperClassName="@lg:col-span-2"
                   value={edu.field}
                   onChange={(e) =>
                     onChange({
@@ -122,7 +123,7 @@ export function EducationForm({ data, onChange }: EducationFormProps) {
                     })
                   }
                 />
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-2 @lg:col-span-2">
                   <Input
                     label="Start"
                     value={edu.startDate}

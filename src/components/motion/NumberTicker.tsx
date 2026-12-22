@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { animate, useReducedMotion } from "framer-motion";
 import { cn } from "cn";
 
@@ -15,6 +15,8 @@ interface NumberTickerProps {
   className?: string;
 }
 
+const subscribe = () => () => {};
+
 export function NumberTicker({
   value,
   startValue = 0,
@@ -25,10 +27,10 @@ export function NumberTicker({
   decimalPlaces = 0,
   className,
 }: NumberTickerProps) {
-  const shouldReduceMotion = useReducedMotion();
-  const [displayValue, setDisplayValue] = useState<number>(
-    shouldReduceMotion ? value : startValue
-  );
+  // The server can't read media queries. Match its initial text during hydration.
+  const reduced = useReducedMotion();
+  const shouldReduceMotion = useSyncExternalStore(subscribe, () => !!reduced, () => false);
+  const [displayValue, setDisplayValue] = useState(startValue);
 
   useEffect(() => {
     if (shouldReduceMotion) {

@@ -16,12 +16,10 @@ import {
   SlidersHorizontal,
   Sparkles,
   Undo2,
-  X,
 } from "lucide-react";
 import { cn } from "cn";
 import { TEMPLATE_REGISTRY } from "@/components/templates/registry";
 import type { EditorTabMode } from "@/components/editor/types";
-import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -147,8 +145,8 @@ export function CommandPalette({
       {
         id: "action-export-pdf",
         group: "Actions",
-        label: "Export ATS-safe vector PDF",
-        keywords: "download print save pdf resume",
+        label: "Download PDF",
+        keywords: "export download print save pdf resume vector ats-safe",
         icon: "export",
         onSelect: onExportPdf,
       },
@@ -190,9 +188,9 @@ export function CommandPalette({
         id: "action-toggle-keywords",
         group: "Actions",
         label: showKeywordHighlights
-          ? "Hide keyword highlights in preview"
-          : "Highlight matched & missing keywords in preview",
-        keywords: "highlight overlay fix this jd keywords",
+          ? "Hide keyword highlights"
+          : "Highlight keywords",
+        keywords: "highlight matched missing preview overlay fix this jd keywords",
         icon: "keywords",
         onSelect: onToggleKeywordHighlights,
       },
@@ -219,8 +217,8 @@ export function CommandPalette({
       {
         id: "action-open-dashboard",
         group: "Actions",
-        label: "Open Resume Hub (Dashboard)",
-        keywords: "hub variants home master resume",
+        label: "My resumes",
+        keywords: "dashboard hub variants home master resume",
         icon: "dashboard",
         onSelect: onOpenDashboard,
       },
@@ -334,18 +332,16 @@ export function CommandPalette({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "ArrowDown") {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      if (filteredItems.length > 0) {
-        setActiveIndex((prev) => (prev + 1) % filteredItems.length);
-      }
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      if (filteredItems.length > 0) {
-        setActiveIndex(
-          (prev) => (prev - 1 + filteredItems.length) % filteredItems.length
-        );
-      }
+      const count = filteredItems.length;
+      if (!count) return;
+      const delta = e.key === "ArrowDown" ? 1 : -1;
+      const next = (clampedIndex + delta + count) % count;
+      setActiveIndex(next);
+      document.getElementById(`cmd-opt-${filteredItems[next].id}`)?.scrollIntoView?.({
+        block: "nearest",
+      });
     } else if (e.key === "Enter") {
       e.preventDefault();
       const target = filteredItems[clampedIndex];
@@ -358,8 +354,7 @@ export function CommandPalette({
   return (
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent
-        showCloseButton={false}
-        className="w-[calc(100vw-24px)] max-w-lg gap-0 overflow-hidden p-0"
+        className="studio flex max-h-[92dvh] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-lg"
       >
         <DialogHeader className="sr-only">
           <DialogTitle>Command palette</DialogTitle>
@@ -370,7 +365,7 @@ export function CommandPalette({
         </DialogHeader>
 
         {/* Search Input */}
-        <div className="flex items-center gap-2.5 border-b border-hairline px-3.5 py-3">
+        <div className="flex shrink-0 items-center gap-2.5 border-b border-hairline py-3 pr-14 pl-4">
           <Search
             className="h-4 w-4 shrink-0 text-ink-muted"
             aria-hidden="true"
@@ -395,8 +390,8 @@ export function CommandPalette({
               setCommandError(null);
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Type a command, section, or template name..."
-            className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-ink-muted"
+            placeholder="Search commands"
+            className="h-11 min-w-0 flex-1 rounded-md bg-transparent px-1 text-base text-ink outline-none placeholder:text-ink-muted"
           />
           {query && (
             <button
@@ -407,9 +402,9 @@ export function CommandPalette({
                 setActiveIndex(0);
                 inputRef.current?.focus();
               }}
-              className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[var(--radius-xs)] text-ink-muted hover:bg-surface-subtle hover:text-ink"
+              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-xs font-bold text-accent-ink hover:bg-surface-subtle"
             >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              Clear
             </button>
           )}
         </div>
@@ -428,30 +423,12 @@ export function CommandPalette({
           id="resumix-command-listbox"
           role="listbox"
           aria-label="Available commands"
-          className="max-h-[340px] overflow-y-auto p-2"
+          className="min-h-0 max-h-[420px] overflow-y-auto p-2"
         >
           {grouped.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
-              <p className="text-sm font-medium text-ink">
-                No commands match &ldquo;{query}&rdquo;
-              </p>
-              <p className="text-xs text-ink-muted">
-                Try searching for &ldquo;PDF&rdquo;, &ldquo;ATS&rdquo;,
-                &ldquo;Design&rdquo;, or a template name.
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => {
-                  setQuery("");
-                  setActiveIndex(0);
-                  inputRef.current?.focus();
-                }}
-              >
-                Clear search
-              </Button>
-            </div>
+            <p role="status" className="py-10 text-center text-sm font-medium text-ink-muted">
+              No commands match your search.
+            </p>
           ) : (
             <div className="space-y-3">
               {grouped.map((group) => (
@@ -471,10 +448,10 @@ export function CommandPalette({
                           role="option"
                           aria-selected={isSelected}
                           disabled={item.disabled || Boolean(runningId)}
-                          onMouseEnter={() => setActiveIndex(flatIndex)}
+                          onMouseMove={() => setActiveIndex(flatIndex)}
                           onClick={() => void executeItem(item)}
                           className={cn(
-                            "flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-45",
+                            "flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-45",
                             isSelected
                               ? "bg-accent-tint font-semibold text-accent-ink"
                               : "text-ink hover:bg-surface-subtle"
@@ -491,7 +468,7 @@ export function CommandPalette({
                                 {renderItemIcon(item.icon)}
                               </span>
                             )}
-                            <span className="truncate">{item.label}</span>
+                            <span className="wrap-anywhere">{item.label}</span>
                           </span>
 
                           <span className="flex shrink-0 items-center gap-2">
@@ -502,7 +479,7 @@ export function CommandPalette({
                               />
                             )}
                             {item.shortcut && (
-                              <kbd className="rounded-[var(--radius-xs)] border border-hairline bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+                              <kbd className="hidden rounded-md sm:inline border border-hairline bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
                                 {item.shortcut}
                               </kbd>
                             )}
@@ -518,7 +495,7 @@ export function CommandPalette({
         </div>
 
         {/* Footer Hints */}
-        <div className="flex items-center justify-between border-t border-hairline bg-canvas px-3.5 py-2 text-[11px] text-ink-muted">
+        <div className="hidden shrink-0 items-center justify-between border-t border-hairline bg-canvas px-4 py-3 text-xs text-ink-muted sm:flex">
           <span>↑↓ Navigate · ↵ Run · Esc Close</span>
           <span className="font-mono">Ctrl/Cmd+K</span>
         </div>
