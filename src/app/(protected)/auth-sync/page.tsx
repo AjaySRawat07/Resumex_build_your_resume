@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Loader2, Sparkles } from "lucide-react";
+import { TaskState } from "@/components/shared/TaskState";
+import { CloudAlert, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { importGuestDraftAction } from "@/actions/resume";
 import { useGuestResumeStore } from "@/store/useGuestResumeStore";
@@ -59,14 +60,10 @@ export default function AuthSyncPage() {
         draftState.resumeData.personalInfo.role ||
         "Master Resume";
 
-      const candidateName =
-        draftState.resumeData.personalInfo.fullName || "My Resume";
+      const candidateName = draftState.resumeData.personalInfo.fullName || "My Resume";
 
       const resolvedAccent = draftState.accentColor || "#334155";
-      const resolvedDesign = normalizeResumeDesign(
-        draftState.designConfig,
-        resolvedAccent
-      );
+      const resolvedDesign = normalizeResumeDesign(draftState.designConfig, resolvedAccent);
 
       const result = await importGuestDraftAction({
         title: `${candidateName} — ${roleTitle}`,
@@ -77,8 +74,7 @@ export default function AuthSyncPage() {
         },
         targetRole: roleTitle,
         jobDescription: draftState.jobDescription || "",
-        resumeData:
-          draftState.resumeData || PERSONA_SEEDS["fullstack-engineer"],
+        resumeData: draftState.resumeData || PERSONA_SEEDS["fullstack-engineer"],
       });
 
       if (!result.ok) {
@@ -93,51 +89,34 @@ export default function AuthSyncPage() {
         // Ignore storage cleanup issues
       }
 
-      toast.success("Your draft is now saved in the cloud!");
+      toast.success("Draft saved");
       router.replace(`/resume/${result.id}`);
     }
 
-    void syncGuestDraftToCloud();
+    void syncGuestDraftToCloud().catch(() => {
+      setErrorMsg("Check your connection and return to your draft to try again.");
+    });
   }, [router, resetDraft]);
 
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-canvas px-6 text-ink">
-      <div className="w-full max-w-md space-y-4 rounded-xl border border-hairline bg-surface p-8 text-center shadow-e3">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-accent-tint text-accent-ink">
-          {errorMsg ? (
-            <Sparkles className="h-6 w-6" aria-hidden="true" />
-          ) : (
-            <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
-          )}
-        </div>
+  if (errorMsg) {
+    return (
+      <TaskState icon={CloudAlert} title="Couldn’t save this draft" message={errorMsg}>
+        <Button asChild>
+          <Link href="/editor-preview">Back to draft</Link>
+        </Button>
+        <Button asChild variant="outline">
+          <Link href="/dashboard">My resumes</Link>
+        </Button>
+      </TaskState>
+    );
+  }
 
-        {errorMsg ? (
-          <>
-            <h1 className="font-display text-2xl font-semibold text-ink">
-              Could not sync guest draft
-            </h1>
-            <p className="text-sm text-ink-muted">{errorMsg}</p>
-            <div className="flex justify-center gap-3 pt-2">
-              <Button asChild variant="outline">
-                <Link href="/editor-preview">Back to draft</Link>
-              </Button>
-              <Button asChild variant="default">
-                <Link href="/dashboard">Go to dashboard</Link>
-              </Button>
-            </div>
-          </>
-        ) : (
-          <>
-            <h1 className="font-display text-2xl font-semibold text-ink">
-              Syncing your draft to the cloud...
-            </h1>
-            <p className="text-sm text-ink-muted">
-              Saving your edits, template choice, and target job details to your
-              account.
-            </p>
-          </>
-        )}
-      </div>
-    </main>
+  return (
+    <TaskState
+      pending
+      icon={Loader2}
+      title="Saving your draft"
+      message="Your resume will open when it’s saved."
+    />
   );
 }

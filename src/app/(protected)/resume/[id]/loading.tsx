@@ -2,30 +2,26 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function ResumeEditorLoading() {
   return (
-    <div className="flex min-h-screen bg-canvas">
-      <aside className="hidden w-56 shrink-0 border-r border-hairline bg-sidebar p-4 lg:block">
-        <Skeleton className="h-8 w-28" />
-        <div className="mt-6 space-y-2">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-9 w-full" />
+    <div role="status" className="studio min-h-dvh bg-surface">
+      <span className="sr-only">Opening resume…</span>
+      <div className="flex h-16 items-center justify-between gap-4 border-b border-hairline px-4 lg:h-[70px]">
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-10 w-28" />
+      </div>
+      <div className="grid lg:grid-cols-[min(15vw,210px)_1fr_1fr]">
+        <div className="hidden space-y-3 border-r border-hairline p-4 lg:block">
+          {Array.from({ length: 8 }, (_, i) => (
+            <Skeleton key={i} className="h-9" />
           ))}
         </div>
-      </aside>
-
-      <div className="flex flex-1 flex-col">
-        <div className="flex h-16 items-center justify-between border-b border-hairline px-6">
-          <Skeleton className="h-8 w-64" />
-          <Skeleton className="h-8 w-28" />
+        <div className="space-y-5 p-4 sm:p-7">
+          <Skeleton className="h-12 rounded-xl" />
+          <Skeleton className="h-28 rounded-2xl" />
+          <Skeleton className="h-44 rounded-xl" />
         </div>
-        <div className="grid flex-1 grid-cols-1 lg:grid-cols-12">
-          <div className="space-y-4 border-r border-hairline p-6 lg:col-span-6">
-            <Skeleton className="h-56 w-full rounded-lg" />
-            <Skeleton className="h-64 w-full rounded-lg" />
-          </div>
-          <div className="bg-surface-subtle/50 p-6 lg:col-span-6">
-            <Skeleton className="mx-auto mb-5 h-12 max-w-[560px] rounded-lg" />
-            <Skeleton className="mx-auto aspect-[794/1123] max-w-[560px] rounded-sm" />
-          </div>
+        <div className="hidden space-y-4 bg-canvas p-6 lg:block">
+          <Skeleton className="h-12 rounded-xl" />
+          <Skeleton className="mx-auto aspect-[794/1123] max-w-[560px]" />
         </div>
       </div>
     </div>

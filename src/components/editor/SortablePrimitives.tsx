@@ -153,7 +153,7 @@ export function DragHandleButton({
       aria-label={label}
       title={`${label} (drag or press Space + Arrow keys)`}
       className={cn(
-        "inline-flex h-7 w-7 shrink-0 cursor-grab items-center justify-center rounded-[var(--radius-xs)] text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink active:cursor-grabbing",
+        "inline-flex size-11 shrink-0 cursor-grab items-center justify-center rounded-[var(--radius-xs)] text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink active:cursor-grabbing",
         className
       )}
       {...attributes}

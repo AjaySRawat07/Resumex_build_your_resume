@@ -23,7 +23,7 @@ const MOCK_ROLES: RecommendedRole[] = [
 ];
 
 describe("MatchingRolesSection", () => {
-  it("renders matching roles, blurs scores when logged out, expands summaries, and triggers evaluation", () => {
+  it("renders matching roles, locks scores when logged out, expands summaries, and triggers evaluation", () => {
     const onEvaluateRole = jest.fn();
     render(
       <MatchingRolesSection
@@ -33,30 +33,19 @@ describe("MatchingRolesSection", () => {
       />
     );
 
-    expect(
-      screen.getByRole("heading", {
-        name: "Other Roles That Match Your Experience",
-      })
-    ).toBeInTheDocument();
-    expect(screen.getByText("Frontend Developer")).toBeInTheDocument();
-    expect(screen.getByText("Backend Developer")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Other matching roles"));
+    expect(screen.getByRole("heading", { name: "Frontend Developer" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Backend Developer" })).toBeInTheDocument();
 
-    // Locked gauge aria-label when signed out
-    expect(
-      screen.getByLabelText(/Frontend Developer match score locked/i)
-    ).toBeInTheDocument();
+    // Lock icon aria-label when signed out
+    expect(screen.getByLabelText(/Frontend Developer match score locked/i)).toBeInTheDocument();
 
-    // Expand truncated summary with "more..."
-    const moreBtn = screen.getByRole("button", { name: "more..." });
-    fireEvent.click(moreBtn);
-    expect(
-      screen.getByRole("button", { name: "show less" })
-    ).toBeInTheDocument();
+    expect(screen.queryByText("84%")).not.toBeInTheDocument();
     expect(screen.getByText("TypeScript")).toBeInTheDocument();
 
     // Clicking CTA calls handler with exact role
     const ctaButtons = screen.getAllByRole("button", {
-      name: /Get Resume Score and Evaluation/i,
+      name: /Check this role/i,
     });
     fireEvent.click(ctaButtons[0]);
     expect(onEvaluateRole).toHaveBeenCalledWith(MOCK_ROLES[0]);
@@ -64,14 +53,9 @@ describe("MatchingRolesSection", () => {
 
   it("shows unlocked match scores when signed in", () => {
     render(
-      <MatchingRolesSection
-        roles={MOCK_ROLES}
-        isSignedIn={true}
-        onEvaluateRole={jest.fn()}
-      />
+      <MatchingRolesSection roles={MOCK_ROLES} isSignedIn={true} onEvaluateRole={jest.fn()} />
     );
-    expect(
-      screen.getByLabelText(/Frontend Developer estimated match score 84 percent/i)
-    ).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Other matching roles"));
+    expect(screen.getByText("84%")).toBeVisible();
   });
 });

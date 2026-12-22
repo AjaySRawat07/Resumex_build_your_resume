@@ -1,145 +1,65 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Check } from "lucide-react";
-import { cn } from "cn";
+import { ArrowRight, Check, FileDown, LayoutTemplate, ScanLine, Sparkles } from "lucide-react";
+import { Waves } from "@/components/shared/Waves";
 import { buildResumixMetadata } from "@/lib/seo";
-import { Badge } from "@/components/ui/badge";
+import { USER_DAILY_AI_LIMIT } from "@/server/ai/rateLimit";
+import { GUEST_FREE_REVIEW_LIMIT } from "@/server/security/guest-scan-limit";
+import { TEMPLATE_REGISTRY } from "@/components/templates/registry";
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = buildResumixMetadata({
-  title: "Planned Pricing Tiers — Free Preview Mode",
+  title: "Pricing — Free preview",
   description:
-    "Resumix is currently in free preview with no billing enabled. Test all 20 A4 resume templates, live ATS X-Ray, and daily AI actions without payment.",
+    "Review free resume checks, daily AI limits and what is included during the Resumix preview.",
   path: "/pricing",
 });
 
-const PRICING_TIERS = [
-  {
-    name: "Starter",
-    price: "$0",
-    cadence: "forever",
-    description:
-      "Build your master resume and check ATS compatibility.",
-    ctaLabel: "Try free sandbox",
-    ctaHref: "/onboarding",
-    featured: false,
-    features: [
-      "1 master resume + share link for signed-in readers",
-      "Free AI ATS resume checker",
-      "20 ATS-verified A4 templates",
-      "Selectable vector PDF export",
-    ],
-  },
-  {
-    name: "Pro Job Hunter",
-    price: "$12",
-    cadence: "per month",
-    description:
-      "Planned tier for unlimited job-tailored variants, AI bullet rewrites, and cover letters.",
-    ctaLabel: "Try free preview",
-    ctaHref: "/onboarding",
-    featured: true,
-    features: [
-      "Unlimited job-tailored resume variants",
-      "Hybrid deterministic + Gemini Flash JD keyword customizer",
-      "AI bullet impact enhancer with 1-click apply",
-      "All 20 templates unlocked in preview",
-    ],
-  },
-  {
-    name: "Career Coach",
-    price: "$39",
-    cadence: "per month",
-    description:
-      "Planned team tier for managing multiple candidate hubs and review links.",
-    ctaLabel: "Explore resume hub",
-    ctaHref: "/dashboard",
-    featured: false,
-    features: [
-      "Up to 25 candidate resume hubs",
-      "Bulk ATS diagnostics & score reports",
-      "Priority AI generation throughput",
-      "Custom public link branding",
-    ],
-  },
+const features = [
+  { icon: ScanLine, label: `${GUEST_FREE_REVIEW_LIMIT} guest resume checks` },
+  { icon: Sparkles, label: `${USER_DAILY_AI_LIMIT} daily AI actions per account` },
+  { icon: LayoutTemplate, label: `${TEMPLATE_REGISTRY.length} resume templates` },
+  { icon: FileDown, label: "PDF preview and download" },
 ];
 
 export default function PricingPage() {
   return (
-    <main className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
-      <header className="mx-auto max-w-2xl text-center">
-        <Badge variant="warn">Preview: billing not enabled</Badge>
-        <h1 className="mt-4 font-display text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
-          Planned pricing tiers
-        </h1>
-        <p className="mt-3 text-base leading-relaxed text-ink-muted">
-          Resumix is currently in free preview with no billing enabled. All 20
-          templates and daily AI actions are open to test without payment.
+    <main className="mx-auto my-7 grid w-[92%] max-w-[920px] overflow-hidden rounded-3xl border border-hairline bg-surface shadow-e2 sm:my-14 md:grid-cols-[0.9fr_1.1fr] lg:my-20">
+      <div className="relative isolate overflow-hidden bg-[#234ced] px-6 py-8 text-white sm:p-10">
+        <div className="absolute inset-x-0 bottom-0 -z-10 h-2/3">
+          <Waves />
+        </div>
+        <h1 className="text-[36px] sm:text-[44px] lg:text-[48px]">Free preview</h1>
+        <p className="mt-3 flex items-center gap-2 text-sm font-semibold sm:text-base">
+          <Check className="text-[var(--highlight)]" size={20} strokeWidth={3} aria-hidden />
+          No payment required
         </p>
-      </header>
-
-      <div className="mt-12 grid gap-6 lg:grid-cols-3">
-        {PRICING_TIERS.map((tier) => (
-          <section
-            key={tier.name}
-            className={cn(
-              "flex flex-col justify-between rounded-lg border bg-surface p-7 transition-[box-shadow,transform] duration-200",
-              tier.featured
-                ? "border-2 border-accent-ink shadow-e3"
-                : "border-hairline shadow-e1 hover:-translate-y-0.5 hover:shadow-e2"
-            )}
-          >
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display text-2xl font-semibold text-ink">
-                  {tier.name}
-                </h2>
-                {tier.featured && <Badge variant="accent">Planned flagship</Badge>}
-              </div>
-
-              <div className="mt-2">
-                <Badge variant="secondary">Preview: billing not enabled</Badge>
-              </div>
-
-              <div className="mt-5 flex items-baseline gap-1.5">
-                <span className="font-mono text-4xl font-bold tracking-tight tabular-nums text-ink">
-                  {tier.price}
-                </span>
-                <span className="text-xs text-ink-muted">/ {tier.cadence}</span>
-              </div>
-
-              <p className="mt-3 text-sm leading-relaxed text-ink-muted">
-                {tier.description}
-              </p>
-
-              <ul className="mt-6 space-y-3 border-t border-hairline pt-6">
-                {tier.features.map((feat) => (
-                  <li
-                    key={feat}
-                    className="flex items-start gap-2.5 text-sm text-ink"
-                  >
-                    <Check
-                      className="mt-0.5 h-4 w-4 shrink-0 text-signal"
-                      aria-hidden="true"
-                    />
-                    <span>{feat}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="mt-8">
-              <Button
-                asChild
-                variant={tier.featured ? "accent" : "outline"}
-                size="lg"
-                className="w-full"
-              >
-                <Link href={tier.ctaHref}>{tier.ctaLabel}</Link>
-              </Button>
-            </div>
-          </section>
-        ))}
+      </div>
+      <div className="px-5 py-6 sm:p-9">
+        <h2 className="text-xl sm:text-2xl">What’s included</h2>
+        <ul className="my-3 divide-y divide-hairline">
+          {features.map(({ icon: Icon, label }) => (
+            <li
+              key={label}
+              className="flex items-center gap-3 py-3 text-sm font-semibold sm:gap-4 sm:text-base"
+            >
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-tint text-accent-ink">
+                <Icon size={20} aria-hidden />
+              </span>
+              {label}
+            </li>
+          ))}
+        </ul>
+        <div className="grid gap-2">
+          <Button asChild size="lg">
+            <Link href="/ats-checker">
+              Check my resume <ArrowRight />
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/templates">Browse templates</Link>
+          </Button>
+        </div>
       </div>
     </main>
   );

@@ -5,7 +5,7 @@ import { DashboardHubClient } from "@/components/dashboard/DashboardHubClient";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Your Resume Hub",
+  title: "My resumes",
   description:
     "Manage your Master Resume, tailor role-specific variants, generate AI cover letters, and share recruiter links.",
   robots: { index: false, follow: false },

@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { FileWarning } from "lucide-react";
+import { TaskState } from "@/components/shared/TaskState";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { AtsAnalysisResult } from "@/actions/ai";
@@ -29,17 +31,11 @@ export default async function CloudResumeEditorPage({
     }
 
     return (
-      <main className="flex min-h-screen items-center justify-center bg-canvas px-6 text-ink">
-        <div className="max-w-md space-y-4 rounded-xl border border-hairline bg-surface p-6 text-center shadow-e2">
-          <h1 className="font-display text-2xl font-semibold text-ink">
-            Unable to load resume
-          </h1>
-          <p className="text-sm text-ink-muted">{result.error}</p>
-          <Button asChild variant="outline">
-            <Link href="/dashboard">Back to resume hub</Link>
-          </Button>
-        </div>
-      </main>
+      <TaskState icon={FileWarning} title="Unable to load resume" message={result.error}>
+        <Button asChild>
+          <Link href="/dashboard">My resumes</Link>
+        </Button>
+      </TaskState>
     );
   }
 

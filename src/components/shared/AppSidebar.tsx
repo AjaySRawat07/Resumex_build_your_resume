@@ -1,103 +1,83 @@
 "use client";
 
-import { SocialReview } from "@/components/shared/SocialReview";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Show, UserButton } from "@clerk/nextjs";
 import {
+  Briefcase,
   FileText,
-  LayoutGrid,
-  LayoutTemplate,
-  Mail,
-  ScanSearch,
-  Settings,
+  FolderGit2,
+  GraduationCap,
+  ScanLine,
+  SlidersHorizontal,
+  User,
+  Wrench,
 } from "lucide-react";
-import { AccountSettings } from "@/components/dashboard/AccountSettings";
+import { EDITOR_SECTIONS } from "@/config/navigation";
+import type { EditorTabMode } from "@/components/editor/types";
 import { cn } from "cn";
-import {
-  DASHBOARD_SIDEBAR_ITEMS,
-  type SidebarIconKey,
-} from "@/config/navigation";
-import { ResumixLogoMark } from "@/components/layout/Navbar";
-import { ThemeToggle } from "@/components/layout/ThemeToggle";
-import { useClerkMounted } from "@/components/providers/AppProviders";
 
-const ICON_MAP: Record<SidebarIconKey, typeof LayoutGrid> = {
-  dashboard: LayoutGrid,
-  templates: LayoutTemplate,
-  ats: ScanSearch,
-  "cover-letters": Mail,
-  editor: FileText,
-  settings: Settings,
+const icons = {
+  profile: User,
+  summary: FileText,
+  experience: Briefcase,
+  projects: FolderGit2,
+  skills: Wrench,
+  education: GraduationCap,
+  design: SlidersHorizontal,
+  "jd-match": ScanLine,
 };
+const sections = [
+  ...EDITOR_SECTIONS,
+  { id: "design", label: "Design & layout" },
+  { id: "jd-match", label: "Job match" },
+] as const;
 
-export function AppSidebar() {
-  const pathname = usePathname();
-  const clerkMounted = useClerkMounted();
+type Props = { active: EditorTabMode; onSelect: (id: EditorTabMode) => void };
 
+export function AppSidebar({ active, onSelect }: Props) {
   return (
-    <aside className="hidden w-60 shrink-0 flex-col border-r border-hairline bg-sidebar md:flex">
-      <div className="flex h-16 items-center border-b border-hairline px-5">
-        <Link href="/" className="flex items-center gap-2.5">
-          <ResumixLogoMark />
-          <span className="font-display text-lg font-semibold tracking-tight text-ink">
-            Resumix
-          </span>
-        </Link>
-      </div>
-
-      <nav aria-label="Workspace" className="flex-1 space-y-1 px-3 py-4">
-        {DASHBOARD_SIDEBAR_ITEMS.map((item) => {
-          const Icon = ICON_MAP[item.icon];
-          const isActive =
-            item.href === "/dashboard"
-              ? pathname === "/dashboard"
-              : pathname?.startsWith(item.href.split("/").slice(0, 2).join("/"));
-
-          return (
-            <Link
-              key={item.id}
-              href={item.href}
-              aria-current={isActive ? "page" : undefined}
+    <nav
+      aria-label="Resume sections"
+      className="hidden overflow-y-auto border-r border-hairline bg-surface px-3 py-5 lg:block print:hidden"
+    >
+      {sections.map(({ id, label }) => {
+        const Icon = icons[id];
+        return (
+          <div key={id} className={id === "design" ? "mt-4 border-t border-hairline pt-4" : ""}>
+            <button
+              type="button"
+              onClick={() => onSelect(id)}
+              aria-pressed={active === id}
               className={cn(
-                "relative flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                isActive
-                  ? "bg-accent-tint font-semibold text-accent-ink"
+                "flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold transition-colors",
+                active === id
+                  ? "bg-accent-tint text-accent-ink"
                   : "text-ink-muted hover:bg-surface-subtle hover:text-ink"
               )}
             >
-              {isActive && (
-                <span
-                  aria-hidden="true"
-                  className="absolute bottom-1.5 right-0 top-1.5 w-0.5 rounded-l-full bg-accent-ink"
-                />
-              )}
-              <Icon
-                className={cn(
-                  "h-4 w-4",
-                  isActive ? "text-accent-ink" : "text-ink-muted"
-                )}
-                aria-hidden="true"
-              />
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
-        <SocialReview navigation />
-      </nav>
+              <Icon size={18} aria-hidden />
+              {label}
+            </button>
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
 
-      <div className="space-y-2 border-t border-hairline p-3">
-        {clerkMounted && <Show when="signed-in"><AccountSettings /></Show>}
-
-        <div className="flex items-center justify-between rounded-md border border-hairline bg-surface px-3 py-2 shadow-e0">
-          <ThemeToggle />
-          {clerkMounted && (
-            <Show when="signed-in">
-              <UserButton />
-            </Show>
-          )}
-        </div>
-      </div>
-    </aside>
+export function SectionPicker({ active, onSelect }: Props) {
+  return (
+    <select
+      aria-label="Resume section"
+      value={active}
+      onChange={(e) => onSelect(e.target.value as EditorTabMode)}
+      className="mb-4 h-12 w-full rounded-xl border border-hairline bg-surface px-3 text-base font-bold text-ink lg:hidden"
+    >
+      {sections
+        .filter((s) => s.id !== "jd-match")
+        .map(({ id, label }) => (
+          <option key={id} value={id}>
+            {label}
+          </option>
+        ))}
+    </select>
   );
 }

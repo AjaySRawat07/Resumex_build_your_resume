@@ -10,17 +10,6 @@ export const HERO_DEMO_REWRITE = {
     "Worked on document pages and helped with backend APIs and team deployments.",
   strongBullet:
     "Migrated enterprise document views to Next.js server rendering, cutting median page load time by 44% and lifting retention by 16%.",
-  beforeScore: 64,
-  afterScore: 89,
-  matchedBefore: ["React", "TypeScript", "PostgreSQL"],
-  matchedAfter: [
-    "Next.js SSR",
-    "React",
-    "TypeScript",
-    "FastAPI",
-    "PostgreSQL",
-    "Playwright CI",
-  ],
 } as const;
 
 export const ATS_CHECKER_SAMPLE_PREVIEW = {

@@ -26,14 +26,8 @@ import {
 import type { ResumeData, ResumeDesignConfig } from "@/types/resume";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogFooter } from "@/components/ui/dialog";
+import { TaskDialog } from "@/components/ui/task-dialog";
 
 export interface FitToOnePageDialogProps {
   open: boolean;
@@ -328,22 +322,12 @@ export function FitToOnePageDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[90vh] w-[calc(100vw-24px)] max-w-2xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Minimize2
-              className="h-4 w-4 text-accent-ink"
-              aria-hidden="true"
-            />
-            Fit to One Page
-          </DialogTitle>
-          <DialogDescription>
-            Measures the real exported PDF page count (up to {MAX_FIT_ATTEMPTS}{" "}
-            safe attempts) without shrinking typography below readable limits.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4">
+      <TaskDialog
+        icon={Minimize2}
+        title="Fit to one page"
+        description="Check the exported PDF and adjust spacing while keeping the text readable."
+      >
+        <div className="space-y-4 wrap-anywhere">
           {phase === "running" && (
             <div
               role="status"
@@ -357,15 +341,11 @@ export function FitToOnePageDialog({
               />
               <div className="space-y-1">
                 <p className="text-sm font-semibold text-ink">
-                  Checking real exported PDF — Attempt {progress.attempt} of{" "}
+                  Checking PDF · Attempt {progress.attempt} of{" "}
                   {progress.totalAttempts}
                 </p>
                 <p className="text-xs text-ink-muted">{progress.label}</p>
               </div>
-              <p className="max-w-md text-[11px] text-ink-muted">
-                HTML height is only a quick estimate; Resumix verifies each
-                candidate against the actual vector PDF pages.
-              </p>
             </div>
           )}
 
@@ -423,12 +403,10 @@ export function FitToOnePageDialog({
                         Already fits on 1 page
                       </p>
                       <p className="text-xs text-ink-muted">
-                        Your real exported PDF is verified at 1 page. No
-                        spacing, margin, or font changes were needed.
+                        Your layout is unchanged.
                       </p>
                     </div>
                   </div>
-                  <Badge variant="pass">1 page · Verified PDF</Badge>
                 </div>
               )}
 
@@ -445,11 +423,11 @@ export function FitToOnePageDialog({
                       />
                       <div className="space-y-1">
                         <p className="text-sm font-semibold text-ink">
-                          Fitted to 1 verified PDF page
+                          Your PDF fits on one page
                         </p>
                         <p className="text-xs text-ink-muted">
                           Reduced from {result.initialPageCount} pages to 1 page
-                          in {result.attempts.length} real PDF check
+                          in {result.attempts.length} PDF check
                           {result.attempts.length === 1 ? "" : "s"}.
                         </p>
                       </div>
@@ -517,8 +495,7 @@ export function FitToOnePageDialog({
               {/* Compact Attempt Trail */}
               <div className="rounded-md border border-hairline bg-canvas p-3">
                 <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
-                  Real PDF checks ({result.attempts.length}/{MAX_FIT_ATTEMPTS}{" "}
-                  max)
+                  PDF checks ({result.attempts.length}/{MAX_FIT_ATTEMPTS})
                 </p>
                 <ol className="space-y-1">
                   {result.attempts.map((rec) => (
@@ -560,7 +537,7 @@ export function FitToOnePageDialog({
                       </p>
                     </div>
                     {result.trimSuggestions.length > 0 && (
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <Button
                           type="button"
                           variant="outline"
@@ -681,7 +658,7 @@ export function FitToOnePageDialog({
               )}
 
               {/* Footer Actions */}
-              <DialogFooter className="flex-wrap justify-between gap-2 pt-1 sm:justify-between">
+              <DialogFooter className="flex-wrap gap-2 sm:justify-between [&>div:empty]:hidden max-sm:[&_button]:w-full">
                 <div className="flex flex-wrap items-center gap-2">
                   {appliedChangesCount > 0 && (
                     <Button
@@ -727,6 +704,7 @@ export function FitToOnePageDialog({
                         variant="accent"
                         size="sm"
                         loading={rechecking}
+                        className="h-auto min-h-11 py-2 whitespace-normal"
                         disabled={selectedIds.size === 0 || rechecking}
                         onClick={() => void handleTrimAndRecheck()}
                       >
@@ -757,7 +735,7 @@ export function FitToOnePageDialog({
             </>
           )}
         </div>
-      </DialogContent>
+      </TaskDialog>
     </Dialog>
   );
 }

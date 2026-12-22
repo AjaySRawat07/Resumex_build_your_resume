@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
-import { History, Sparkles, ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { toast } from "sonner";
 import { proposeTailoringAction } from "@/actions/ai";
 import {
@@ -25,11 +25,17 @@ import {
   DialogContent,
   DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  JobDescriptionMatchPanel,
+  type JobDescriptionMatchPanelProps,
+} from "./JobDescriptionMatchPanel";
 import { WordDiffView } from "@/components/shared/WordDiffView";
 import { AiFeedback } from "@/components/shared/AiFeedback";
 
 type Version = { id: string; label: string; score: number; createdAt: string };
+export type ReviewActions = { history: () => void; tailor: () => void; before?: number };
 type Props = {
+  match: JobDescriptionMatchPanelProps;
   resumeId: string;
   updatedAt: string;
   current: ResumeSnapshot;
@@ -40,11 +46,7 @@ type Props = {
 
 function Delta({ value }: { value: number }) {
   return (
-    <span
-      className={
-        value > 0 ? "text-signal" : value < 0 ? "text-danger" : "text-ink-muted"
-      }
-    >
+    <span className={value > 0 ? "text-signal" : value < 0 ? "text-danger" : "text-ink-muted"}>
       {value > 0 ? "+" : ""}
       {value} {Math.abs(value) === 1 ? "point" : "points"}
     </span>
@@ -65,11 +67,9 @@ function Comparison({
   return (
     <div className="space-y-3 rounded-lg border border-hairline bg-canvas p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
-        <span className="uppercase tracking-wider text-ink-muted">
-          Rules-based ATS
-        </span>
+        <span className="uppercase tracking-wider text-ink-muted">Rules-based ATS</span>
         <span aria-live="polite">
-          <Delta value={b.score - a.score} />
+          {before.data !== after.data && <Delta value={b.score - a.score} />}
         </span>
       </div>
       <div className="flex items-center gap-4">
@@ -81,29 +81,23 @@ function Comparison({
             </div>
             <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-hairline">
               <div
-                className={
-                  i === 0 ? "h-full bg-ink-muted" : "h-full bg-accent-ink"
-                }
+                className={i === 0 ? "h-full bg-ink-muted" : "h-full bg-accent-ink"}
                 style={{ width: value.score + "%" }}
               />
             </div>
           </div>
         ))}
       </div>
-      {(["keywordScore", "impactScore", "formattingScore"] as const).map(
-        (key, i) => (
-          <div key={key} className="flex items-center justify-between text-xs">
-            <span>{["Keyword match", "Impact", "Formatting"][i]}</span>
-            <span className="flex items-center gap-2 font-mono">
-              {a[key]} <ArrowRight size={12} /> {b[key]}
-            </span>
-          </div>
-        )
-      )}
+      {(["keywordScore", "impactScore", "formattingScore"] as const).map((key, i) => (
+        <div key={key} className="flex items-center justify-between text-xs">
+          <span>{["Keyword match", "Impact", "Formatting"][i]}</span>
+          <span className="flex items-center gap-2 font-mono">
+            {a[key]} <ArrowRight size={12} /> {b[key]}
+          </span>
+        </div>
+      ))}
       <p className="text-xs leading-relaxed text-ink-muted">
-        Both scores use the same rules{" "}
-        {jd.trim() ? "and target job" : "without a target job"}. AI ratings are
-        excluded so you can isolate the effect of your edits.
+        Both scores use the same rules{jd.trim() ? " and target job" : ""}.
       </p>
     </div>
   );
@@ -116,6 +110,7 @@ export function ResumeIntelligence({
   saved,
   onCommit,
   onNeedJob,
+  match,
 }: Props) {
   const [mode, setMode] = useState<"tailor" | "history" | null>(null);
   const [baseline, setBaseline] = useState(current);
@@ -147,11 +142,11 @@ export function ResumeIntelligence({
     () => (preview ? versionDifferences(source, preview.snapshot) : []),
     [source, preview]
   );
-  const scores = useMemo(
-    () => [
-      rulesReport(baseline.data, current.jobDescription).score,
-      rulesReport(current.data, current.jobDescription).score,
-    ],
+  const before = useMemo(
+    () =>
+      baseline.data === current.data
+        ? undefined
+        : rulesReport(baseline.data, current.jobDescription).score,
     [baseline.data, current.data, current.jobDescription]
   );
 
@@ -173,8 +168,7 @@ export function ResumeIntelligence({
     try {
       await work(id);
     } catch {
-      if (id === request.current)
-        setError("Unable to load this review. Please try again.");
+      if (id === request.current) setError("Unable to load this review. Please try again.");
     } finally {
       if (id === request.current) setBusy(null);
     }
@@ -230,9 +224,7 @@ export function ResumeIntelligence({
       );
       close();
     } catch {
-      setError(
-        "Could not confirm the save. Check your connection and reload before retrying."
-      );
+      setError("Could not confirm the save. Check your connection and reload before retrying.");
     } finally {
       setBusy(null);
     }
@@ -240,40 +232,11 @@ export function ResumeIntelligence({
   const loading = busy === "loading";
   const saving = busy === "saving";
   return (
-    <section
-      className="mb-4 rounded-xl border border-hairline bg-surface p-4 shadow-e0"
-      aria-label="Resume intelligence"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-          ATS · Rules only
-        </span>
-        <Button variant="ghost" size="sm" onClick={() => open("history")}>
-          <History />
-          Version history
-        </Button>
-      </div>
-      <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2 font-mono text-xl font-semibold">
-            <span aria-label="Before">{scores[0]}</span>
-            <ArrowRight size={15} className="text-ink-muted" />
-            <span aria-label="After">{scores[1]}</span>
-          </div>
-          <p className="text-xs text-ink-muted">
-            Before → After · <Delta value={scores[1] - scores[0]} />
-          </p>
-        </div>
-        <Button variant="accent" onClick={() => open("tailor")}>
-          <Sparkles />
-          Tailor to job
-        </Button>
-      </div>
-      <p className="mt-3 text-xs leading-5 text-ink-muted">
-        {current.jobDescription.trim().length < 10
-          ? "Add a target job in AI Match to tailor this resume."
-          : "Compare edits against the same job. Review every change before applying."}
-      </p>
+    <>
+      <JobDescriptionMatchPanel
+        {...match}
+        review={{ history: () => open("history"), tailor: () => open("tailor"), before }}
+      />
       <Dialog
         open={!!mode}
         onOpenChange={(v) => {
@@ -282,9 +245,9 @@ export function ResumeIntelligence({
       >
         <DialogContent
           showCloseButton={!saving}
-          className="max-h-[92dvh] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-2xl"
+          className="studio max-h-[94dvh] w-[95vw] max-w-[95vw] rounded-2xl p-4 sm:p-6 overflow-y-auto [@media(min-height:480px)]:grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-2xl"
         >
-          <div className="space-y-1 pr-7">
+          <div className="space-y-1 border-b border-hairline pr-11 pb-4 [&_h2]:text-xl">
             <DialogTitle>
               {mode === "tailor"
                 ? "Review tailored changes"
@@ -294,36 +257,29 @@ export function ResumeIntelligence({
             </DialogTitle>
             <DialogDescription>
               {mode === "tailor"
-                ? "Select the edits you want to keep. Verify all claims before applying."
+                ? "Check the facts and select the edits to keep."
                 : preview
-                  ? "Review the changes below. Restoring also replaces your job description and layout."
-                  : "Save a named version or compare an earlier copy. We keep the latest 20 versions of this resume."}
+                  ? "Restoring also replaces the job description and layout."
+                  : "Save a copy or compare the latest 20 versions."}
             </DialogDescription>
           </div>
-          <div className="min-h-0 space-y-3 overflow-y-auto pr-1 [overflow-wrap:anywhere]">
+          <div className="min-h-0 space-y-3 [@media(min-height:480px)]:overflow-y-auto pr-1 [overflow-wrap:anywhere]">
             {loading ? (
               <p role="status" className="py-8 text-center text-ink-muted">
-                {mode === "tailor"
-                  ? "Preparing your suggestions…"
-                  : "Loading versions…"}
+                {mode === "tailor" ? "Preparing your suggestions…" : "Loading versions…"}
               </p>
             ) : mode === "tailor" ? (
               <>
-                <Comparison
-                  before={source}
-                  after={proposed}
-                  jd={source.jobDescription}
-                />
+                {approved.length > 0 && (
+                  <Comparison before={source} after={proposed} jd={source.jobDescription} />
+                )}
                 {offline && (
                   <p className="text-xs text-warn">
                     AI is unavailable. Only rule-based edits are shown.
                   </p>
                 )}
                 {!edits.length && !error && (
-                  <p>
-                    No supported changes found. Try a more detailed job
-                    description.
-                  </p>
+                  <p>No supported changes found. Try a more detailed job description.</p>
                 )}
                 {!!edits.length && (
                   <Button
@@ -331,9 +287,7 @@ export function ResumeIntelligence({
                     variant="outline"
                     onClick={() =>
                       setApproved(
-                        approved.length === edits.length
-                          ? []
-                          : edits.map((e) => e.id)
+                        approved.length === edits.length ? [] : edits.map((e) => e.id)
                       )
                     }
                   >
@@ -345,12 +299,12 @@ export function ResumeIntelligence({
                 {edits.map((edit) => (
                   <label
                     key={edit.id}
-                    className="block cursor-pointer space-y-2 rounded-lg border border-hairline p-3 has-checked:border-accent-ink"
+                    className="block cursor-pointer space-y-3 rounded-xl border border-hairline p-4 has-checked:border-accent-ink has-checked:bg-accent-tint"
                   >
                     <span className="flex items-center gap-2 font-semibold">
                       <input
                         type="checkbox"
-                        className="size-4 shrink-0"
+                        className="size-5 shrink-0 accent-(--primary)"
                         checked={approved.includes(edit.id)}
                         disabled={saving}
                         onChange={(e) =>
@@ -363,10 +317,17 @@ export function ResumeIntelligence({
                       />
                       {edit.label}
                     </span>
-                    <WordDiffView before={edit.before} after={edit.after} />
-                    <span className="block text-xs text-ink-muted">
-                      {edit.reason}
+                    <span className="grid gap-3 text-sm leading-relaxed">
+                      <span className="text-ink-muted">
+                        <strong className="block text-xs">Before</strong>
+                        {edit.before}
+                      </span>
+                      <span>
+                        <strong className="block text-xs text-signal">After</strong>
+                        {edit.after}
+                      </span>
                     </span>
+                    <span className="block text-xs text-ink-muted">{edit.reason}</span>
                   </label>
                 ))}
                 <AiFeedback area="Resume tailoring" />
@@ -381,13 +342,10 @@ export function ResumeIntelligence({
                 />
                 {source.jobDescription !== preview.snapshot.jobDescription && (
                   <p className="text-xs">
-                    The comparison uses the saved version’s job description for
-                    both scores.
+                    The comparison uses the saved version’s job description for both scores.
                   </p>
                 )}
-                {!differences.length && (
-                  <p>This version matches the current resume.</p>
-                )}
+                {!differences.length && <p>This version matches the current resume.</p>}
                 {differences.map((diff) => (
                   <div key={diff.label}>
                     <p className="mb-1 font-semibold">{diff.label}</p>
@@ -399,7 +357,7 @@ export function ResumeIntelligence({
               <>
                 <Input
                   label="Version name"
-                  placeholder="e.g. Before frontend application"
+                  placeholder="e.g. Frontend role"
                   value={label}
                   maxLength={72}
                   onChange={(e) => setLabel(e.target.value)}
@@ -412,8 +370,7 @@ export function ResumeIntelligence({
                 </Button>
                 {!versions.length && !error && (
                   <p className="py-4 text-sm text-ink-muted">
-                    No saved versions yet. Tailoring and restoring automatically
-                    save a copy first.
+                    No versions yet. Tailoring or restoring saves a copy first.
                   </p>
                 )}
                 {versions.map((v) => (
@@ -424,10 +381,7 @@ export function ResumeIntelligence({
                     disabled={saving}
                     onClick={() =>
                       load(async (id) => {
-                        const result = await previewResumeVersionAction(
-                          resumeId,
-                          v.id
-                        );
+                        const result = await previewResumeVersionAction(resumeId, v.id);
                         if (id !== request.current) return;
                         if (!result.ok) return setError(result.error);
                         setPreview({ snapshot: result.snapshot, version: v });
@@ -437,19 +391,16 @@ export function ResumeIntelligence({
                     <span className="min-w-0">
                       <strong>{v.label}</strong>
                       <span className="block text-xs text-ink-muted">
-                        {new Date(v.createdAt).toLocaleString()} · Rules{" "}
-                        {v.score}/100
+                        {new Date(v.createdAt).toLocaleString()} · Rules {v.score}/100
                       </span>
                     </span>
-                    <span className="text-xs font-semibold text-accent-ink">
-                      Compare
-                    </span>
+                    <span className="text-xs font-semibold text-accent-ink">Compare</span>
                   </button>
                 ))}
               </>
             )}
           </div>
-          <div className="space-y-2">
+          <div className="space-y-2 border-t border-hairline pt-4">
             {(error || stale || !saved) && (
               <p role="alert" className="text-xs text-danger">
                 {error ||
@@ -458,7 +409,7 @@ export function ResumeIntelligence({
                     : "Waiting for your latest edits to save.")}
               </p>
             )}
-            <DialogFooter>
+            <DialogFooter className="mx-0 mb-0 border-0 bg-transparent p-0">
               <Button
                 variant="outline"
                 disabled={saving}
@@ -471,9 +422,7 @@ export function ResumeIntelligence({
                   variant="accent"
                   loading={saving}
                   disabled={!saved || stale || loading || !approved.length}
-                  onClick={() =>
-                    commit({ kind: "tailor", data: proposed.data })
-                  }
+                  onClick={() => commit({ kind: "tailor", data: proposed.data })}
                 >
                   <Check />
                   Apply selected ({approved.length})
@@ -484,9 +433,7 @@ export function ResumeIntelligence({
                   variant="accent"
                   loading={saving}
                   disabled={!saved || stale || !differences.length}
-                  onClick={() =>
-                    commit({ kind: "restore", versionId: preview.version.id })
-                  }
+                  onClick={() => commit({ kind: "restore", versionId: preview.version.id })}
                 >
                   Restore this version
                 </Button>
@@ -495,6 +442,6 @@ export function ResumeIntelligence({
           </div>
         </DialogContent>
       </Dialog>
-    </section>
+    </>
   );
 }

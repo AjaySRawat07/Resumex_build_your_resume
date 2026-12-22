@@ -66,22 +66,21 @@ export function TailorVariantDialog({
       onOpenChange(false);
       router.push(`/resume/${result.id}`);
     } catch {
-      toast.error("Could not create tailored variant. Try again.");
+      toast.error("Could not create a tailored copy. Try again.");
       setIsCreating(false);
     }
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="studio max-h-[92dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-accent-ink" aria-hidden="true" />
             Tailor resume for a new job
           </DialogTitle>
           <DialogDescription>
-            Clone your master resume with the target company and job description
-            pre-loaded in the editor.
+            Your main resume stays unchanged.
           </DialogDescription>
         </DialogHeader>
 
@@ -107,15 +106,17 @@ export function TailorVariantDialog({
             label="Job description"
             rows={8}
             showCount
-            maxCount={50_000} maxLength={50_000}
+            maxCount={50_000}
+            maxLength={50_000}
             className="h-44 max-h-52 sm:h-52"
             value={jobDescription}
             onChange={(e) => setJobDescription(e.target.value)}
-            placeholder="Paste the job posting text so AI can compare keywords and rewrite weak bullets..."
+            placeholder="Paste the job posting…"
           />
 
           <DialogFooter>
             <Button
+              type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
               disabled={isCreating}

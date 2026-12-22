@@ -1,11 +1,6 @@
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
-import {
-  JetBrains_Mono,
-  Lora,
-  Newsreader,
-  Plus_Jakarta_Sans,
-} from "next/font/google";
+import { JetBrains_Mono, Lora, Newsreader, Plus_Jakarta_Sans } from "next/font/google";
 import { AppProviders } from "@/components/providers/AppProviders";
 import { shouldMountClerkProvider } from "@/lib/clerk-config";
 import { getAppBaseUrl } from "@/lib/seo";
@@ -66,16 +61,31 @@ export const metadata: Metadata = {
 
 const clerkAppearance = {
   variables: {
-    colorPrimary: "#1E40AF",
-    borderRadius: "0.5rem",
+    colorPrimary: "var(--primary)",
+    colorPrimaryForeground: "var(--primary-foreground)",
+    colorForeground: "var(--ink)",
+    colorMutedForeground: "var(--ink-muted)",
+    colorBackground: "var(--surface)",
+    colorInput: "var(--surface)",
+    colorInputForeground: "var(--ink)",
+    colorMuted: "var(--surface-subtle)",
+    colorDanger: "var(--danger)",
+    colorNeutral: "var(--ink)",
+    borderRadius: "0.75rem",
     fontFamily: "var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif",
   },
   elements: {
-    formButtonPrimary:
-      "bg-ink hover:bg-ink/90 text-ink-invert shadow-e1 transition-colors",
-    card: "shadow-e3 border border-hairline rounded-xl bg-surface",
-    footerActionLink: "text-accent-ink hover:text-accent-ink-hover font-medium",
-    headerTitle: "font-display font-semibold tracking-tight",
+    rootBox: "studio max-w-full",
+    cardBox: "max-w-full rounded-3xl border border-hairline shadow-e2",
+    card: "max-sm:px-5!",
+    userButtonTrigger: "min-h-11 min-w-11 justify-center",
+    avatarBox: "size-9",
+    userButtonPopoverCard: "studio max-w-[94vw] border border-hairline shadow-e3",
+    formButtonPrimary: "min-h-12 rounded-xl font-bold",
+    formFieldInput: "min-h-12 rounded-xl text-base",
+    socialButtonsBlockButton: "min-h-11 rounded-xl font-semibold",
+    headerTitle: "font-sans text-xl! font-bold tracking-tight",
+    footerActionLink: "font-bold",
   },
 };
 
@@ -107,6 +117,14 @@ export default function RootLayout({
   return (
     <ClerkProvider
       appearance={clerkAppearance}
+      localization={{
+        signIn: {
+          start: { title: "Sign in to Resumix", subtitle: "Access your saved resumes." },
+        },
+        signUp: {
+          start: { title: "Create your account", subtitle: "Save and tailor your resumes." },
+        },
+      }}
       signInUrl="/login"
       signUpUrl="/sign-up"
       afterSignOutUrl="/"
