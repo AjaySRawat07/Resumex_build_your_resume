@@ -16,7 +16,6 @@ interface SectionFormsProps {
   targetRole: string;
   jobDescription: string;
   onChange: (next: ResumeData) => void;
-  onJumpToJdMatch: () => void;
 }
 
 export function SectionForms({
@@ -26,17 +25,10 @@ export function SectionForms({
   targetRole,
   jobDescription,
   onChange,
-  onJumpToJdMatch,
 }: SectionFormsProps) {
   switch (activeSection) {
     case "profile":
-      return (
-        <ProfileForm
-          data={data}
-          onChange={onChange}
-          onJumpToJdMatch={onJumpToJdMatch}
-        />
-      );
+      return <ProfileForm data={data} onChange={onChange} />;
     case "summary":
       return (
         <SummaryForm

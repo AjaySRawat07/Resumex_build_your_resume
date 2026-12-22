@@ -1,106 +1,62 @@
+import {
+  BriefcaseBusiness,
+  FilePlus2,
+  Globe2,
+  GraduationCap,
+  Shuffle,
+  Upload,
+} from "lucide-react";
 import type { ExperienceLevel, OnboardingGoal } from "@/types/resume";
 
-export type GoalIconKey = "briefcase" | "graduation" | "shuffle" | "globe";
-export type StartModeIconKey = "wand" | "upload";
+export const ONBOARDING_STEPS = ["Goal", "Experience", "Role", "Template"];
 
-export interface OnboardingStepMeta {
-  step: number;
-  label: string;
-}
-
-export interface OnboardingGoalOption {
-  id: OnboardingGoal;
-  title: string;
-  description: string;
-  icon: GoalIconKey;
-}
-
-export interface OnboardingStartMode {
-  id: "scratch" | "upload";
-  title: string;
-  description: string;
-  icon: StartModeIconKey;
-}
-
-export interface ExperienceLevelOption {
-  id: ExperienceLevel;
-  title: string;
-  subtitle: string;
-}
-
-export const ONBOARDING_STEPS: OnboardingStepMeta[] = [
-  { step: 1, label: "Your Goal" },
-  { step: 2, label: "Experience" },
-  { step: 3, label: "Target Role" },
-  { step: 4, label: "Pick Template" },
-];
-
-export const GOAL_OPTIONS: OnboardingGoalOption[] = [
+export const GOAL_OPTIONS = [
   {
     id: "next-job",
-    title: "Landing My Next Job",
-    description: "Optimize your experience to match open roles.",
-    icon: "briefcase",
+    title: "Find my next job",
+    subtitle: "Highlight recent work",
+    icon: BriefcaseBusiness,
   },
   {
     id: "first-job",
-    title: "First Job / Student",
-    description: "Build your first professional CV from scratch.",
-    icon: "graduation",
+    title: "Land my first job",
+    subtitle: "Education and projects",
+    icon: GraduationCap,
   },
   {
     id: "career-switch",
-    title: "Career Switch",
-    description: "Pivot to a new industry and highlight transferable skills.",
-    icon: "shuffle",
+    title: "Change careers",
+    subtitle: "Show transferable skills",
+    icon: Shuffle,
   },
   {
     id: "freelance-exec",
-    title: "Freelance / Executive",
-    description: "Showcase diverse gigs, consulting, or leadership roles.",
-    icon: "globe",
+    title: "Freelance or lead",
+    subtitle: "Clients and leadership",
+    icon: Globe2,
   },
-];
+] satisfies Choice<OnboardingGoal>[];
 
-export const START_MODES: OnboardingStartMode[] = [
-  {
-    id: "scratch",
-    title: "Start from Scratch with AI",
-    description: "Answer a few questions to generate a tailored resume.",
-    icon: "wand",
-  },
-  {
-    id: "upload",
-    title: "Upload & Upgrade Existing Resume",
-    description: "We'll parse and enhance your current CV in seconds.",
-    icon: "upload",
-  },
-];
+export const START_MODES = [
+  { value: "scratch", label: "New resume", icon: FilePlus2 },
+  { value: "upload", label: "Upload PDF", icon: Upload },
+] as const;
 
-export const EXPERIENCE_LEVELS: ExperienceLevelOption[] = [
-  {
-    id: "entry",
-    title: "0–1 Years (Student / Fresher)",
-    subtitle: "Internships, academic projects, coursework, and technical foundations",
-  },
-  {
-    id: "mid",
-    title: "2–4 Years (Mid-Level)",
-    subtitle: "Production ownership, measurable metrics, and cross-functional delivery",
-  },
-  {
-    id: "senior",
-    title: "5–8 Years (Senior)",
-    subtitle: "System architecture, mentorship, and high-leverage team impact",
-  },
-  {
-    id: "lead",
-    title: "8+ Years (Lead / Executive)",
-    subtitle: "Org-wide technical strategy, leadership, and business outcomes",
-  },
-];
+export const EXPERIENCE_LEVELS = [
+  { id: "entry", title: "Up to 1 year", subtitle: "Student or early career" },
+  { id: "mid", title: "2–4 years", subtitle: "Mid-level" },
+  { id: "senior", title: "5–7 years", subtitle: "Senior" },
+  { id: "lead", title: "8+ years", subtitle: "Lead or executive" },
+] satisfies Choice<ExperienceLevel>[];
 
-export const TARGET_ROLE_SUGGESTIONS: string[] = [
+export type Choice<T> = {
+  id: T;
+  title: string;
+  subtitle: string;
+  icon?: typeof BriefcaseBusiness;
+};
+
+export const TARGET_ROLE_SUGGESTIONS = [
   "Software Engineer",
   "Product Manager",
   "Data Analyst",

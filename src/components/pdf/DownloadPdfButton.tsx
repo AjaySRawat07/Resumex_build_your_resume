@@ -14,6 +14,7 @@ interface DownloadPdfButtonProps {
   designConfig?: Partial<ResumeDesignConfig> | null;
   fileName?: string;
   label?: string;
+  compact?: boolean;
   variant?: "shimmer" | "outline" | "subtle";
   size?: "sm" | "default";
   className?: string;
@@ -26,6 +27,7 @@ export function DownloadPdfButton({
   designConfig,
   fileName,
   label = "Download PDF",
+  compact = false,
   variant = "shimmer",
   size = "sm",
   className,
@@ -43,7 +45,7 @@ export function DownloadPdfButton({
         designConfig,
         fileName,
       });
-      toast.success("ATS-ready vector PDF downloaded", {
+      toast.success("PDF downloaded", {
         description: savedName,
       });
     } catch {
@@ -71,7 +73,7 @@ export function DownloadPdfButton({
       className={className}
     >
       {!isExporting && <Download className="h-3.5 w-3.5" aria-hidden="true" />}
-      {isExporting ? "Exporting..." : label}
+      {compact ? <><span className="hidden sm:inline">{isExporting ? "Exporting…" : label}</span><span className="sm:hidden">PDF</span></> : isExporting ? "Exporting..." : label}
     </Button>
   );
 }

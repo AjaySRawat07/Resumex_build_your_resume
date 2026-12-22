@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingStatus } from "@/components/shared/LoadingStatus";
 import { useAuth } from "@clerk/nextjs";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
@@ -14,7 +15,6 @@ export function SessionGuard({ children }: { children: ReactNode }) {
     clearDraft();
     if (gated) redirectExpiredSession(path + location.search);
   }, [path, gated, isLoaded, isSignedIn]);
-  if (gated && (!isLoaded || !isSignedIn))
-    return <p role="status">Checking session…</p>;
+  if (gated && (!isLoaded || !isSignedIn)) return <LoadingStatus label="Checking session…" />;
   return children;
 }

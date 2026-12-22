@@ -13,11 +13,12 @@ interface UsagePayload {
 }
 
 interface AiUsageMeterProps {
+  compact?: boolean;
   refreshKey?: number;
   className?: string;
 }
 
-export function AiUsageMeter({ refreshKey = 0, className }: AiUsageMeterProps) {
+export function AiUsageMeter({ refreshKey = 0, className, compact }: AiUsageMeterProps) {
   const [usage, setUsage] = useState<UsagePayload | null>(null);
 
   useEffect(() => {
@@ -73,7 +74,7 @@ export function AiUsageMeter({ refreshKey = 0, className }: AiUsageMeterProps) {
         </span>
       </div>
 
-      {!usage.isGuest && (
+      {!compact && !usage.isGuest && (
         <div className="flex items-center gap-2">
           <div className="h-1.5 w-20 overflow-hidden rounded-full bg-surface-subtle">
             <div

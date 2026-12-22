@@ -4,8 +4,7 @@ import { buildResumixMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildResumixMetadata({
   title: "Guided Resume Setup — Start in 4 Easy Steps",
-  description:
-    "Pick your career goal, experience level, target role, and optimal ATS template structure in under a minute.",
+  description: "Choose your goal, experience, target role and resume template.",
   path: "/onboarding",
 });
 

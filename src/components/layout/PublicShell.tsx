@@ -2,6 +2,8 @@
 
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import { isPublicPage } from "@/lib/access";
+import { PublicSessionProvider } from "./PublicSession";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 
@@ -17,10 +19,12 @@ export function PublicShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <Navbar />
-      <div className="flex-1">{children}</div>
-      <Footer />
-    </div>
+    <PublicSessionProvider key={pathname} gated={!isPublicPage(pathname)}>
+      <div className="studio flex min-h-screen flex-col bg-canvas">
+        <Navbar />
+        <div className="flex-1">{children}</div>
+        <Footer />
+      </div>
+    </PublicSessionProvider>
   );
 }

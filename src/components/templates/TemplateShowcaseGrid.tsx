@@ -1,453 +1,171 @@
 "use client";
 
-import { useId, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { m } from "framer-motion";
-import {
-  CheckCircle2,
-  Eye,
-  RotateCcw,
-  Sparkles,
-  ZoomIn,
-  ZoomOut,
-} from "lucide-react";
-import { toast } from "sonner";
+import { useRef } from "react";
 import { cn } from "cn";
-import { MOTION_SPRINGS } from "@/lib/motion";
-import {
-  getOnboardingRecommendation,
-  useGuestResumeStore,
-} from "@/store/useGuestResumeStore";
-import { ATS_XRAY_MEASURED_PASS_IDS } from "@/components/templates/ats-xray-results";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowRight, BadgeCheck, Expand } from "lucide-react";
+import { usePublicSession } from "@/components/layout/PublicSession";
+import { Button } from "@/components/ui/button";
+import { getOnboardingRecommendation, useGuestResumeStore } from "@/store/useGuestResumeStore";
+import { PERSONA_SEEDS } from "@/types/resume";
+import { ATS_XRAY_MEASURED_PASS_IDS } from "./ats-xray-results";
+import { GalleryFilters } from "./GalleryFilters";
+import { ScaledTemplatePreview } from "./ScaledTemplatePreview";
+import { TemplatePreviewDialog } from "./TemplatePreviewDialog";
 import {
   GALLERY_ACCENT_SWATCHES,
-  getTemplateFromRegistry,
   TEMPLATE_FILTER_CATEGORIES,
   TEMPLATE_REGISTRY,
-  type TemplateGalleryCategory,
+  getTemplateFromRegistry,
   type TemplatePresetConfig,
-} from "@/components/templates/registry";
-import { ScaledTemplatePreview } from "@/components/templates/ScaledTemplatePreview";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+} from "./registry";
 
-export interface TemplateShowcaseGridProps {
-  categories?: TemplateGalleryCategory[];
-  maxItems?: number;
-  showColorOverride?: boolean;
-  showRecommendationBanner?: boolean;
-  gridClassName?: string;
-  /** Cards at or beyond this index lazy-mount via IntersectionObserver. */
-  lazyFromIndex?: number;
+const featured = [
+  "cobalt-developer-pro",
+  "sage-peach-student",
+  "harvard-ats-classic",
+  "navy-executive-sidebar",
+].map(getTemplateFromRegistry);
+const backdrops = ["bg-[#d6e4ff]", "bg-[#f9e6ca]", "bg-[#e6e2fc]", "bg-[#c4e7df]"];
+
+// Keep shared links and back/forward navigation in sync without a server round trip.
+function updateGallery(changes: Record<string, string | null>) {
+  const url = new URL(window.location.href);
+  for (const [key, value] of Object.entries(changes)) {
+    if (value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+  }
+  window.history.replaceState(null, "", url);
 }
 
-function resolveCategoryParam(
-  raw: string | null,
-  allowed: TemplateGalleryCategory[]
-): TemplateGalleryCategory {
-  if (!raw) return allowed[0] ?? "All Templates";
-  const match = allowed.find((c) => c.toLowerCase() === raw.toLowerCase());
-  return match ?? allowed[0] ?? "All Templates";
-}
-
-export function TemplateShowcaseGrid({
-  categories = TEMPLATE_FILTER_CATEGORIES,
-  maxItems,
-  showColorOverride = true,
-  showRecommendationBanner = false,
-  gridClassName = "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4",
-  lazyFromIndex = 2,
-}: TemplateShowcaseGridProps) {
+export function TemplateShowcaseGrid({ home = false }: { home?: boolean }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const tabUnderlineId = useId();
-
-  const fromOnboarding = searchParams.get("from") === "onboarding";
-  const categoryQuery = searchParams.get("category");
-
+  const params = useSearchParams();
+  const trigger = useRef<HTMLButtonElement | null>(null);
   const {
-    goal,
-    experienceLevel,
-    templateId,
-    resumeData,
-    setTemplateId,
-    setAccentColor,
-  } = useGuestResumeStore();
+    session: { authenticated },
+  } = usePublicSession();
+  const draft = useGuestResumeStore();
+  const data = home ? PERSONA_SEEDS["fullstack-engineer"] : draft.resumeData;
+  const expanded = !home || params.has("category") || params.get("gallery") === "all";
+  const category =
+    TEMPLATE_FILTER_CATEGORIES.find(
+      (name) => name.toLowerCase() === params.get("category")?.toLowerCase()
+    ) ?? "All Templates";
+  const accent =
+    GALLERY_ACCENT_SWATCHES.find((s) => s.hex === params.get("accent"))?.hex ?? null;
+  const onAccent = (accent: string | null) => updateGallery({ accent });
+  const preview = TEMPLATE_REGISTRY.find((t) => t.id === params.get("template"));
+  const recommended =
+    !home && params.get("from") === "onboarding"
+      ? getTemplateFromRegistry(
+          getOnboardingRecommendation(draft.goal, draft.experienceLevel).templateId
+        )
+      : null;
+  const templates = expanded
+    ? TEMPLATE_REGISTRY.filter(
+        (t) => category === "All Templates" || t.categories.includes(category)
+      )
+    : featured;
 
-  const [categorySelection, setCategorySelection] = useState<{
-    query: string | null;
-    category: TemplateGalleryCategory;
-  }>(() => ({
-    query: categoryQuery,
-    category: resolveCategoryParam(categoryQuery, categories),
-  }));
-  const activeCategory =
-    categorySelection.query === categoryQuery
-      ? categorySelection.category
-      : resolveCategoryParam(categoryQuery, categories);
-  const setActiveCategory = (category: TemplateGalleryCategory) => {
-    setCategorySelection({ query: categoryQuery, category });
-  };
-  const [accentOverride, setAccentOverride] = useState<string | null>(null);
-  const [previewTemplate, setPreviewTemplate] =
-    useState<TemplatePresetConfig | null>(null);
-  const [zoomPercent, setZoomPercent] = useState(100);
-
-  const activeCanonicalId = getTemplateFromRegistry(templateId).id;
-  const recommended = getOnboardingRecommendation(goal, experienceLevel);
-  const recommendedEntry = TEMPLATE_REGISTRY.find(
-    (t) => t.id === recommended.templateId
-  );
-
-  const matchingTemplates = TEMPLATE_REGISTRY.filter((tpl) => {
-    if (activeCategory === "All Templates") return true;
-    return tpl.categories.includes(activeCategory);
-  });
-
-  const visibleTemplates =
-    typeof maxItems === "number"
-      ? matchingTemplates.slice(0, maxItems)
-      : matchingTemplates;
-
-  const handleUseTemplate = (tpl: TemplatePresetConfig) => {
-    setTemplateId(tpl.id);
-    setAccentColor(accentOverride ?? tpl.defaultAccentColor);
-    toast.success("Template selected", {
-      description: `${tpl.name} saved to your local draft.`,
-    });
+  function applyTemplate(template: TemplatePresetConfig) {
+    draft.setTemplateId(template.id);
+    draft.setAccentColor(accent ?? template.defaultAccentColor);
     router.push("/editor-preview");
-  };
+  }
 
   return (
-    <div className="space-y-6">
-      {/* Onboarding Recommendation Banner */}
-      {showRecommendationBanner && fromOnboarding && recommendedEntry && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-signal/25 bg-signal-tint px-4 py-3 text-sm">
-          <div className="flex items-center gap-2.5 text-ink">
-            <CheckCircle2
-              className="h-4 w-4 shrink-0 text-signal"
-              aria-hidden="true"
-            />
-            <span>
-              Recommended for your goal &amp; experience:{" "}
-              <strong className="font-semibold text-signal">
-                {recommendedEntry.name}
-              </strong>
-            </span>
-          </div>
+    <div className="space-y-5">
+      {home && (
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-[22px] sm:text-[32px]">Choose a template</h2>
           <Button
-            variant="accent"
-            size="sm"
-            onClick={() => handleUseTemplate(recommendedEntry)}
+            variant="link"
+            className="px-0"
+            onClick={() => updateGallery({ gallery: expanded ? null : "all", category: null })}
+            aria-expanded={expanded}
           >
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            Start with recommended
+            {expanded ? "Show less" : `See all ${TEMPLATE_REGISTRY.length}`} <ArrowRight />
           </Button>
         </div>
       )}
-
-      {/* Editorial Underline Category Tabs + Accent Ink Swatches */}
-      <div className="flex flex-col gap-4 border-b border-hairline pb-3 lg:flex-row lg:items-end lg:justify-between">
-        <div
-          role="tablist"
-          aria-label="Filter templates by category"
-          className="-mx-1 flex items-center gap-1 overflow-x-auto px-1 pb-1"
-        >
-          {categories.map((cat) => {
-            const isActive = activeCategory === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setActiveCategory(cat)}
-                className={cn(
-                  "relative shrink-0 cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm",
-                  isActive
-                    ? "font-semibold text-ink"
-                    : "text-ink-muted hover:text-ink"
-                )}
-              >
-                <span className="relative z-10">{cat}</span>
-                {isActive && (
-                  <m.span
-                    layoutId={`cat-underline-${tabUnderlineId}`}
-                    transition={MOTION_SPRINGS.snappy}
-                    className="absolute inset-x-2 -bottom-1 h-0.5 rounded-full bg-accent-ink"
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {showColorOverride && (
-          <div className="flex shrink-0 items-center gap-2.5 pb-1">
-            <span className="text-xs font-medium text-ink-muted">
-              Accent ink
-            </span>
-            <div className="flex items-center gap-1.5">
-              {GALLERY_ACCENT_SWATCHES.map((swatch) => {
-                const isSelected = accentOverride === swatch.hex;
-                return (
-                  <button
-                    key={swatch.id}
-                    type="button"
-                    aria-label={`Apply ${swatch.label} accent ink`}
-                    aria-pressed={isSelected}
-                    onClick={() =>
-                      setAccentOverride(isSelected ? null : swatch.hex)
-                    }
-                    className={cn(
-                      "h-6 w-6 cursor-pointer rounded-full border border-hairline transition-transform duration-150 hover:scale-110",
-                      isSelected &&
-                      "ring-2 ring-accent-ink ring-offset-2 ring-offset-canvas"
-                    )}
-                    style={{ backgroundColor: swatch.hex }}
-                  />
-                );
-              })}
-              {accentOverride && (
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label="Reset template accent inks"
-                  onClick={() => setAccentOverride(null)}
-                  className="text-ink-muted hover:text-ink"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                </Button>
-              )}
-            </div>
+      {recommended && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-accent-tint px-5 py-3">
+          <div>
+            <p className="mb-1 text-xs font-bold text-accent-ink">Step 4 of 4</p>
+            Recommended for you · <strong>{recommended.name}</strong>
           </div>
+          <Button onClick={() => applyTemplate(recommended)}>Use recommended template</Button>
+        </div>
+      )}
+      {expanded && (
+        <GalleryFilters
+          category={category}
+          onCategory={(category) => updateGallery({ category })}
+          accent={accent}
+          onAccent={onAccent}
+        />
+      )}
+      <div
+        className={cn(
+          "grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-5 md:grid-cols-3 lg:grid-cols-4",
+          !expanded && "md:max-lg:[&>*:last-child]:hidden"
         )}
-      </div>
-
-      {/* Responsive Template Grid — Real Keyboard-Accessible Button Controls (F-10) */}
-      <div className={cn("grid gap-5", gridClassName)}>
-        {visibleTemplates.map((tpl, idx) => {
-          const isRecommended =
-            showRecommendationBanner &&
-            fromOnboarding &&
-            tpl.id === recommended.templateId;
-          const isSelected = tpl.id === activeCanonicalId;
-
-          return (
-            <article
-              key={tpl.id}
-              style={{
-                contentVisibility: "auto",
-                containIntrinsicSize: "280px 440px",
-              }}
-              className={cn(
-                "group flex flex-col rounded-lg border bg-surface p-3 transition-[box-shadow,border-color,transform] duration-200 hover:-translate-y-0.5 hover:shadow-e2",
-                isRecommended || isSelected
-                  ? "border-accent-ink shadow-e2"
-                  : "border-hairline shadow-e1"
-              )}
-            >
-              {/* Accessible Primary Preview Trigger Button (sibling overlay avoids label-content-name mismatch) */}
-              <div className="relative overflow-hidden rounded-md border border-hairline bg-surface-subtle/60 p-2">
-                <div
-                  aria-hidden="true"
-                  className="a4-paper-sheet overflow-hidden rounded-sm border border-hairline shadow-e0"
-                >
-                  <ScaledTemplatePreview
-                    templateId={tpl.id}
-                    data={resumeData}
-                    accentColor={accentOverride ?? tpl.defaultAccentColor}
-                    initialScale={0.26}
-                    lazy={idx >= lazyFromIndex}
-                    inertPreview
-                  />
-                </div>
-                <button
-                  type="button"
-                  aria-label={`Preview ${tpl.name} full A4 template`}
-                  onClick={() => {
-                    setZoomPercent(100);
-                    setPreviewTemplate(tpl);
-                  }}
-                  className="absolute inset-0 z-10 cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink"
-                />
-
-                {/* Status Badges */}
-                <div className="pointer-events-none absolute right-3 top-3 z-20 flex flex-wrap justify-end gap-1">
-                  {isRecommended && <Badge variant="pass">Recommended</Badge>}
-                  {ATS_XRAY_MEASURED_PASS_IDS.has(tpl.id) ? (
-                    <Badge
-                      variant="pass"
-                      title="Verified clean linear text extraction in ATS X-Ray"
-                    >
-                      ATS-safe
-                    </Badge>
-                  ) : (
-                    tpl.badges.slice(0, 1).map((badge) => (
-                      <Badge
-                        key={badge.label}
-                        variant={
-                          badge.tone === "emerald"
-                            ? "pass"
-                            : badge.tone === "indigo"
-                              ? "accent"
-                              : "warn"
-                        }
-                      >
-                        {badge.label}
-                      </Badge>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              {/* Template Metadata & Explicit Accessible Actions */}
-              <div className="mt-3 flex flex-1 flex-col justify-between gap-3 px-0.5">
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="line-clamp-1 text-sm font-semibold tracking-tight text-ink">
-                      {tpl.name}
-                    </h3>
-                    {tpl.showPhoto && (
-                      <Badge variant="secondary" className="shrink-0">
-                        Photo
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-muted">
-                    {tpl.description}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2 border-t border-hairline/70 pt-2.5">
-                  <Button
-                    variant="default"
-                    size="sm"
-                    onClick={() => handleUseTemplate(tpl)}
-                    className="flex-1"
-                  >
-                    Use This Template
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    aria-label={`Preview ${tpl.name}`}
-                    onClick={() => {
-                      setZoomPercent(100);
-                      setPreviewTemplate(tpl);
-                    }}
-                  >
-                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                    Preview
-                  </Button>
-                </div>
-              </div>
-            </article>
-          );
-        })}
-      </div>
-
-      {/* Full Zoomable A4 Preview Dialog */}
-      <Dialog
-        open={Boolean(previewTemplate)}
-        onOpenChange={(open) => {
-          if (!open) setPreviewTemplate(null);
-        }}
       >
-        <DialogContent className="flex max-h-[92vh] max-w-4xl flex-col overflow-hidden p-0">
-          {previewTemplate && (
-            <>
-              <DialogHeader className="border-b border-hairline bg-canvas px-6 py-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 pr-8">
-                  <div>
-                    <DialogTitle className="flex items-center gap-2 text-xl">
-                      {previewTemplate.name}
-                      {previewTemplate.badges.slice(0, 1).map((b) => (
-                        <Badge
-                          key={b.label}
-                          variant={
-                            b.tone === "emerald"
-                              ? "pass"
-                              : b.tone === "indigo"
-                                ? "accent"
-                                : "warn"
-                          }
-                        >
-                          {b.label}
-                        </Badge>
-                      ))}
-                    </DialogTitle>
-                    <DialogDescription className="mt-0.5">
-                      {previewTemplate.description}
-                    </DialogDescription>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <div className="flex items-center gap-1 rounded-md border border-hairline bg-surface px-1.5 py-1">
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        aria-label="Zoom out"
-                        onClick={() =>
-                          setZoomPercent((z) => Math.max(70, z - 15))
-                        }
-                      >
-                        <ZoomOut className="h-3.5 w-3.5" />
-                      </Button>
-                      <span className="min-w-[44px] text-center font-mono text-xs font-semibold tabular-nums text-ink">
-                        {zoomPercent}%
-                      </span>
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        aria-label="Zoom in"
-                        onClick={() =>
-                          setZoomPercent((z) => Math.min(130, z + 15))
-                        }
-                      >
-                        <ZoomIn className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-
-                    <Button
-                      variant="accent"
-                      size="sm"
-                      onClick={() => handleUseTemplate(previewTemplate)}
-                    >
-                      Use This Template
-                    </Button>
-                  </div>
-                </div>
-              </DialogHeader>
-
-              <div className="flex-1 overflow-auto bg-surface-subtle/60 p-6">
-                <div
-                  className="a4-paper-sheet mx-auto overflow-hidden rounded-sm border border-hairline shadow-e4 transition-[max-width] duration-200"
-                  style={{
-                    maxWidth: `${Math.round(580 * (zoomPercent / 100))}px`,
-                  }}
-                >
-                  <ScaledTemplatePreview
-                    templateId={previewTemplate.id}
-                    data={resumeData}
-                    accentColor={
-                      accentOverride ?? previewTemplate.defaultAccentColor
-                    }
-                    initialScale={0.73 * (zoomPercent / 100)}
-                  />
-                </div>
+        {templates.map((template, index) => (
+          <div className="relative min-w-0" key={template.id}>
+            <div
+              inert
+              className={`rounded-2xl px-[12%] py-[10%] ${backdrops[index % backdrops.length]}`}
+            >
+              <div className="a4-paper-sheet overflow-hidden rounded-sm shadow-[0_4px_16px_#10265029]">
+                <ScaledTemplatePreview
+                  templateId={template.id}
+                  data={data}
+                  accentColor={accent ?? template.defaultAccentColor}
+                  lazy={index >= 4}
+                  inertPreview
+                />
               </div>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+            </div>
+            <button
+              type="button"
+              aria-label={`Preview ${template.name}`}
+              aria-haspopup="dialog"
+              className="mt-2 flex min-h-11 w-full items-center justify-between gap-1 text-left text-sm font-bold after:absolute after:inset-0 after:rounded-2xl after:transition-shadow hover:text-accent-ink hover:after:shadow-e2 focus-visible:after:ring-2 focus-visible:after:ring-accent-ink sm:text-base"
+              onClick={(event) => {
+                trigger.current = event.currentTarget;
+                updateGallery({ template: template.id });
+              }}
+            >
+              {template.name}{" "}
+              <Expand
+                size={16}
+                aria-hidden
+                className="hidden shrink-0 text-ink-muted sm:block"
+              />
+            </button>
+            {ATS_XRAY_MEASURED_PASS_IDS.has(template.id) && (
+              <span className="mt-1 flex items-center gap-1 text-xs font-semibold text-signal">
+                <BadgeCheck size={15} aria-hidden /> Clear text order
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
+      {preview && (
+        <TemplatePreviewDialog
+          key={preview.id}
+          template={preview}
+          data={data}
+          accent={accent}
+          onAccent={onAccent}
+          signedIn={authenticated}
+          onUse={() => applyTemplate(preview)}
+          onClose={() => updateGallery({ template: null })}
+          restoreFocus={() => trigger.current?.focus({ preventScroll: true })}
+        />
+      )}
     </div>
   );
 }

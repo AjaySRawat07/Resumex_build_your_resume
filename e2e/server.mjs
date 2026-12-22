@@ -58,6 +58,7 @@ for (const file of [
   "src/actions/resume.ts",
   "src/actions/ai.ts",
   "src/actions/versions.ts",
+  "src/actions/feedback.ts",
   ...["usage", "parse-resume", "stream", "copilot"].map(
     (name) => "src/app/api/ai/" + name + "/route.ts"
   ),
@@ -72,7 +73,9 @@ write(
   "src/fixture.ts",
   `import { cookies } from "next/headers";
 export async function auth() {
-  return { userId: (await cookies()).get("fixture")?.value === "signed" ? "fixture" : null };
+  const session = await cookies();
+  const id = session.get("new-user")?.value || "fixture";
+  return { userId: session.get("fixture")?.value === "signed" ? id : null };
 }`
 );
 write(
@@ -155,7 +158,7 @@ const sample = {
   sectionOrder: ["summary", "experience", "skills", "education", "projects"],
 };
 await db.query(
-  `INSERT INTO "Resume" ("id","userId","title","content","jobDescription","updatedAt") VALUES ($1,$2,$3,$4,$5,now())`,
+  `INSERT INTO "Resume" ("id","userId","title","content","jobDescription","updatedAt","isMaster") VALUES ($1,$2,$3,$4,$5,now(),true)`,
   [
     "phase8",
     "fixture",

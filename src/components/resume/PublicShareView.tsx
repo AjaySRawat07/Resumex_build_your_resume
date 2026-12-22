@@ -1,70 +1,83 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useState } from "react";
 import type { PublicResumeRecord } from "@/actions/resume";
-import { ResumixLogoMark } from "@/components/layout/Navbar";
+import { useDocumentView } from "@/components/pdf/DocumentViewport";
+import { TaskHeader } from "@/components/layout/TaskHeader";
 import { DownloadPdfButton } from "@/components/pdf/DownloadPdfButton";
 import { ScaledTemplatePreview } from "@/components/templates/ScaledTemplatePreview";
+import { Button } from "@/components/ui/button";
+import { SegmentPicker } from "@/components/ui/segment-picker";
 
-interface PublicShareViewProps {
-  resume: PublicResumeRecord;
-}
+const PdfPreview = dynamic(() => import("@/components/pdf/PdfPreview"), {
+  loading: () => (
+    <p role="status" className="text-center">
+      Loading PDF…
+    </p>
+  ),
+});
 
-export function PublicShareView({ resume }: PublicShareViewProps) {
-  const candidateName = resume.content.personalInfo.fullName || "Candidate";
-  const candidateRole =
-    resume.content.personalInfo.role || resume.targetRole || "Public resume";
-
+export function PublicShareView({ resume }: { resume: PublicResumeRecord }) {
+  const [view, setView] = useState<"resume" | "pdf">("resume");
+  const pdfView = useDocumentView();
+  const [pages, setPages] = useState(1);
+  const { content, templateId, accentColor, designConfig, targetRole } = resume;
+  const pdf = { data: content, templateId, accentColor, designConfig };
+  const role = content.personalInfo.role || targetRole;
   return (
-    <div className="min-h-screen bg-canvas px-4 pb-16 pt-6 text-ink sm:px-6">
-      <header className="sticky top-4 z-30 mx-auto mb-7 flex max-w-[794px] flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-surface/95 px-4 py-2.5 shadow-e3 backdrop-blur-md">
-        <div className="flex min-w-0 items-center gap-3">
-          <Link
-            href="/"
-            className="inline-flex shrink-0 items-center gap-2 rounded-md pr-1 transition-opacity hover:opacity-85"
-          >
-            <ResumixLogoMark />
-            <span className="font-display text-base font-semibold tracking-tight text-ink">
-              Resumix
-            </span>
-          </Link>
-
-          <span className="h-4 w-px bg-hairline" aria-hidden="true" />
-
-          <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-ink">
-              {candidateName}
-            </p>
-            <p className="truncate text-xs text-ink-muted">{candidateRole}</p>
+    <div className="studio min-h-dvh bg-canvas">
+      <TaskHeader>
+        <Button variant="ghost" asChild className="hidden sm:inline-flex">
+          <Link href="/onboarding">Build a resume</Link>
+        </Button>
+        <DownloadPdfButton {...pdf} size="default" compact />
+      </TaskHeader>
+      <main className="mx-auto w-[92%] max-w-[794px] pt-6 pb-12 sm:pt-10">
+        <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 wrap-anywhere">
+            <h1 className="text-[26px] sm:text-[32px]">
+              {content.personalInfo.fullName || "Shared resume"}
+            </h1>
+            {role && <p className="mt-1 text-ink-muted">{role}</p>}
+          </div>
+          <div className="shrink-0 sm:w-56">
+            <SegmentPicker
+              label="Resume view"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "resume", label: "Resume" },
+                { value: "pdf", label: "PDF pages" },
+              ]}
+            />
           </div>
         </div>
-
-        <div className="flex items-center gap-3">
-          <Link
-            href="/onboarding"
-            className="hidden text-xs font-medium text-ink-muted transition-colors hover:text-accent-ink sm:inline-block"
-          >
-            Build free with Resumix
-          </Link>
-
-          <DownloadPdfButton
-            data={resume.content}
-            templateId={resume.templateId}
-            accentColor={resume.accentColor}
-            designConfig={resume.designConfig}
-            label="Download PDF"
-          />
-        </div>
-      </header>
-
-      <main className="a4-paper-sheet mx-auto max-w-[794px] overflow-hidden rounded-sm border border-hairline shadow-e4">
-        <ScaledTemplatePreview
-          templateId={resume.templateId}
-          data={resume.content}
-          accentColor={resume.accentColor}
-          designConfig={resume.designConfig}
-          initialScale={1}
-        />
+        {view === "pdf" ? (
+          <div className="flex h-[max(360px,calc(100dvh-280px))] flex-col overflow-hidden rounded-2xl border border-hairline shadow-e1 sm:h-[max(360px,calc(100dvh-220px))]">
+            <PdfPreview {...pdf} view={pdfView} onPageCount={setPages} />
+          </div>
+        ) : (
+          <>
+            {pages > 1 && (
+              <Button variant="link" className="mb-3 px-0" onClick={() => setView("pdf")}>
+                View all pages in the PDF
+              </Button>
+            )}
+            <div className="a4-paper-sheet overflow-hidden rounded-lg border border-hairline shadow-e2">
+              <ScaledTemplatePreview
+                fullLength
+                {...pdf}
+                initialScale={1}
+                onEstimatedPagesChange={setPages}
+              />
+            </div>
+          </>
+        )}
+        <Button variant="ghost" asChild className="mt-4 w-full sm:hidden">
+          <Link href="/onboarding">Build a resume</Link>
+        </Button>
       </main>
     </div>
   );

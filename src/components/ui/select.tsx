@@ -43,7 +43,7 @@ function Select({
         aria-invalid={error ? true : props["aria-invalid"]}
         aria-describedby={describedBy}
         className={cn(
-          "h-9 w-full appearance-none rounded-sm border border-hairline bg-surface pl-3 pr-8 text-sm text-ink shadow-e0 transition-[border-color,box-shadow] duration-150 outline-none hover:border-ink/25 focus-visible:border-accent-ink focus-visible:ring-2 focus-visible:ring-accent-ink/25 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:opacity-60 aria-invalid:border-danger aria-invalid:ring-2 aria-invalid:ring-danger/20",
+          "h-11 w-full appearance-none rounded-sm border border-hairline bg-surface pl-3 pr-8 text-base text-ink shadow-e0 transition-[border-color,box-shadow] duration-150 outline-none hover:border-ink/25 focus-visible:border-accent-ink focus-visible:ring-2 focus-visible:ring-accent-ink/25 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:opacity-60 aria-invalid:border-danger aria-invalid:ring-2 aria-invalid:ring-danger/20",
           className
         )}
         {...props}

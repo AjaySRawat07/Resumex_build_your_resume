@@ -7,6 +7,7 @@ import { clerkMiddleware } from "@clerk/nextjs/server";
 import { shouldMountClerkProvider } from "@/lib/clerk-config";
 import { isPublicPage, loginPath } from "@/lib/access";
 
+import { authUnavailable } from "@/server/auth-unavailable";
 import { appOrigin } from "@/lib/app-origin";
 import { retryAfter } from "@/server/security/request-limit";
 import { logFailure } from "@/server/security/sanitize-error";
@@ -56,10 +57,13 @@ async function access(
       req.headers.get("x-real-ip") ||
       req.headers.get("x-forwarded-for")?.split(",")[0] ||
       "local";
+    const authPage =
+      login && req.method === "GET" && req.headers.get("accept")?.includes("text/html");
     try {
       const seconds = await retryAfter(
         login ? "auth:" + ip : "scan:" + (userId ?? ip)
       );
+      if (seconds && authPage) return authUnavailable(seconds);
       if (seconds)
         return NextResponse.json(
           {
@@ -76,6 +80,7 @@ async function access(
         crypto.randomUUID(),
         error
       );
+      if (authPage) return authUnavailable();
       return NextResponse.json(
         { error: "Please retry shortly." },
         { status: 503 }

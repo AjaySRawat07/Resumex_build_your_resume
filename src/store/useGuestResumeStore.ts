@@ -160,7 +160,14 @@ export const useGuestResumeStore = create<GuestResumeState>()(
       setGoal: (goal) => set({ goal }),
       setStartMode: (startMode) => set({ startMode }),
       setExperienceLevel: (experienceLevel) => set({ experienceLevel }),
-      setTargetRole: (targetRole) => set({ targetRole }),
+      setTargetRole: (targetRole) =>
+        set(({ resumeData }) => ({
+          targetRole,
+          resumeData: {
+            ...resumeData,
+            personalInfo: { ...resumeData.personalInfo, role: targetRole },
+          },
+        })),
       setJobDescription: (jobDescription) => set({ jobDescription }),
       setTemplateId: (templateId) => set({ templateId }),
       setAccentColor: (accentColor) => set({ accentColor }),

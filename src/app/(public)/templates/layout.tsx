@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 import { buildResumixMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildResumixMetadata({
-  title: "20 A4 Resume Templates — 8 Layout Engines",
+  title: "20 A4 Resume Templates",
   description:
-    "Browse 20 customizable A4 resume templates across 8 layout engines — including measured ATS-safe linear classics, developer layouts, student CVs, and modern executive formats.",
+    "Browse 20 A4 templates for student, developer, creative and executive resumes. Choose a style and preview your colours.",
   path: "/templates",
 });
 

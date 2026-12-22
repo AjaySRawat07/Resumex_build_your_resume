@@ -1,16 +1,19 @@
 "use client";
 
-import { SocialReview } from "@/components/shared/SocialReview";
+import { usePublicSession } from "./PublicSession";
+import { loginPath } from "@/lib/access";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Show, SignInButton, UserButton } from "@clerk/nextjs";
-import { LayoutDashboard, Menu } from "lucide-react";
+import { SignInButton, UserButton } from "@clerk/nextjs";
+import { CheckGuide } from "@/components/checker/CheckGuide";
+import { ArrowUpRight, LayoutDashboard, Menu } from "lucide-react";
 import { cn } from "cn";
-import { PUBLIC_NAV_LINKS } from "@/config/navigation";
+import { publicNavLinks } from "@/config/navigation";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
+  SheetClose,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -18,200 +21,125 @@ import {
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { useClerkMounted } from "@/components/providers/AppProviders";
 
-export function ResumixLogoMark() {
-  return (
-    <svg
-      viewBox="0 0 28 28"
-      fill="none"
-      className="h-7 w-7 text-ink"
-      aria-hidden="true"
-    >
-      <path
-        d="M14 2.75 23.75 8.35v11.3L14 25.25 4.25 19.65V8.35L14 2.75Z"
-        stroke="currentColor"
-        strokeWidth="2.3"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M14 2.75V14m0 0 9.5-5.5M14 14l-9.5-5.5"
-        stroke="currentColor"
-        strokeWidth="2.1"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M14 14v11.25"
-        stroke="var(--accent-ink)"
-        strokeWidth="2.3"
-        strokeLinecap="round"
-      />
-    </svg>
+import { Brand, ResumixLogoMark } from "./Brand";
+
+function AccountLinks() {
+  const { session } = usePublicSession();
+  const clerk = useClerkMounted();
+  const pathname = usePathname();
+
+  if (pathname === "/dashboard") return clerk ? <UserButton /> : null;
+  if (session.authenticated) {
+    return (
+      <>
+        <Button asChild variant="outline">
+          <Link href="/dashboard">
+            <LayoutDashboard /> My resumes
+          </Link>
+        </Button>
+        {clerk && <UserButton />}
+      </>
+    );
+  }
+
+  const label = (
+    <>
+      Sign in <ArrowUpRight />
+    </>
+  );
+  return clerk ? (
+    <SignInButton mode="modal">
+      <Button variant="outline">{label}</Button>
+    </SignInButton>
+  ) : (
+    <Button asChild variant="outline">
+      <Link href={loginPath(pathname)} prefetch={false}>
+        {label}
+      </Link>
+    </Button>
   );
 }
 
-export function Navbar() {
+function Navigation({ mobile = false }) {
   const pathname = usePathname();
-  const clerkMounted = useClerkMounted();
+  const { session } = usePublicSession();
+  const workspace = pathname === "/dashboard";
+  const links = publicNavLinks(workspace || session.authenticated);
+  if (workspace) {
+    links.unshift({ href: "/dashboard", label: "My resumes" });
+  }
+  const checker = pathname === "/ats-checker";
+  if (!workspace && !checker) links.push({ href: "/#how-it-works", label: "How it works" });
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-hairline/80 bg-canvas/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2.5 rounded-md px-1 py-1 transition-opacity hover:opacity-85"
-        >
-          <ResumixLogoMark />
-          <span className="font-display text-xl font-semibold tracking-tight text-ink">
-            Resumix
-          </span>
-        </Link>
-
-        <div className="flex items-center gap-6">
-          <nav aria-label="Primary" className="hidden items-center gap-5 lg:flex">
-            {PUBLIC_NAV_LINKS.map((item) => {
-              const isActive = pathname?.startsWith(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={isActive ? "page" : undefined}
-                  className={cn(
-                    "relative py-1 text-sm transition-colors",
-                    isActive
-                      ? "font-semibold text-ink after:absolute after:inset-x-0 after:-bottom-1 after:h-0.5 after:bg-accent-ink"
-                      : "font-medium text-ink-muted hover:text-ink"
-                  )}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-            <SocialReview navigation />
-          </nav>
-
-          <div className="hidden items-center gap-2.5 sm:flex">
-            {clerkMounted ? (
-              <>
-                <Show when="signed-out">
-                  <SignInButton mode="modal">
-                    <Button variant="outline" size="sm">
-                      Sign in
-                    </Button>
-                  </SignInButton>
-                </Show>
-
-                <Show when="signed-in">
-                  <Button asChild variant="outline" size="sm">
-                    <Link href="/dashboard">
-                      <LayoutDashboard className="h-3.5 w-3.5 text-accent-ink" />
-                      Dashboard
-                    </Link>
-                  </Button>
-                  <UserButton
-                    appearance={{
-                      elements: {
-                        avatarBox:
-                          "h-8 w-8 rounded-md ring-1 ring-hairline",
-                      },
-                    }}
-                  />
-                </Show>
-              </>
-            ) : (
-              <Button asChild variant="outline" size="sm">
-                <Link href="/login" prefetch={false}>Sign in</Link>
-              </Button>
+    <nav
+      aria-label="Primary"
+      className={mobile ? "flex flex-col" : "hidden items-center gap-9 lg:flex"}
+    >
+      {links.map(({ href, label }) => {
+        const link = (
+          <Link
+            key={href}
+            href={href}
+            aria-current={pathname === href ? "page" : undefined}
+            className={cn(
+              "flex min-h-11 items-center text-sm font-bold transition-colors hover:text-accent-ink",
+              pathname === href && "text-accent-ink underline decoration-2 underline-offset-8"
             )}
+          >
+            {label}
+          </Link>
+        );
+        return mobile ? (
+          <SheetClose key={href} asChild>
+            {link}
+          </SheetClose>
+        ) : (
+          link
+        );
+      })}
+      {checker && <CheckGuide />}
+    </nav>
+  );
+}
 
-            <ThemeToggle />
+export function Navbar({ controls }: { controls?: React.ReactNode } = {}) {
+  return (
+    <header className="sticky top-0 z-50 border-b border-hairline bg-surface">
+      <div className="mx-auto flex h-16 w-[92%] max-w-[1216px] items-center justify-between sm:h-[76px] lg:grid lg:grid-cols-[1fr_auto_1fr]">
+        <Brand />
+        <Navigation />
+        <div className="flex items-center gap-1 justify-self-end sm:gap-3">
+          <ThemeToggle />
+          {controls}
+          <div className="hidden items-center gap-3 sm:flex">
+            <AccountLinks />
           </div>
-
-          {/* Mobile Menu */}
-          <div className="flex items-center gap-2 lg:hidden">
-            <div className="sm:hidden">
-              <ThemeToggle />
-            </div>
-            <Sheet>
-              <SheetTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label="Open navigation menu"
-                >
-                  <Menu className="h-4 w-4" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="right" className="w-72 bg-canvas">
-                <SheetHeader className="border-b border-hairline pb-4 text-left">
-                  <SheetTitle className="flex items-center gap-2.5">
-                    <ResumixLogoMark />
-                    <span className="font-display text-lg font-semibold">
-                      Resumix
-                    </span>
-                  </SheetTitle>
-                </SheetHeader>
-                <div className="flex flex-col gap-1.5 px-5 py-2">
-                  <SocialReview navigation />
-                  {PUBLIC_NAV_LINKS.map((item) => (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={cn(
-                        "rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
-                        pathname?.startsWith(item.href)
-                          ? "bg-accent-tint font-semibold text-accent-ink"
-                          : "text-ink-muted hover:bg-surface-subtle hover:text-ink"
-                      )}
-                    >
-                      {item.label}
-                    </Link>
-                  ))}
-                  <Link
-                    href="/dashboard"
-                    className="rounded-md px-3 py-2.5 text-sm font-medium text-ink-muted hover:bg-surface-subtle hover:text-ink"
-                  >
-                    Dashboard
-                  </Link>
-
-                  <div className="my-3 h-px bg-hairline" />
-
-                  {clerkMounted ? (
-                    <>
-                      <Show when="signed-out">
-                        <SignInButton mode="modal">
-                          <Button variant="outline" className="w-full justify-center">
-                            Sign in
-                          </Button>
-                        </SignInButton>
-                      </Show>
-                      <Show when="signed-in">
-                        <Button
-                          asChild
-                          variant="outline"
-                          className="w-full justify-start"
-                        >
-                          <Link href="/dashboard">
-                            <LayoutDashboard className="h-4 w-4 text-accent-ink" />
-                            Dashboard
-                          </Link>
-                        </Button>
-                        <div className="mt-2 flex items-center justify-between rounded-md border border-hairline bg-surface px-3 py-2">
-                          <span className="text-xs font-medium text-ink-muted">
-                            Account
-                          </span>
-                          <UserButton />
-                        </div>
-                      </Show>
-                    </>
-                  ) : (
-                    <Button asChild variant="outline" className="w-full">
-                      <Link href="/login" prefetch={false}>Sign in</Link>
-                    </Button>
-                  )}
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button
+                className="lg:hidden"
+                variant="ghost"
+                size="icon"
+                aria-label="Open navigation menu"
+              >
+                <Menu />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="right" className="studio overflow-y-auto">
+              <SheetHeader className="border-b border-hairline pb-4">
+                <SheetTitle className="flex items-center gap-2">
+                  <ResumixLogoMark /> Resumix
+                </SheetTitle>
+              </SheetHeader>
+              <div className="px-5">
+                <Navigation mobile />
+                <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-hairline pt-5">
+                  <AccountLinks />
                 </div>
-              </SheetContent>
-            </Sheet>
-          </div>
+              </div>
+            </SheetContent>
+          </Sheet>
         </div>
       </div>
     </header>

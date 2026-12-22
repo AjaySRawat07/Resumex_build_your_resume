@@ -1,0 +1,49 @@
+.document-view {
+  background-color: var(--surface-subtle);
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--ink-muted) 13%, transparent) 0.8px,
+    transparent 1px
+  );
+  background-size: 16px 16px;
+}
+.document-scroll {
+  container-type: size;
+  overflow-anchor: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--field-edge) transparent;
+}
+.studio .document-scroll:focus-visible {
+  outline-offset: -3px;
+}
+.document-paper {
+  box-shadow:
+    0 0 0 1px #14254312,
+    0 3px 6px #10234810,
+    0 14px 32px -8px #122f632b;
+}
+.document-controls {
+  padding-bottom: max(4px, env(safe-area-inset-bottom));
+}
+@media print {
+  .document-scroll {
+    container-type: normal;
+  }
+  .document-paper {
+    width: 100% !important;
+    box-shadow: none;
+  }
+}
+
+/* Keep the paper readable when a phone is turned sideways. */
+@media (max-height: 480px) {
+  @container (min-width: 580px) {
+    .preview-actions[data-view="human"] {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .preview-actions > div {
+      width: 100%;
+      border-top: none;
+    }
+  }
+}

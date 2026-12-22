@@ -1,483 +1,190 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { AnimatePresence, m } from "framer-motion";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Briefcase,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Globe,
-  GraduationCap,
-  Shuffle,
-  Upload,
-  Wand2,
-} from "lucide-react";
-import { toast } from "sonner";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, ArrowRight, Check, CircleHelp } from "lucide-react";
 import { cn } from "cn";
-import { MOTION_EASE } from "@/lib/motion";
 import {
   EXPERIENCE_LEVELS,
   GOAL_OPTIONS,
   ONBOARDING_STEPS,
   START_MODES,
-  TARGET_ROLE_SUGGESTIONS,
-  type GoalIconKey,
-  type StartModeIconKey,
 } from "@/config/onboarding";
 import { useGuestResumeStore } from "@/store/useGuestResumeStore";
-import { Badge } from "@/components/ui/badge";
+import { TaskHeader } from "@/components/layout/TaskHeader";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { ResumixLogoMark } from "@/components/layout/Navbar";
-import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { SegmentPicker } from "@/components/ui/segment-picker";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { SetupChoices } from "./SetupChoices";
+import { RoleFields } from "./RoleFields";
 
-const GOAL_ICONS: Record<GoalIconKey, typeof Briefcase> = {
-  briefcase: Briefcase,
-  graduation: GraduationCap,
-  shuffle: Shuffle,
-  globe: Globe,
-};
-
-const START_ICONS: Record<StartModeIconKey, typeof Wand2> = {
-  wand: Wand2,
-  upload: Upload,
-};
-
-export default function OnboardingPage() {
+function ResumeSetup() {
   const router = useRouter();
+  const requested = Number(useSearchParams().get("step"));
+  const step = requested === 2 || requested === 3 ? requested : 1;
+  const heading = useRef<HTMLHeadingElement>(null);
   const {
     goal,
-    startMode,
-    experienceLevel,
-    targetRole,
-    jobDescription,
     setGoal,
+    startMode,
     setStartMode,
+    experienceLevel,
     setExperienceLevel,
-    setTargetRole,
-    setJobDescription,
-    selectPersonaByRole,
     applyOnboardingDefaults,
   } = useGuestResumeStore();
+  const upload = step === 1 && startMode === "upload";
 
-  const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [direction, setDirection] = useState<1 | -1>(1);
-  const [showJdInput, setShowJdInput] = useState(Boolean(jobDescription));
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [step]);
 
-  const goToStep = (next: 1 | 2 | 3) => {
-    setDirection(next >= step ? 1 : -1);
-    setStep(next);
-  };
-
-  const finishOnboardingToTemplates = () => {
+  function finish(destination: string) {
     applyOnboardingDefaults(goal, experienceLevel);
-    router.push("/templates?from=onboarding");
-  };
+    router.push(destination);
+  }
 
-  const handleContinue = () => {
-    if (step === 1) {
-      if (startMode === "upload") {
-        applyOnboardingDefaults(goal, experienceLevel);
-        router.push("/ats-checker");
-        return;
-      }
-      goToStep(2);
-      return;
+  function goTo(next: number) {
+    if (next === 4) {
+      finish("/templates?from=onboarding");
+    } else if (next !== step) {
+      window.history.pushState(null, "", next === 1 ? "/onboarding" : `?step=${next}`);
     }
-
-    if (step === 2) {
-      goToStep(3);
-      return;
-    }
-
-    finishOnboardingToTemplates();
-  };
-
-  const handleBack = () => {
-    if (step === 2) goToStep(1);
-    if (step === 3) goToStep(2);
-  };
+  }
 
   return (
-    <div className="flex min-h-screen flex-col bg-canvas text-ink">
-      {/* Top 4-Step Progress Bar */}
-      <header className="sticky top-0 z-20 border-b border-hairline bg-canvas/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5">
-            <ResumixLogoMark />
-            <span className="font-display text-lg font-semibold tracking-tight text-ink">
-              Resumix
-            </span>
-          </Link>
-
-          <nav
-            aria-label="Onboarding steps"
-            className="hidden flex-1 items-center justify-center md:flex"
-          >
-            <div className="flex w-full max-w-2xl items-center justify-center gap-2">
-              {ONBOARDING_STEPS.map((item, idx) => {
-                const isActive = item.step === step;
-                const isCompleted = item.step < step;
-                return (
-                  <Fragment key={item.step}>
-                    <button
-                      type="button"
-                      aria-current={isActive ? "step" : undefined}
-                      onClick={() => {
-                        if (item.step === 4) {
-                          finishOnboardingToTemplates();
-                        } else {
-                          goToStep(item.step as 1 | 2 | 3);
-                        }
-                      }}
-                      className={cn(
-                        "relative min-w-[125px] cursor-pointer border-b-2 pb-2 pt-1 text-center transition-colors",
-                        isActive
-                          ? "border-accent-ink text-accent-ink"
-                          : isCompleted
-                            ? "border-accent-ink/40 text-ink"
-                            : "border-transparent text-ink-muted hover:text-ink"
-                      )}
-                    >
-                      <span className="inline-flex items-center gap-1 font-mono text-[11px] font-medium">
-                        {isCompleted && (
-                          <Check
-                            className="h-3 w-3 text-signal"
-                            aria-hidden="true"
-                          />
-                        )}
-                        Step {item.step} of 4
-                      </span>
-                      <span className="mt-0.5 block text-xs font-semibold">
-                        {item.step}. {item.label}
-                      </span>
-                    </button>
-                    {idx < ONBOARDING_STEPS.length - 1 && (
-                      <ArrowRight
-                        aria-hidden="true"
-                        className={cn(
-                          "mb-2 h-3.5 w-3.5 shrink-0",
-                          item.step < step ? "text-accent-ink" : "text-hairline"
-                        )}
-                      />
-                    )}
-                  </Fragment>
-                );
-              })}
-            </div>
-          </nav>
-
-          <div className="flex items-center gap-2">
-            <Badge variant="accent" className="font-mono md:hidden">
-              Step {step}/4
-            </Badge>
-            <ThemeToggle />
-          </div>
-        </div>
-      </header>
-
-      {/* Main Centered Funnel */}
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 py-8 sm:px-6 sm:py-10">
-        <AnimatePresence mode="wait" initial={false}>
-          <m.div
-            key={step}
-            initial={{ opacity: 0, x: direction * 16 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -direction * 16 }}
-            transition={{ duration: 0.2, ease: MOTION_EASE.editorial }}
-          >
-            {step === 1 && (
-              <div className="space-y-8">
-                <div className="text-center">
-                  <h1 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-                    What brings you here today?
-                  </h1>
-                  <p className="mt-2 text-base text-ink-muted">
-                    Choose a goal so we order sections and recommend the right
-                    layout from the start.
-                  </p>
-                </div>
-
-                {/* 2x2 Goal Cards */}
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {GOAL_OPTIONS.map((item) => {
-                    const Icon = GOAL_ICONS[item.icon];
-                    const isSelected = goal === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => setGoal(item.id)}
-                        className={cn(
-                          "relative flex cursor-pointer items-start gap-3.5 rounded-lg border bg-surface p-5 text-left transition-[border-color,box-shadow,transform] duration-150",
-                          isSelected
-                            ? "border-2 border-accent-ink shadow-e2"
-                            : "border-hairline shadow-e1 hover:-translate-y-0.5 hover:shadow-e2"
-                        )}
-                      >
-                        {isSelected && (
-                          <span className="absolute right-3.5 top-3.5 flex h-5 w-5 items-center justify-center rounded-full bg-accent-ink text-white dark:text-canvas">
-                            <Check
-                              className="h-3 w-3 stroke-[3]"
-                              aria-hidden="true"
-                            />
-                          </span>
-                        )}
-                        <span
-                          className={cn(
-                            "flex h-10 w-10 shrink-0 items-center justify-center rounded-md transition-colors",
-                            isSelected
-                              ? "bg-accent-tint text-accent-ink"
-                              : "bg-surface-subtle text-ink"
-                          )}
-                        >
-                          <Icon className="h-5 w-5" aria-hidden="true" />
-                        </span>
-                        <div className="pr-5">
-                          <p className="text-sm font-semibold text-ink">
-                            {item.title}
-                          </p>
-                          <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-                            {item.description}
-                          </p>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Start Method */}
-                <div className="space-y-3">
-                  <h2 className="text-sm font-semibold text-ink">
-                    How would you like to start?
-                  </h2>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    {START_MODES.map((mode) => {
-                      const Icon = START_ICONS[mode.icon];
-                      const isSelected = startMode === mode.id;
-                      return (
-                        <button
-                          key={mode.id}
-                          type="button"
-                          aria-pressed={isSelected}
-                          onClick={() => setStartMode(mode.id)}
-                          className={cn(
-                            "relative flex cursor-pointer items-start gap-3.5 rounded-lg border bg-surface p-4 text-left transition-[border-color,box-shadow,transform] duration-150",
-                            isSelected
-                              ? "border-2 border-accent-ink shadow-e2"
-                              : "border-hairline shadow-e1 hover:-translate-y-0.5 hover:shadow-e2"
-                          )}
-                        >
-                          {isSelected && (
-                            <span className="absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-accent-ink text-white dark:text-canvas">
-                              <Check
-                                className="h-3 w-3 stroke-[3]"
-                                aria-hidden="true"
-                              />
-                            </span>
-                          )}
-                          <span
-                            className={cn(
-                              "flex h-9 w-9 shrink-0 items-center justify-center rounded-md",
-                              isSelected
-                                ? "bg-accent-tint text-accent-ink"
-                                : "bg-surface-subtle text-ink"
-                            )}
-                          >
-                            <Icon className="h-4 w-4" aria-hidden="true" />
-                          </span>
-                          <div className="pr-5">
-                            <p className="text-sm font-semibold text-ink">
-                              {mode.title}
-                            </p>
-                            <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-                              {mode.description}
-                            </p>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {step === 2 && (
-              <div className="space-y-8">
-                <div className="text-center">
-                  <h1 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-                    What is your experience level?
-                  </h1>
-                  <p className="mt-2 text-base text-ink-muted">
-                    Resumix calibrates default section order and recommends
-                    templates suited to your career stage.
-                  </p>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {EXPERIENCE_LEVELS.map((lvl) => {
-                    const isSelected = experienceLevel === lvl.id;
-                    return (
-                      <button
-                        key={lvl.id}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => setExperienceLevel(lvl.id)}
-                        className={cn(
-                          "relative cursor-pointer rounded-lg border bg-surface p-5 text-left transition-[border-color,box-shadow,transform] duration-150",
-                          isSelected
-                            ? "border-2 border-accent-ink shadow-e2"
-                            : "border-hairline shadow-e1 hover:-translate-y-0.5 hover:shadow-e2"
-                        )}
-                      >
-                        {isSelected && (
-                          <span className="absolute right-3.5 top-3.5 flex h-5 w-5 items-center justify-center rounded-full bg-accent-ink text-white dark:text-canvas">
-                            <Check
-                              className="h-3 w-3 stroke-[3]"
-                              aria-hidden="true"
-                            />
-                          </span>
-                        )}
-                        <p className="pr-6 text-base font-semibold text-ink">
-                          {lvl.title}
-                        </p>
-                        <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
-                          {lvl.subtitle}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {step === 3 && (
-              <div className="mx-auto max-w-xl space-y-6">
-                <div className="text-center">
-                  <h1 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-                    What role are you targeting?
-                  </h1>
-                  <p className="mt-2 text-base text-ink-muted">
-                    We pre-load a clearly fictional sample draft matching your
-                    track so you can customize immediately.
-                  </p>
-                </div>
-
-                <Card elevation="2">
-                  <CardContent className="space-y-4 pt-5">
-                    <Input
-                      id="target-role-input"
-                      label="Target role"
-                      value={targetRole}
-                      onChange={(e) => setTargetRole(e.target.value)}
-                      placeholder="e.g. Full-Stack AI Engineer"
-                    />
-
-                    <div className="flex flex-wrap gap-2">
-                      {TARGET_ROLE_SUGGESTIONS.map((role) => {
-                        const isSelected = targetRole === role;
-                        return (
-                          <button
-                            key={role}
-                            type="button"
-                            aria-pressed={isSelected}
-                            onClick={() => selectPersonaByRole(role)}
-                            className={cn(
-                              "cursor-pointer rounded-md border px-3 py-1.5 text-xs font-medium transition-colors",
-                              isSelected
-                                ? "border-accent-ink bg-accent-tint font-semibold text-accent-ink"
-                                : "border-hairline bg-canvas text-ink-muted hover:border-ink/25 hover:text-ink"
-                            )}
-                          >
-                            {role}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div className="border-t border-hairline pt-3.5">
-                      <button
-                        type="button"
-                        onClick={() => setShowJdInput((v) => !v)}
-                        className="flex w-full cursor-pointer items-center justify-between text-xs font-semibold text-accent-ink hover:underline"
-                      >
-                        <span>Paste a job description (optional)</span>
-                        {showJdInput ? (
-                          <ChevronUp className="h-4 w-4" aria-hidden="true" />
-                        ) : (
-                          <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                        )}
-                      </button>
-
-                      {showJdInput && (
-                        <div className="mt-3">
-                          <Textarea
-                            id="onboarding-jd-input"
-                            label="Target job description"
-                            rows={8}
-                            showCount
-                            maxCount={50_000} maxLength={50_000}
-                            className="h-44 max-h-52 sm:h-52"
-                            value={jobDescription}
-                            onChange={(e) => setJobDescription(e.target.value)}
-                            placeholder="Paste requirements here to keep them ready inside the editor..."
-                            hint="Saved automatically to your local browser draft."
-                          />
-                        </div>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-            )}
-          </m.div>
-        </AnimatePresence>
-      </main>
-
-      {/* Bottom Action Bar */}
-      <footer className="sticky bottom-0 z-20 border-t border-hairline bg-canvas/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
-          <button
-            type="button"
-            onClick={() =>
-              toast.info("Need help?", {
-                description:
-                  "Your onboarding answers stay in localStorage.",
-              })
-            }
-            className="cursor-pointer text-xs font-medium text-ink-muted underline underline-offset-4 hover:text-ink"
-          >
-            Need help?
-          </button>
-
-          <div className="flex items-center gap-3">
-            <Button
-              variant="outline"
-              disabled={step === 1}
-              onClick={handleBack}
+    <main className="mx-auto w-full max-w-[776px] px-4 pt-5 pb-8 max-[360px]:pt-2 sm:px-6 sm:pt-12">
+      <nav
+        aria-label="Resume setup"
+        className="flex items-center justify-between gap-1 sm:gap-3"
+      >
+        {ONBOARDING_STEPS.map((label, index) => {
+          const n = index + 1;
+          return (
+            <div
+              key={label}
+              className={cn("flex items-center gap-1 sm:gap-3", n > 1 && "flex-1")}
             >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Back
-            </Button>
-            <Button variant="default" onClick={handleContinue}>
-              {step === 1 && startMode === "upload"
-                ? "Upload in ATS Checker"
-                : step === 3
-                  ? "Pick template"
-                  : "Continue"}
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Button>
-          </div>
-        </div>
-      </footer>
+              {n > 1 && (
+                <span
+                  className={cn(
+                    "h-px flex-1 max-sm:-translate-y-2.5",
+                    n <= step ? "bg-accent-ink" : "bg-hairline"
+                  )}
+                />
+              )}
+              <button
+                type="button"
+                onClick={() => goTo(n)}
+                aria-current={step === n ? "step" : undefined}
+                className={cn(
+                  "flex min-h-11 min-w-11 flex-col items-center gap-1 text-xs font-bold sm:flex-row sm:gap-2 sm:text-sm",
+                  step === n ? "text-accent-ink" : "text-ink-muted hover:text-ink"
+                )}
+              >
+                <span
+                  className={cn(
+                    "grid size-7 place-items-center rounded-full text-xs sm:size-8 sm:text-sm",
+                    step === n
+                      ? "bg-primary text-primary-foreground shadow-e1"
+                      : step > n
+                        ? "bg-accent-tint text-accent-ink"
+                        : "border border-hairline bg-surface"
+                  )}
+                >
+                  {step > n ? <Check size={16} /> : n}
+                </span>
+                {label}
+              </button>
+            </div>
+          );
+        })}
+      </nav>
+      <h1
+        ref={heading}
+        tabIndex={-1}
+        className="my-6 max-[360px]:my-3 text-center text-[28px] outline-none sm:mt-12 sm:mb-8 sm:text-[40px]"
+      >
+        {step === 1
+          ? "What’s your goal?"
+          : step === 2
+            ? "How much experience do you have?"
+            : "Which role are you targeting?"}
+      </h1>
+      {step === 1 ? (
+        <>
+          <SetupChoices choices={GOAL_OPTIONS} value={goal} onChange={setGoal} />
+          <h2 className="mt-6 mb-3 max-[360px]:mt-3 text-base sm:mt-8 sm:text-lg">
+            How would you like to start?
+          </h2>
+          <SegmentPicker
+            label="Start with"
+            value={startMode}
+            options={START_MODES}
+            onChange={setStartMode}
+          />
+        </>
+      ) : step === 2 ? (
+        <SetupChoices
+          choices={EXPERIENCE_LEVELS}
+          value={experienceLevel}
+          onChange={setExperienceLevel}
+        />
+      ) : (
+        <RoleFields />
+      )}
+      <div className="mt-6 flex items-center justify-between gap-2 border-t border-hairline pt-5 max-[360px]:mt-3 max-[360px]:pt-2 sm:mt-8 sm:pt-6">
+        {step === 1 ? (
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" className="px-1 text-ink-muted">
+                <CircleHelp /> Need help?
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="start"
+              aria-label="About resume setup"
+              className="studio max-w-[90vw] rounded-xl border border-hairline bg-surface p-4 shadow-e2"
+            >
+              Your answers stay in this browser until you save your draft to your account. Your
+              goal and experience guide the layout and section order.
+            </PopoverContent>
+          </Popover>
+        ) : (
+          <Button variant="outline" onClick={() => goTo(step - 1)}>
+            <ArrowLeft /> Back
+          </Button>
+        )}
+        <Button
+          size="lg"
+          className="px-3 sm:min-w-44"
+          onClick={() => (upload ? finish("/ats-checker") : goTo(step + 1))}
+        >
+          {upload ? "Resume check" : step === 3 ? "Pick template" : "Continue"} <ArrowRight />
+        </Button>
+      </div>
+    </main>
+  );
+}
+
+export default function OnboardingPage() {
+  return (
+    <div className="studio min-h-dvh bg-canvas">
+      <TaskHeader>
+        <Button asChild variant="ghost" className="px-1 sm:px-3">
+          <Link href="/dashboard">My resumes</Link>
+        </Button>
+      </TaskHeader>
+      <Suspense
+        fallback={
+          <p role="status" className="py-12 text-center">
+            Loading setup…
+          </p>
+        }
+      >
+        <ResumeSetup />
+      </Suspense>
     </div>
   );
 }

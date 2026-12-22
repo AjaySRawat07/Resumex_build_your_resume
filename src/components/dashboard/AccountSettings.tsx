@@ -2,37 +2,34 @@
 
 import { useState } from "react";
 import { useClerk, useReverification } from "@clerk/nextjs";
-import { Settings } from "lucide-react";
+import { Settings, Trash2 } from "lucide-react";
+import { AccountPreferences } from "./AccountPreferences";
 import { deleteAccountAction } from "@/actions/account";
 import { clearDraft } from "@/lib/access";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Notice } from "@/components/ui/notice";
+import { TaskDialog } from "@/components/ui/task-dialog";
 
 export function AccountSettings() {
-  const [open, setOpen] = useState(false);
+  const [screen, setScreen] = useState<"settings" | "delete" | null>(null);
   const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const remove = useReverification(deleteAccountAction);
-  const { signOut } = useClerk();
+  const { user, signOut, openUserProfile } = useClerk();
 
   async function confirm() {
     if (busy || confirmation !== "DELETE") return;
     setBusy(true);
     setError("");
-    setOpen(false);
+    setScreen(null);
     try {
       const result = await remove(confirmation);
       if (!result?.ok) {
         setError(result?.error || "Verification cancelled.");
-        setOpen(true);
+        setScreen("delete");
         return;
       }
       clearDraft();
@@ -40,71 +37,90 @@ export function AccountSettings() {
       window.location.replace("/");
     } catch {
       setError("Unable to confirm deletion. Check your account and try again.");
-      setOpen(true);
+      setScreen("delete");
     } finally {
       setBusy(false);
       setConfirmation("");
     }
   }
 
+  function close() {
+    setConfirmation("");
+    setError("");
+    setScreen(null);
+  }
+
   return (
     <Dialog
-      open={open}
-      onOpenChange={(value) => {
-        setError("");
-        setConfirmation("");
-        setOpen(value);
-      }}
+      open={screen !== null}
+      onOpenChange={(value) => (value ? setScreen("settings") : close())}
     >
       <DialogTrigger asChild>
         <Button
           disabled={busy}
           variant="ghost"
           aria-label="Account settings"
-          className="text-ink-muted"
+          className="min-w-11 px-3 text-ink-muted"
         >
-          <Settings size={16} />
-          <span className="hidden md:inline">
-            {busy ? "Deleting…" : "Settings"}
-          </span>
+          <Settings />
+          <span className="hidden md:inline">{busy ? "Deleting…" : "Settings"}</span>
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
-        <DialogTitle>Account settings</DialogTitle>
-        <DialogDescription>
-          Use your profile menu to manage sign-in and profile details.
-        </DialogDescription>
-        <div className="grid gap-3 border-t border-hairline pt-4">
-          <h3 className="font-semibold text-danger">
-            Delete account permanently
-          </h3>
-          <p>
-            This removes your sign-in, resumes, public links, archived scans and
-            AI usage records. You cannot undo this. Download any copies you need
-            first.
-          </p>
-          <label className="grid gap-2">
-            Type DELETE to confirm
-            <Input
-              autoComplete="off"
-              value={confirmation}
-              onChange={(e) => setConfirmation(e.target.value)}
-            />
-          </label>
-          {error && (
-            <p role="alert" className="text-danger">
-              {error}
-            </p>
-          )}
-          <Button
-            disabled={confirmation !== "DELETE" || busy}
-            variant="destructive"
-            onClick={confirm}
-          >
-            Delete account
-          </Button>
-        </div>
-      </DialogContent>
+      {screen === "delete" ? (
+        <TaskDialog
+          icon={Trash2}
+          danger
+          title="Delete account?"
+          description="Your account, resumes, shared links, archived scans and AI usage records will be permanently deleted. Download any files you need first."
+          footer={
+            <div className="grid grid-cols-[1fr_auto] gap-2 sm:flex sm:justify-end">
+              <Button variant="outline" onClick={close}>
+                Cancel
+              </Button>
+              <Button
+                disabled={confirmation !== "DELETE" || busy}
+                variant="destructive"
+                onClick={confirm}
+              >
+                Delete account
+              </Button>
+            </div>
+          }
+        >
+          {error && <Notice error>{error}</Notice>}
+          <Input
+            autoFocus
+            label="Type DELETE to confirm"
+            autoComplete="off"
+            autoCapitalize="characters"
+            value={confirmation}
+            onChange={(e) => setConfirmation(e.target.value)}
+          />
+        </TaskDialog>
+      ) : (
+        <TaskDialog
+          icon={Settings}
+          title="Account settings"
+          footer={
+            <Button
+              variant="ghost"
+              className="w-full text-danger hover:bg-danger-tint"
+              onClick={() => setScreen("delete")}
+            >
+              <Trash2 /> Delete account
+            </Button>
+          }
+        >
+          <AccountPreferences
+            name={user?.fullName}
+            email={user?.primaryEmailAddress?.emailAddress}
+            onProfile={() => {
+              close();
+              openUserProfile();
+            }}
+          />
+        </TaskDialog>
+      )}
     </Dialog>
   );
 }

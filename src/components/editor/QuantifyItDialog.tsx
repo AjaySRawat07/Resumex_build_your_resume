@@ -22,14 +22,8 @@ import { AiUsageMeter } from "@/components/shared/AiUsageMeter";
 import { WordDiffView } from "@/components/shared/WordDiffView";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogFooter } from "@/components/ui/dialog";
+import { TaskDialog } from "@/components/ui/task-dialog";
 import { Input } from "@/components/ui/input";
 
 const DIMENSION_LABELS: Record<QuantifyQuestion["dimension"], string> = {
@@ -151,28 +145,20 @@ export function QuantifyItDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[90vh] w-[calc(100vw-24px)] max-w-2xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Target className="h-4 w-4 text-accent-ink" aria-hidden="true" />
-            Quantify-It
-          </DialogTitle>
-          <DialogDescription>
-            Answer 2–3 quick questions with your real numbers. Resumix writes
-            one crisp bullet and deterministically rejects any unverified
-            number.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4">
-          <AiUsageMeter refreshKey={usageRefreshKey} />
+      <TaskDialog
+        icon={Target}
+        title="Quantify-It"
+        description="Answer a few questions to show the impact of your work. Skip numbers you can’t verify."
+      >
+        <div className="space-y-4 wrap-anywhere">
+          <AiUsageMeter compact refreshKey={usageRefreshKey} />
 
           {/* Original Bullet Context */}
           <div className="rounded-md border border-hairline bg-canvas p-3">
             <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
               Original bullet
             </p>
-            <p className="mt-1 text-xs leading-relaxed text-ink">
+            <p className="mt-1 text-sm leading-relaxed text-ink">
               {originalBullet.trim() || "No bullet text provided."}
             </p>
           </div>
@@ -200,26 +186,14 @@ export function QuantifyItDialog({
           )}
 
           {step === "idle" && (
-            <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-hairline bg-canvas px-4 py-8 text-center">
-              <p className="max-w-md text-xs leading-relaxed text-ink-muted">
-                We&apos;ll ask 2–3 focused questions about scale, before/after
-                outcomes, or tools. Saying{" "}
-                <span className="font-semibold text-ink">
-                  &ldquo;I don&apos;t know&rdquo;
-                </span>{" "}
-                will never invent fake numbers.
-              </p>
-              <Button
-                type="button"
-                variant="accent"
-                size="sm"
-                disabled={!originalBullet.trim()}
-                onClick={() => void loadQuestions()}
-              >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                Ask quantifying questions
-              </Button>
-            </div>
+            <Button
+              className="w-full px-2 max-sm:text-[13px]"
+              disabled={!originalBullet.trim()}
+              onClick={() => void loadQuestions()}
+            >
+              <Sparkles aria-hidden />
+              Ask quantifying questions
+            </Button>
           )}
 
           {step === "loading-q" && (
@@ -301,7 +275,7 @@ export function QuantifyItDialog({
                     <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
                   {step === "writing"
-                    ? "Writing & verifying numbers..."
+                    ? "Checking numbers…"
                     : "Write quantified bullet"}
                 </Button>
               </DialogFooter>
@@ -364,7 +338,7 @@ export function QuantifyItDialog({
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   Edit answers
                 </Button>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     type="button"
                     variant="outline"
@@ -387,7 +361,7 @@ export function QuantifyItDialog({
             </div>
           )}
         </div>
-      </DialogContent>
+      </TaskDialog>
     </Dialog>
   );
 }

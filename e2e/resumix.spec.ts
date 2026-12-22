@@ -12,18 +12,16 @@ test.describe("Resumix Core E2E Flows", () => {
 
     await page.goto("/templates");
     await expect(
-      page.getByRole("heading", { name: "Choose Your Resume Template" })
+      page.getByRole("heading", { name: "Resume templates" })
     ).toBeVisible();
 
-    // Hover first template card and select it to enter Local Editor
-    const firstUseBtn = page
-      .getByRole("button", { name: "Use This Template" })
-      .first();
-    await firstUseBtn.click({ force: true });
+    await page.getByRole("button", { name: "Preview White Minimalist Timeline" }).click();
+    await page.getByRole("button", { name: "Use template", exact: true }).click();
 
     await expect(page).toHaveURL(/\/editor-preview/);
     await expect(page.getByTestId("autosave-status")).toBeVisible();
-    await expect(page.getByText("Not scored yet")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Resume score" })).toBeVisible();
+    await expect(page.getByText("Not scored yet")).toHaveCount(0);
 
     // Switch template inside the editor preview bar
     const templateTrigger = page.getByRole("button", {
@@ -63,7 +61,7 @@ test.describe("Resumix Core E2E Flows", () => {
   }) => {
     await page.goto("/ats-checker");
     await expect(
-      page.getByRole("heading", { name: /Optimise your resume for ATS/i })
+      page.getByRole("heading", { name: /Check your resume/i })
     ).toBeVisible();
 
     // Client-side MIME guard rejects plain text file
@@ -78,7 +76,7 @@ test.describe("Resumix Core E2E Flows", () => {
         .getByRole("alert")
         .filter({ hasText: "Only standard PDF (.pdf) files are accepted." })
     ).toBeVisible();
-    await expect(page.getByText("Resume PDF attached")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Remove PDF" })).toHaveCount(0);
 
     // Server-side %PDF- magic header check rejects spoofed application/pdf payload
     const apiRes = await request.post("/api/ai/parse-resume", {
@@ -197,9 +195,9 @@ test.describe("Resumix Core E2E Flows", () => {
     ).toBeVisible();
 
     // 4. Paste JD and toggle live keyword highlights + verify matched/missing legend & Fix shortcut
-    await page.getByRole("button", { name: /Job Description Match/i }).click();
+    await page.getByRole("button", { name: /^Job match$/i }).click();
     await page
-      .getByLabel("Target job description")
+      .getByLabel("Job description", { exact: true })
       .fill(
         "Hiring a Full-Stack Engineer skilled in TypeScript, React, Next.js, Kubernetes, and Terraform."
       );
@@ -230,9 +228,9 @@ test.describe("Resumix Core E2E Flows", () => {
     await page.goto("/editor-preview");
     await expect(page.getByTestId("autosave-status")).toBeVisible();
 
-    // 1. Toggle ATS X-Ray ("What a text extractor reads") -> lazy loads pdfjs-dist worker & extracts text
+    // 1. Toggle ATS X-Ray ("ATS text") -> lazy loads pdfjs-dist worker & extracts text
     await page
-      .getByRole("tab", { name: /What a text extractor reads/i })
+      .getByRole("tab", { name: /ATS text/i })
       .click();
 
     const extracted = page.getByTestId("ats-xray-extracted-text");
@@ -241,7 +239,7 @@ test.describe("Resumix Core E2E Flows", () => {
     await expect(extracted).toContainText(/CloudVault Systems/i);
 
     // Switch back to visual A4 preview cleanly
-    await page.getByRole("tab", { name: /What a person sees/i }).click();
+    await page.getByRole("tab", { name: /^Resume$/i }).click();
     await expect(page.locator(".a4-paper-sheet")).toBeVisible();
 
     // 2. Open Resumix Copilot via Ctrl+K Command Palette
@@ -311,7 +309,7 @@ test.describe("Resumix Core E2E Flows", () => {
 
     // 4. Verify 360px mobile preview tab has zero horizontal overflow with page indicator + Fit button
     await page.setViewportSize({ width: 360, height: 800 });
-    await page.getByRole("button", { name: /Live Preview/i }).click();
+    await page.getByRole("button", { name: /^Preview$/i }).click();
     await expect(indicator).toBeVisible();
     await expect(page.getByTestId("fit-to-one-page-btn")).toBeVisible();
     const overflow = await page.evaluate(() => {
@@ -334,6 +332,8 @@ test.describe("Resumix Core E2E Flows", () => {
       "/templates",
       "/ats-checker",
       "/editor-preview",
+      "/dashboard",
+      "/resume/phase8",
       "/onboarding",
       "/pricing",
     ];
