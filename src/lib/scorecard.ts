@@ -1,6 +1,7 @@
 import type { DeterministicAtsBreakdown } from "@/server/ai/ats-scorer";
 
 export const RULE_WEIGHT = 60;
+export const MISSING_KEYWORDS_TIP = "Add missing skills only if you’ve used them in a job or project.";
 export const checks = [
   [
     "keywordMatch",

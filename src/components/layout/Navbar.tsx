@@ -6,7 +6,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SignInButton, UserButton } from "@clerk/nextjs";
 import { CheckGuide } from "@/components/checker/CheckGuide";
-import { ArrowUpRight, LayoutDashboard, Menu } from "lucide-react";
+import {
+  ArrowUpRight,
+  CircleHelp,
+  LayoutDashboard,
+  LayoutTemplate,
+  Menu,
+  ScanLine,
+} from "lucide-react";
 import { cn } from "cn";
 import { publicNavLinks } from "@/config/navigation";
 import { Button } from "@/components/ui/button";
@@ -21,7 +28,13 @@ import {
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { useClerkMounted } from "@/components/providers/AppProviders";
 
-import { Brand, ResumixLogoMark } from "./Brand";
+import { Brand, ResumixLogoMark, SkipLink } from "./Brand";
+
+const menuIcons: Record<string, typeof LayoutDashboard> = {
+  "/dashboard": LayoutDashboard,
+  "/ats-checker": ScanLine,
+  "/#how-it-works": CircleHelp,
+};
 
 function AccountLinks() {
   const { session } = usePublicSession();
@@ -74,9 +87,10 @@ function Navigation({ mobile = false }) {
   return (
     <nav
       aria-label="Primary"
-      className={mobile ? "flex flex-col" : "hidden items-center gap-9 lg:flex"}
+      className={mobile ? "flex flex-col gap-1" : "hidden items-center gap-9 lg:flex"}
     >
       {links.map(({ href, label }) => {
+        const Icon = menuIcons[href] ?? LayoutTemplate;
         const link = (
           <Link
             key={href}
@@ -84,9 +98,14 @@ function Navigation({ mobile = false }) {
             aria-current={pathname === href ? "page" : undefined}
             className={cn(
               "flex min-h-11 items-center text-sm font-bold transition-colors hover:text-accent-ink",
-              pathname === href && "text-accent-ink underline decoration-2 underline-offset-8"
+              mobile && "min-h-12 gap-3 rounded-xl px-3 hover:bg-surface-subtle",
+              pathname === href &&
+                (mobile
+                  ? "bg-accent-tint text-accent-ink"
+                  : "text-accent-ink underline decoration-2 underline-offset-8")
             )}
           >
+            {mobile && <Icon size={18} aria-hidden />}
             {label}
           </Link>
         );
@@ -98,14 +117,15 @@ function Navigation({ mobile = false }) {
           link
         );
       })}
-      {checker && <CheckGuide />}
+      {checker && <CheckGuide mobile={mobile} />}
     </nav>
   );
 }
 
 export function Navbar({ controls }: { controls?: React.ReactNode } = {}) {
   return (
-    <header className="sticky top-0 z-50 border-b border-hairline bg-surface">
+    <header className="site-header sticky top-0 z-50 border-b border-hairline bg-surface">
+      <SkipLink />
       <div className="mx-auto flex h-16 w-[92%] max-w-[1216px] items-center justify-between sm:h-[76px] lg:grid lg:grid-cols-[1fr_auto_1fr]">
         <Brand />
         <Navigation />
@@ -132,9 +152,9 @@ export function Navbar({ controls }: { controls?: React.ReactNode } = {}) {
                   <ResumixLogoMark /> Resumix
                 </SheetTitle>
               </SheetHeader>
-              <div className="px-5">
+              <div className="px-3">
                 <Navigation mobile />
-                <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-hairline pt-5">
+                <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-hairline px-2 pt-5 empty:hidden">
                   <AccountLinks />
                 </div>
               </div>

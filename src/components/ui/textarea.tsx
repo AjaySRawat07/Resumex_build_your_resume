@@ -71,11 +71,11 @@ function Textarea({
   return (
     <div className={cn("min-w-0 space-y-1.5", wrapperClassName)}>
       {(label || showCount) && (
-        <div className="flex items-baseline justify-between gap-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
           {label ? (
             <label
               htmlFor={textareaId}
-              className="min-w-0 truncate text-xs font-semibold text-ink"
+              className="min-w-0 text-xs font-semibold text-ink"
             >
               {label}
               {props.required && (
@@ -91,9 +91,8 @@ function Textarea({
             <span
               id={countId}
               data-testid={`${textareaId}-char-count`}
-              aria-live="polite"
               className={cn(
-                "shrink-0 font-mono text-[11px] whitespace-nowrap tabular-nums",
+                "ml-auto shrink-0 font-mono text-[11px] whitespace-nowrap tabular-nums",
                 isOverLimit ? "font-semibold text-warn" : "text-ink-muted"
               )}
             >
@@ -105,7 +104,7 @@ function Textarea({
       )}
       {textareaEl}
       {error ? (
-        <p id={errorId} role="alert" className="text-xs font-medium text-danger">
+        <p id={errorId} role="alert" className="pt-1 text-[13px] font-semibold text-danger">
           {error}
         </p>
       ) : hint ? (

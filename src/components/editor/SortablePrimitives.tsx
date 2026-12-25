@@ -54,6 +54,9 @@ export function SortableListContainer({
     onReorder(String(active.id), String(over.id));
   };
 
+  const position = (id: string | number) =>
+    `position ${ids.indexOf(String(id)) + 1} of ${ids.length}`;
+
   return (
     <DndContext
       sensors={sensors}
@@ -66,20 +69,17 @@ export function SortableListContainer({
         },
         announcements: {
           onDragStart({ active }) {
-            return `Picked up item ${active.id} in ${ariaLabel}. Use arrow keys to move.`;
+            return `${ariaLabel}. Picked up item at ${position(active.id)}. Use arrow keys to move.`;
           },
           onDragOver({ active, over }) {
-            return over
-              ? `Item ${active.id} moved over ${over.id}.`
-              : `Item ${active.id} is no longer over a drop target.`;
+            if (!over) return "Outside the list.";
+            if (over.id !== active.id) return `Moving to ${position(over.id)}.`;
           },
-          onDragEnd({ active, over }) {
-            return over
-              ? `Dropped item ${active.id} at position of ${over.id}.`
-              : `Dropped item ${active.id}.`;
+          onDragEnd({ over }) {
+            return over ? `Dropped at ${position(over.id)}.` : "Order unchanged.";
           },
-          onDragCancel({ active }) {
-            return `Cancelled reordering item ${active.id}.`;
+          onDragCancel() {
+            return "Reordering cancelled. Order unchanged.";
           },
         },
       }}

@@ -3,6 +3,7 @@ import { buildResumixMetadata, getAppBaseUrl } from "@/lib/seo";
 import { HeroActions, RewriteExample } from "@/components/landing/HeroWorkbenchClient";
 import { SampleReview } from "@/components/landing/SampleReview";
 import { LazyHomeTemplateShowcase } from "@/components/landing/LazyHomeTemplateShowcase";
+import { TEMPLATE_REGISTRY } from "@/components/templates/registry";
 import "@/components/landing/home.css";
 
 const description =
@@ -34,7 +35,7 @@ export default function HomePage() {
   };
 
   return (
-    <main>
+    <main id="main-content" tabIndex={-1}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(software) }}
@@ -65,10 +66,10 @@ export default function HomePage() {
           <SampleReview />
         </div>
       </section>
-      <section id="templates" className="home-width scroll-mt-20 py-10 md:py-12">
-        <LazyHomeTemplateShowcase />
+      <section id="templates" className="home-width py-10 md:py-12">
+        <LazyHomeTemplateShowcase total={TEMPLATE_REGISTRY.length} />
       </section>
-      <section id="how-it-works" className="scroll-mt-20 bg-surface">
+      <section id="how-it-works" className="bg-surface">
         <div className="home-width grid items-center gap-8 py-12 md:grid-cols-2 md:py-20">
           <div>
             <h2 className="text-3xl sm:text-[32px]">How it works</h2>

@@ -35,15 +35,31 @@
 }
 
 /* Keep the paper readable when a phone is turned sideways. */
-@media (max-height: 480px) {
-  @container (min-width: 580px) {
-    .preview-actions[data-view="human"] {
+@media screen and (max-height: 480px) {
+  .editor-workspace > header > div:first-of-type {
+    height: 48px;
+  }
+  .editor-workspace > nav {
+    padding-top: 0;
+  }
+  .editor-workspace .preview-actions [data-slot="tabs-trigger"] {
+    min-height: 44px;
+  }
+  @container (min-width: 500px) {
+    .preview-actions[data-compact] {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: minmax(270px, 1fr) minmax(0, 1fr);
     }
-    .preview-actions > div {
+    .preview-actions[data-compact] > div {
       width: 100%;
       border-top: none;
+    }
+    .preview-actions[data-compact] > div:first-child {
+      padding-inline: 6px;
+      gap: 4px;
+    }
+    .preview-actions[data-compact] > div:last-child > div {
+      padding: 2px 8px;
     }
   }
 }

@@ -13,11 +13,11 @@ export function ScoreSummary({ report }: { report: AtsReportState }) {
   const score = report.overallScore;
   return (
     <Card className="overflow-hidden">
-      <div className="score-banner flex items-center gap-5 px-5 py-4 text-white sm:p-7">
+      <div className="score-banner flex items-center gap-4 px-5 py-4 text-white sm:py-6">
         <ScoreDial score={score} />
         <div>
           <span className="text-sm text-blue-100">ATS score out of 100</span>
-          <h2 className="mt-1 text-[22px] xl:text-2xl">{report.verdictLabel}</h2>
+          <h2 className="mt-1 text-xl text-pretty!">{report.verdictLabel}</h2>
         </div>
       </div>
       <div className="space-y-4 p-5 sm:space-y-6 sm:p-7">

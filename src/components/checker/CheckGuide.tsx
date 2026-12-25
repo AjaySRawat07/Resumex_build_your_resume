@@ -1,3 +1,4 @@
+import { CircleHelp } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -7,10 +8,11 @@ import {
 } from "@/components/ui/dialog";
 import { checks } from "@/lib/scorecard";
 
-export function CheckGuide() {
+export function CheckGuide({ mobile = false }: { mobile?: boolean }) {
   return (
     <Dialog>
-      <DialogTrigger className="min-h-11 text-sm font-bold hover:text-accent-ink">
+      <DialogTrigger className="flex min-h-11 items-center gap-3 text-left text-sm font-bold hover:text-accent-ink max-lg:min-h-12 max-lg:rounded-xl max-lg:px-3 max-lg:hover:bg-surface-subtle">
+        {mobile && <CircleHelp size={18} aria-hidden />}
         How it works
       </DialogTrigger>
       <DialogContent className="studio max-h-[88dvh] overflow-y-auto">

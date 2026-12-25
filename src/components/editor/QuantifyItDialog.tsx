@@ -65,7 +65,7 @@ export function QuantifyItDialog({
   const loadQuestions = async () => {
     const cleanBullet = originalBullet.trim();
     if (!cleanBullet) {
-      setErrorMsg("Write a draft bullet first before opening Quantify-It.");
+      setErrorMsg("Write a bullet before adding metrics.");
       return;
     }
 
@@ -137,9 +137,7 @@ export function QuantifyItDialog({
   const handleAccept = () => {
     if (!rewrittenBullet.trim()) return;
     onApplyBullet(rewrittenBullet.trim());
-    toast.success("Applied verified Quantify-It bullet", {
-      description: "Press Ctrl+Z anytime to undo.",
-    });
+    toast.success("Bullet updated");
     handleOpenChange(false);
   };
 
@@ -147,7 +145,7 @@ export function QuantifyItDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <TaskDialog
         icon={Target}
-        title="Quantify-It"
+        title="Add metrics"
         description="Answer a few questions to show the impact of your work. Skip numbers you can’t verify."
       >
         <div className="space-y-4 wrap-anywhere">

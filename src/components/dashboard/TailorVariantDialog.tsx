@@ -1,19 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { createTailoredVariantAction } from "@/actions/resume";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
+import { TaskDialog } from "@/components/ui/task-dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -29,6 +23,7 @@ export function TailorVariantDialog({
   masterResumeId,
 }: TailorVariantDialogProps) {
   const router = useRouter();
+  const formId = useId();
   const [companyName, setCompanyName] = useState("");
   const [targetRole, setTargetRole] = useState("");
   const [jobDescription, setJobDescription] = useState("");
@@ -63,6 +58,7 @@ export function TailorVariantDialog({
       setCompanyName("");
       setTargetRole("");
       setJobDescription("");
+      setIsCreating(false);
       onOpenChange(false);
       router.push(`/resume/${result.id}`);
     } catch {
@@ -72,64 +68,68 @@ export function TailorVariantDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="studio max-h-[92dvh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-accent-ink" aria-hidden="true" />
-            Tailor resume for a new job
-          </DialogTitle>
-          <DialogDescription>
-            Your main resume stays unchanged.
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Input
-            label="Company name"
-            required
-            value={companyName}
-            onChange={(e) => setCompanyName(e.target.value)}
-            placeholder="e.g. CloudVault Systems"
-          />
-
-          <Input
-            label="Target role"
-            required
-            value={targetRole}
-            onChange={(e) => setTargetRole(e.target.value)}
-            placeholder="e.g. Senior Full-Stack Engineer"
-          />
-
-          <Textarea
-            id="tailor-jd-input"
-            label="Job description"
-            rows={8}
-            showCount
-            maxCount={50_000}
-            maxLength={50_000}
-            className="h-44 max-h-52 sm:h-52"
-            value={jobDescription}
-            onChange={(e) => setJobDescription(e.target.value)}
-            placeholder="Paste the job posting…"
-          />
-
-          <DialogFooter>
+    <Dialog open={open} onOpenChange={(next) => !isCreating && onOpenChange(next)}>
+      <TaskDialog
+        icon={Sparkles}
+        title="Tailor a copy"
+        description="Your main resume stays unchanged."
+        busy={isCreating}
+        footer={
+          <div className="flex justify-end gap-2">
             <Button
-              type="button"
               variant="outline"
+              className="max-sm:px-2"
               onClick={() => onOpenChange(false)}
               disabled={isCreating}
             >
               Cancel
             </Button>
-            <Button type="submit" variant="accent" loading={isCreating}>
-              {isCreating ? "Creating..." : "Create & open editor"}
-              {!isCreating && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
+            <Button
+              type="submit"
+              form={formId}
+              loading={isCreating}
+              className="max-sm:grow max-sm:px-2 max-[380px]:text-xs"
+            >
+              {isCreating ? "Creating…" : "Create & open editor"}
+              {!isCreating && <ArrowRight aria-hidden className="max-[380px]:hidden" />}
             </Button>
-          </DialogFooter>
+          </div>
+        }
+      >
+        <form id={formId} onSubmit={handleSubmit} className="space-y-4">
+          <Input
+            label="Company name"
+            disabled={isCreating}
+            required
+            value={companyName}
+            onChange={(e) => setCompanyName(e.target.value)}
+            placeholder="e.g. Acme"
+          />
+
+          <Input
+            label="Target role"
+            disabled={isCreating}
+            required
+            value={targetRole}
+            onChange={(e) => setTargetRole(e.target.value)}
+            placeholder="e.g. Software Engineer"
+          />
+
+          <Textarea
+            id="tailor-jd-input"
+            label="Job description"
+            disabled={isCreating}
+            rows={5}
+            showCount
+            maxCount={50_000}
+            maxLength={50_000}
+            className="h-32 sm:h-40"
+            value={jobDescription}
+            onChange={(e) => setJobDescription(e.target.value)}
+            placeholder="Paste the job posting (optional)"
+          />
         </form>
-      </DialogContent>
+      </TaskDialog>
     </Dialog>
   );
 }

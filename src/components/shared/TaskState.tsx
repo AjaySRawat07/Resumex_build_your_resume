@@ -15,7 +15,7 @@ export function TaskState({ icon: Icon, title, message, pending, children }: Pro
   return (
     <div className="studio flex min-h-dvh flex-col bg-canvas">
       <TaskHeader />
-      <main className="mx-auto grid w-full max-w-xl flex-1 place-items-center px-4 py-8 sm:pb-20">
+      <main id="main-content" tabIndex={-1} className="mx-auto grid w-full max-w-xl flex-1 place-items-center px-4 py-8 sm:pb-20">
         <div className="w-full min-w-0 overflow-hidden rounded-3xl border border-hairline bg-surface text-center shadow-e2">
           <div className="relative h-20 overflow-hidden bg-[#234ced] sm:h-24" aria-hidden>
             <Waves sparkle={false} />

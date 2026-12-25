@@ -23,25 +23,26 @@ export function RoleFields() {
       <p className="mt-5 mb-2 text-sm text-ink-muted">
         Choosing a sample replaces the local draft.
       </p>
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {roles.map((role) => (
           <button
             type="button"
             key={role}
             aria-pressed={targetRole === role}
             onClick={() => selectPersonaByRole(role)}
-            className="min-h-11 rounded-xl border border-hairline px-3 text-sm font-semibold hover:border-accent-ink aria-pressed:border-accent-ink aria-pressed:bg-accent-tint aria-pressed:text-accent-ink"
+            className="min-h-11 rounded-xl border border-hairline px-2 py-1 text-sm font-semibold text-balance hover:border-accent-ink aria-pressed:border-accent-ink aria-pressed:bg-accent-tint aria-pressed:text-accent-ink"
           >
             {role}
           </button>
         ))}
         <button
           type="button"
-          className="min-h-11 px-2 text-sm font-bold text-accent-ink"
+          className="flex min-h-11 items-center justify-center gap-1 rounded-xl px-1 text-sm font-bold text-accent-ink hover:bg-accent-tint aria-expanded:col-span-2"
           aria-expanded={more}
           onClick={() => setMore(!more)}
         >
           {more ? "Show fewer" : "More roles"}
+          <ChevronDown aria-hidden size={16} className={more ? "rotate-180" : ""} />
         </button>
       </div>
       <div className="mt-5 border-t border-hairline pt-3">

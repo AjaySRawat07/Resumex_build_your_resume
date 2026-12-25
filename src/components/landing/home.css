@@ -11,11 +11,11 @@
 .home-hero h1 {
   font-size: clamp(36px, 11.3vw, 66px);
   line-height: 1.07;
-  letter-spacing: -0.059em;
+  letter-spacing: -0.046em;
 }
 .home-hero em {
   font-size: 1.12em;
-  letter-spacing: -0.056em;
+  letter-spacing: -0.04em;
   line-height: 1;
 }
 @media (min-width: 900px) {

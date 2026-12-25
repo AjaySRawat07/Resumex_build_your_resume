@@ -90,7 +90,7 @@ export function ProfileForm({ data, onChange }: ProfileFormProps) {
 
   return (
     <div className="space-y-5">
-      <h1 className="hidden text-[28px] lg:block">Personal profile</h1>
+      <h2 className="sr-only lg:not-sr-only lg:text-[28px]">Personal profile</h2>
       <div className="space-y-5">
         {/* Optional Photo Control */}
         <div className="rounded-2xl border border-hairline bg-canvas p-4">

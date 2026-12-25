@@ -17,9 +17,10 @@ export function WordDiffView({ before, after, className }: WordDiffViewProps) {
 
   return (
     <div
+      role="group"
       aria-label="Word-level before and after comparison"
       className={cn(
-        "rounded-md border border-hairline bg-surface p-3 text-xs leading-relaxed text-ink",
+        "rounded-xl border border-hairline bg-surface p-3 text-xs leading-relaxed wrap-anywhere text-ink",
         className
       )}
     >

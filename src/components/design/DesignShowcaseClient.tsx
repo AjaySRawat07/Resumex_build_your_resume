@@ -68,7 +68,7 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
 
 export function DesignShowcaseClient() {
   return (
-    <main className="mx-auto grid w-[92%] max-w-[1100px] gap-5 py-7 sm:py-12">
+    <main id="main-content" tabIndex={-1} className="mx-auto grid w-[92%] max-w-[1100px] gap-5 py-7 sm:py-12">
       <header className="relative isolate overflow-hidden rounded-3xl bg-[#234ced] p-6 text-white shadow-e2 sm:p-10">
         <div className="absolute inset-y-0 right-0 -z-10 w-2/3">
           <Waves />

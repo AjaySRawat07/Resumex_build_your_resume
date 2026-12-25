@@ -34,7 +34,7 @@ export function PublicShareView({ resume }: { resume: PublicResumeRecord }) {
         </Button>
         <DownloadPdfButton {...pdf} size="default" compact />
       </TaskHeader>
-      <main className="mx-auto w-[92%] max-w-[794px] pt-6 pb-12 sm:pt-10">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-[92%] max-w-[794px] pt-6 pb-12 sm:pt-10">
         <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 wrap-anywhere">
             <h1 className="text-[26px] sm:text-[32px]">

@@ -1,4 +1,4 @@
-import { Check, Loader2 } from "lucide-react";
+import { Check, ChevronDown, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { checks, RULE_WEIGHT, ruleValues, type ScoreDetails } from "@/lib/scorecard";
 
@@ -109,50 +109,65 @@ export function ScoreBreakdown({
   const scores = ruleValues(breakdown);
   const content = (
     <>
-      <p className="my-3 font-medium">
+      <p className="mb-3 font-medium">
         {semanticScore === undefined ? (
           "Only the rules below contributed to your score."
         ) : (
           <>
-            Rules {deterministicScore} × {RULE_WEIGHT}% + AI {semanticScore} ×{" "}
-            {100 - RULE_WEIGHT}%. AI assesses{" "}
-            {report.targeted === false
-              ? "general readiness"
-              : "how your experience supports the role"}{" "}
-            and how clearly you describe results.
+            <strong>
+              Rules {deterministicScore} × {RULE_WEIGHT}% + AI {semanticScore} ×{" "}
+              {100 - RULE_WEIGHT}%
+            </strong>
+            <span className="mt-1 block text-sm text-ink-muted">
+              AI reviews {report.targeted === false ? "general readiness" : "job fit"} and how
+              clearly you describe results.
+            </span>
           </>
         )}
       </p>
-      <p className="text-xs leading-5 text-ink-muted">
-        Each rule earns up to 100 points. We multiply by the weights below, add the results and
-        round to get {deterministicScore}/100. The final score is also rounded. It estimates
-        resume quality and cannot predict a hiring decision.
-      </p>
-      <ul className="my-3 divide-y divide-hairline">
+      <div className="flex justify-between gap-2 text-xs font-semibold text-ink-muted">
+        <span>Rule</span>
+        <span>Score × weight</span>
+      </div>
+      <ul className="mt-1 divide-y divide-hairline">
         {checks.map(([key, name, weight, hint]) => (
-          <li key={key} className="py-2">
-            <div className="flex justify-between gap-2 font-semibold">
-              <span>{name}</span>
-              <span className="shrink-0 font-mono">
-                {scores[key]} × {weight}%
-              </span>
-            </div>
-            <p className="text-xs leading-5 text-ink-muted">
-              {hint}{" "}
-              {key === "keywordMatch" && "Without usable job terms this defaults to 55/100."}{" "}
-              {key === "impactScore" &&
-                `Metrics scored ${scores.quantifiedBullets}/100 and verbs scored ${scores.actionVerbs}/100.`}
-            </p>
+          <li key={key}>
+            <details className="group/rule">
+              <summary className="flex min-h-11 items-center gap-2 rounded-md py-2 font-semibold">
+                <ChevronDown
+                  size={15}
+                  aria-hidden
+                  className="shrink-0 text-ink-muted group-open/rule:rotate-180"
+                />
+                <span>{name}</span>
+                <span className="ml-auto shrink-0 font-mono text-xs">
+                  {scores[key]} × {weight}%
+                </span>
+              </summary>
+              <p className="pb-3 pl-6 leading-relaxed text-ink-muted">
+                {hint}{" "}
+                {key === "keywordMatch" && "Without usable job terms this defaults to 55/100."}
+                {key === "impactScore" &&
+                  `Metrics scored ${scores.quantifiedBullets}/100 and verbs scored ${scores.actionVerbs}/100.`}
+              </p>
+            </details>
           </li>
         ))}
       </ul>
+      <div className="flex justify-between gap-2 rounded-xl bg-accent-tint p-3 font-bold text-accent-ink">
+        <span>Weighted score</span>
+        <span>{deterministicScore}/100</span>
+      </div>
+      <p className="my-3 text-xs leading-5 text-ink-muted">
+        We add the weighted scores and round to the nearest point. This estimates resume quality
+        and cannot predict a hiring decision.
+      </p>
       <p className="mb-2 text-xs leading-5 text-ink-muted">
-        The three summary bars are separate indicators. The rules for formatting combine
-        sections (35%), readability (35%), contact details (15%) and length (15%).{" "}
-        {semanticScore !== undefined && "Each summary bar also includes 40% AI review."}
+        Formatting combines sections (35%), readability (35%), contact details (15%) and length
+        (15%). {semanticScore !== undefined && "Each summary metric includes 40% AI review."}
       </p>
       {!!matchedKeywords?.length && (
-        <p className="text-xs leading-5">
+        <p className="wrap-anywhere text-xs leading-5">
           <strong>Matched terms</strong> · {matchedKeywords.join(", ")}
         </p>
       )}

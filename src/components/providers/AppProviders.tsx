@@ -3,7 +3,6 @@
 import { SessionGuard } from "./SessionGuard";
 import { createContext, useContext, type ReactNode } from "react";
 import { ThemeProvider } from "next-themes";
-import { MotionProvider } from "@/components/motion/MotionProvider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -27,12 +26,10 @@ export function AppProviders({ children, clerkMounted }: AppProvidersProps) {
         enableSystem
         disableTransitionOnChange
       >
-        <MotionProvider>
-          <TooltipProvider delayDuration={200}>
-            {clerkMounted ? <SessionGuard>{children}</SessionGuard> : children}
-            <Toaster position="bottom-right" richColors />
-          </TooltipProvider>
-        </MotionProvider>
+        <TooltipProvider delayDuration={200}>
+          {clerkMounted ? <SessionGuard>{children}</SessionGuard> : children}
+          <Toaster position="bottom-right" richColors />
+        </TooltipProvider>
       </ThemeProvider>
     </ClerkStatusContext.Provider>
   );

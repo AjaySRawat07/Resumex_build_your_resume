@@ -43,7 +43,7 @@ export function AuthScreen({ children, expired, signup = false }: Props) {
           </Link>
         </Button>
       </TaskHeader>
-      <main className="relative isolate grid flex-1 items-center lg:grid-cols-[45%_55%]">
+      <main id="main-content" tabIndex={-1} className="relative isolate grid flex-1 items-center lg:grid-cols-[45%_55%]">
         <div className="absolute inset-x-0 top-0 -z-10 h-52 overflow-hidden bg-[#234ced] lg:relative lg:flex lg:h-full lg:flex-col lg:items-center lg:justify-center lg:px-10 lg:py-16">
           <div className="absolute inset-x-0 bottom-0 -z-10 h-full lg:h-2/3">
             <Waves />

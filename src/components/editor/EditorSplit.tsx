@@ -7,22 +7,28 @@ const clamp = (value: number) => Math.max(40, Math.min(60, Math.round(value)));
 
 export function EditorSplit({
   expanded,
+  ready,
   children,
 }: {
   expanded: boolean;
+  ready: boolean;
   children: ReactNode;
 }) {
   const [width, setWidth] = useState(initial);
   return (
     <main
+      id="main-content"
+      aria-busy={!ready}
+      tabIndex={-1}
       className={cn(
         "grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] print:block",
         expanded
-          ? "[&>:not([data-panel=preview])]:hidden"
+          ? "[&>:not(h1):not([data-panel=preview])]:hidden"
           : "lg:grid-cols-[clamp(172px,14.6vw,210px)_minmax(0,var(--form))_minmax(0,var(--preview))]"
       )}
       style={{ "--form": `${width}fr`, "--preview": `${100 - width}fr` } as CSSProperties}
     >
+      <h1 className="sr-only">Resume editor</h1>
       {children}
       <div
         role="separator"
