@@ -11,7 +11,11 @@ import {
 } from "@/server/ai/ats-scorer";
 import { buildScanPrompt } from "@/server/ai/prompts";
 import { enforceAuthenticatedAiQuota } from "@/server/ai/rateLimit";
-import { extractPdf } from "@/server/ai/extract-pdf";
+import {
+  extractPdf,
+  findPdfHeaderOffset,
+  isAllowedPdfMime,
+} from "@/server/ai/extract-pdf";
 import {
   computeMatchingRoles,
   mergeRecommendedRoles,
@@ -43,17 +47,6 @@ const DEFAULT_SECTION_ORDER: ResumeSectionKey[] = [
   "education",
   "skills",
 ];
-
-function isPdfMagicHeader(buffer: Buffer): boolean {
-  if (buffer.byteLength < 5) return false;
-  return (
-    buffer[0] === 0x25 && // %
-    buffer[1] === 0x50 && // P
-    buffer[2] === 0x44 && // D
-    buffer[3] === 0x46 && // F
-    buffer[4] === 0x2d // -
-  );
-}
 
 const rawGeminiOutputSchema = z.object({
   parsedResume: z.object({
@@ -286,6 +279,10 @@ function clampScore(value: number): number {
 const failures = {
   PDF_TOO_LARGE: [413, "Use a PDF up to 5 MB and 50 pages."],
   PDF_CORRUPT: [400, "Invalid PDF. Export a standard PDF with a %PDF- header."],
+  PDF_UNREADABLE: [
+    422,
+    "We couldn't read this PDF's structure or text streams. Re-export it via Print to PDF or paste your resume text instead.",
+  ],
   PDF_ENCRYPTED: [422, "Unlock your PDF or paste your resume text instead."],
   PDF_NO_TEXT: [
     422,
@@ -459,12 +456,14 @@ export async function POST(request: Request) {
       stage = "pdf-validation";
       if (file.size > MAX_PDF_BYTES) return fail("PDF_TOO_LARGE");
       pdfBuffer = Buffer.from(await file.arrayBuffer());
-      if (file.type !== "application/pdf" || !isPdfMagicHeader(pdfBuffer))
+      const headerOffset = findPdfHeaderOffset(pdfBuffer);
+      if (!isAllowedPdfMime(file) || headerOffset < 0)
         return fail("PDF_CORRUPT");
       stage = "pdf-extraction";
-      const result = await extractPdf(pdfBuffer);
-      if (result.code) return fail(result.code);
+      const result = await extractPdf(pdfBuffer, headerOffset);
+      if ("code" in result) return fail(result.code, result.cause);
       text = result.text;
+      if (headerOffset > 0) pdfBuffer = pdfBuffer.subarray(headerOffset);
     }
     if (text.length < 40) return fail("RESUME_TOO_SHORT");
     if (text.length > 50000 || jobDescription.length > 50000)

@@ -29,6 +29,11 @@ export function logFailure(
                 "ZodError",
                 "ApiError",
                 "TypeError",
+                "PasswordException",
+                "InvalidPDFException",
+                "FormatError",
+                "MissingPDFException",
+                "UnknownErrorException",
               ].includes(cause.name)
             ? cause.name
             : undefined,
