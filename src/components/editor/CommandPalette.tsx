@@ -433,7 +433,7 @@ export function CommandPalette({
             <div className="space-y-3">
               {grouped.map((group) => (
                 <div key={group.title}>
-                  <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                  <p className="px-2.5 pb-1 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">
                     {group.title}
                   </p>
                   <div className="space-y-0.5">
@@ -479,7 +479,7 @@ export function CommandPalette({
                               />
                             )}
                             {item.shortcut && (
-                              <kbd className="hidden rounded-md sm:inline border border-hairline bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+                              <kbd className="hidden rounded-md sm:inline border border-hairline bg-canvas px-1.5 py-0.5 font-mono text-xs text-ink-muted">
                                 {item.shortcut}
                               </kbd>
                             )}

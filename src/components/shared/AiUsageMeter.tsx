@@ -89,7 +89,7 @@ export function AiUsageMeter({ refreshKey = 0, className, compact }: AiUsageMete
               style={{ width: `${pctRemaining}%` }}
             />
           </div>
-          <span className="font-mono text-[11px] tabular-nums text-ink-muted">
+          <span className="font-mono text-xs tabular-nums text-ink-muted">
             {usage.used}/{usage.limit}
           </span>
         </div>

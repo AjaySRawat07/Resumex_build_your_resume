@@ -4,7 +4,7 @@
   --surface: #fff;
   --surface-subtle: #edf2fa;
   --ink: #101d37;
-  --ink-muted: #53627a;
+  --ink-muted: #465977;
   --primary: #234ced;
   --primary-foreground: #fff;
   --accent-ink: var(--primary);
@@ -20,7 +20,8 @@
   --elevation-1: 0 2px 5px #10265508, 0 8px 22px #112e6606;
   --elevation-2: 0 2px 6px #10265508, 0 14px 44px #1439980d;
   color: var(--ink);
-  letter-spacing: -0.013em;
+  letter-spacing: normal;
+  word-spacing: 0.025em;
   font-weight: 500;
 }
 
@@ -29,7 +30,7 @@
   --surface: #15213a;
   --surface-subtle: #233252;
   --ink: #f4f7ff;
-  --ink-muted: #b8c6df;
+  --ink-muted: #c3cfe6;
   --primary: #97b3ff;
   --primary-foreground: #101d37;
   --accent-ink-hover: #b9cdff;
@@ -46,12 +47,12 @@
 .studio :is(h1, h2, h3):where(:not(.a4-paper-sheet *)) {
   font-family: var(--font-sans);
   font-weight: 700;
-  letter-spacing: -0.04em;
-  line-height: 1.18;
+  letter-spacing: -0.028em;
+  line-height: 1.22;
   text-wrap: balance;
 }
 .studio h3:where(:not(.a4-paper-sheet *)) {
-  letter-spacing: -0.024em;
+  letter-spacing: -0.014em;
 }
 .studio [data-slot="card"] {
   border-radius: 18px;
@@ -142,6 +143,7 @@ html:has(.site-header) {
 .studio .a4-paper-sheet {
   font-weight: 400;
   letter-spacing: normal;
+  word-spacing: normal;
 }
 
 @media (forced-colors: active) {

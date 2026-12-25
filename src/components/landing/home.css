@@ -9,13 +9,13 @@
   padding-block: clamp(32px, 4.1vw, 60px) clamp(40px, 4.75vw, 68px);
 }
 .home-hero h1 {
-  font-size: clamp(36px, 11.3vw, 66px);
-  line-height: 1.07;
-  letter-spacing: -0.046em;
+  font-size: clamp(35px, 11vw, 66px);
+  line-height: 1.1;
+  letter-spacing: -0.035em;
 }
 .home-hero em {
   font-size: 1.12em;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
   line-height: 1;
 }
 @media (min-width: 900px) {
@@ -24,7 +24,7 @@
     gap: 3%;
   }
   .home-hero h1 {
-    font-size: min(5.48vw, 72px);
+    font-size: min(5.3vw, 70px);
   }
 }
 @media (max-width: 899px) {

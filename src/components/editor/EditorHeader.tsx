@@ -61,7 +61,7 @@ export function EditorHeader({
         <Link
           href={back}
           aria-label={local ? "Resumix templates" : "Resumix · My resumes"}
-          className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md text-2xl font-bold tracking-[-0.055em]"
+          className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md text-2xl font-bold tracking-[-0.04em]"
         >
           <ArrowLeft size={18} className="lg:hidden" />
           <span className="hidden items-center gap-2 lg:flex">

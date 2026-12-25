@@ -76,7 +76,7 @@ function Comparison({
         {[a, b].map((value, i) => (
           <div key={i} className="flex-1">
             <div className="flex items-baseline justify-between gap-1">
-              <span className="text-xs">{i === 0 ? "Before" : "After"}</span>
+              <span className="text-sm font-semibold">{i === 0 ? "Before" : "After"}</span>
               <strong className="font-mono text-xl">{value.score}</strong>
             </div>
             <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-hairline">
@@ -89,14 +89,14 @@ function Comparison({
         ))}
       </div>
       {(["keywordScore", "impactScore", "formattingScore"] as const).map((key, i) => (
-        <div key={key} className="flex items-center justify-between text-xs">
+        <div key={key} className="flex flex-wrap items-center justify-between gap-x-2 text-sm">
           <span>{["Keyword match", "Impact", "Formatting"][i]}</span>
           <span className="flex items-center gap-2 font-mono">
             {a[key]} <ArrowRight size={12} /> {b[key]}
           </span>
         </div>
       ))}
-      <p className="text-xs leading-relaxed text-ink-muted">
+      <p className="text-[13px] leading-5 text-ink-muted">
         Both scores use the same rules{jd.trim() ? " and target job" : ""}.
       </p>
     </div>
@@ -319,15 +319,15 @@ export function ResumeIntelligence({
                     </span>
                     <span className="grid gap-3 text-sm leading-relaxed">
                       <span className="text-ink-muted">
-                        <strong className="block text-xs">Before</strong>
+                        <strong className="block">Before</strong>
                         {edit.before}
                       </span>
                       <span>
-                        <strong className="block text-xs text-signal">After</strong>
+                        <strong className="block text-signal">After</strong>
                         {edit.after}
                       </span>
                     </span>
-                    <span className="block text-xs text-ink-muted">{edit.reason}</span>
+                    <span className="block text-[13px] leading-5 text-ink-muted">{edit.reason}</span>
                   </label>
                 ))}
                 <AiFeedback area="Resume tailoring" />

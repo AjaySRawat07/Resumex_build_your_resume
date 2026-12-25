@@ -153,7 +153,7 @@ export function QuantifyItDialog({
 
           {/* Original Bullet Context */}
           <div className="rounded-md border border-hairline bg-canvas p-3">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">
               Original bullet
             </p>
             <p className="mt-1 text-sm leading-relaxed text-ink">
@@ -221,7 +221,7 @@ export function QuantifyItDialog({
                   className="space-y-1.5 rounded-md border border-hairline bg-surface p-3"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Badge variant="outline" className="text-[10px]">
+                    <Badge variant="outline" className="text-xs">
                       {DIMENSION_LABELS[q.dimension]}
                     </Badge>
                     <button
@@ -233,7 +233,7 @@ export function QuantifyItDialog({
                           [q.id]: "I don't know",
                         }))
                       }
-                      className="cursor-pointer text-[11px] font-medium text-ink-muted underline-offset-2 hover:text-ink hover:underline disabled:opacity-50"
+                      className="cursor-pointer text-xs font-medium text-ink-muted underline-offset-2 hover:text-ink hover:underline disabled:opacity-50"
                     >
                       I don&apos;t know
                     </button>
@@ -310,7 +310,7 @@ export function QuantifyItDialog({
                     <p className="text-xs font-semibold text-signal">
                       Verified bullet
                     </p>
-                    <Badge variant="pass" className="text-[10px]">
+                    <Badge variant="pass" className="text-xs">
                       Zero unverified numbers
                     </Badge>
                   </div>

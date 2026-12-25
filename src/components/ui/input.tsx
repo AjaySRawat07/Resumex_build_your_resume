@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "cn";
+import { FieldLabel, FieldMessage, fieldMessageId } from "./field";
 
 export interface InputProps extends React.ComponentProps<"input"> {
   label?: string;
@@ -21,10 +22,9 @@ function Input({
 }: InputProps) {
   const autoId = React.useId();
   const inputId = id ?? autoId;
-  const hintId = hint ? `${inputId}-hint` : undefined;
-  const errorId = error ? `${inputId}-error` : undefined;
+  const messageId = fieldMessageId(inputId, error, hint);
   const describedBy =
-    [ariaDescribedBy, errorId, hintId].filter(Boolean).join(" ") || undefined;
+    [ariaDescribedBy, messageId].filter(Boolean).join(" ") || undefined;
 
   const inputEl = (
     <input
@@ -48,28 +48,12 @@ function Input({
   return (
     <div className={cn("space-y-1.5", wrapperClassName)}>
       {label && (
-        <label
-          htmlFor={inputId}
-          className="block text-xs font-semibold text-ink"
-        >
+        <FieldLabel htmlFor={inputId} required={props.required}>
           {label}
-          {props.required && (
-            <span className="ml-0.5 text-danger" aria-hidden="true">
-              *
-            </span>
-          )}
-        </label>
+        </FieldLabel>
       )}
       {inputEl}
-      {error ? (
-        <p id={errorId} role="alert" className="text-xs font-medium text-danger">
-          {error}
-        </p>
-      ) : hint ? (
-        <p id={hintId} className="text-xs text-ink-muted">
-          {hint}
-        </p>
-      ) : null}
+      <FieldMessage id={messageId} error={error} hint={hint} />
     </div>
   );
 }

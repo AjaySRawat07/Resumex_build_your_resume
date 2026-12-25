@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "cn";
+import { FieldLabel, FieldMessage, fieldMessageId } from "./field";
 
 export interface TextareaProps extends React.ComponentProps<"textarea"> {
   label?: string;
@@ -38,11 +39,10 @@ function Textarea({
 }: TextareaProps) {
   const autoId = React.useId();
   const textareaId = id ?? autoId;
-  const hintId = hint ? `${textareaId}-hint` : undefined;
-  const errorId = error ? `${textareaId}-error` : undefined;
+  const messageId = fieldMessageId(textareaId, error, hint);
   const countId = showCount ? `${textareaId}-count` : undefined;
   const describedBy =
-    [ariaDescribedBy, errorId, hintId, countId].filter(Boolean).join(" ") ||
+    [ariaDescribedBy, messageId, countId].filter(Boolean).join(" ") ||
     undefined;
 
   const charCount = showCount ? getCharacterCount(value, defaultValue) : 0;
@@ -73,17 +73,9 @@ function Textarea({
       {(label || showCount) && (
         <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
           {label ? (
-            <label
-              htmlFor={textareaId}
-              className="min-w-0 text-xs font-semibold text-ink"
-            >
+            <FieldLabel htmlFor={textareaId} required={props.required}>
               {label}
-              {props.required && (
-                <span className="ml-0.5 text-danger" aria-hidden="true">
-                  *
-                </span>
-              )}
-            </label>
+            </FieldLabel>
           ) : (
             <span />
           )}
@@ -92,7 +84,7 @@ function Textarea({
               id={countId}
               data-testid={`${textareaId}-char-count`}
               className={cn(
-                "ml-auto shrink-0 font-mono text-[11px] whitespace-nowrap tabular-nums",
+                "ml-auto shrink-0 font-mono text-xs whitespace-nowrap tabular-nums",
                 isOverLimit ? "font-semibold text-warn" : "text-ink-muted"
               )}
             >
@@ -103,15 +95,7 @@ function Textarea({
         </div>
       )}
       {textareaEl}
-      {error ? (
-        <p id={errorId} role="alert" className="pt-1 text-[13px] font-semibold text-danger">
-          {error}
-        </p>
-      ) : hint ? (
-        <p id={hintId} className="text-xs text-ink-muted">
-          {hint}
-        </p>
-      ) : null}
+      <FieldMessage id={messageId} error={error} hint={hint} />
     </div>
   );
 }

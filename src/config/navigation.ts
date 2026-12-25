@@ -8,6 +8,9 @@ export function publicNavLinks(signedIn: boolean): NavLinkConfig[] {
   return [
     { href: "/ats-checker", label: "Resume check" },
     { href: signedIn ? "/templates" : "/#templates", label: "Templates" },
+    ...(signedIn
+      ? [{ href: "/profile-review", label: "Profile review" }]
+      : []),
   ];
 }
 
