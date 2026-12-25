@@ -111,7 +111,6 @@ export function AiFeedback({ area }: { area: Topic }) {
               rows={4}
               placeholder="Describe the suggestion and what should change."
               hint={!valid ? "At least 5 characters" : undefined}
-              wrapperClassName="[&>div]:flex-wrap [&>div]:gap-y-1"
               disabled={busy}
               value={message}
               onChange={(event) => setMessage(event.target.value)}

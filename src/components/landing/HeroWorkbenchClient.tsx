@@ -16,7 +16,7 @@ export function HeroActions() {
   const left = guestAllowance?.remaining;
   return (
     <div className="mt-7">
-      <div className="flex flex-col gap-3 min-[450px]:flex-row">
+      <div className="flex flex-col gap-3 min-[450px]:flex-row min-[900px]:max-[960px]:[&>a]:px-4">
         <Button size="lg" asChild className="gap-3 px-6">
           <Link href={left === 0 ? loginPath("/ats-checker") : "/ats-checker"} prefetch={false}>
             {left === 0 ? "Sign in to check" : "Check my resume"}{" "}

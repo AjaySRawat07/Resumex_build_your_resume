@@ -54,7 +54,7 @@ function ResumeSetup() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-[776px] px-4 pt-5 pb-8 max-[360px]:pt-2 sm:px-6 sm:pt-12">
+    <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[776px] px-4 pt-5 pb-8 max-[360px]:pt-2 sm:px-6 sm:pt-12">
       <nav
         aria-label="Resume setup"
         className="flex items-center justify-between gap-1 sm:gap-3"

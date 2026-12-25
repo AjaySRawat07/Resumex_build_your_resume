@@ -1,4 +1,4 @@
-import { RULE_WEIGHT, weightedScore, ruleValues } from "@/lib/scorecard";
+import { MISSING_KEYWORDS_TIP, RULE_WEIGHT, weightedScore, ruleValues } from "@/lib/scorecard";
 import type { ResumeData } from "@/types/resume";
 
 export interface DeterministicAtsBreakdown {
@@ -326,8 +326,7 @@ export function computeDeterministicAtsScore(
     fixes.push({
       section: "Skills & Experience",
       issue: `Missing ${missingKeywords.length} job-description terms (${missingKeywords.slice(0, 4).join(", ")})`,
-      suggestion:
-        "Add only the missing tools or practices you genuinely have hands-on experience with into your skills and relevant bullets.",
+      suggestion: MISSING_KEYWORDS_TIP,
     });
   }
 
@@ -339,7 +338,7 @@ export function computeDeterministicAtsScore(
       section: "Summary",
       issue: "Summary is missing or too short",
       suggestion:
-        "Add a 2–3 sentence summary grounded in your target role, stack, and measurable outcomes.",
+        "Summarise your role, skills and one result in 2–3 sentences.",
     });
   }
   if (resumeData.experience.length > 0 || (plain && /^(?:(?:work |professional )?experience|employment)\b/im.test(resumeText))) sectionScore += 30;

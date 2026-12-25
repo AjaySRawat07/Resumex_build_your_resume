@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -83,8 +83,23 @@ export function CheckForm({
 }: FormProps) {
   const { mode, file, text, job } = draft;
   const [expanded, setExpanded] = useState(Boolean(job));
+  const resumeField = useRef<HTMLTextAreaElement>(null);
+  const jobField = useRef<HTMLTextAreaElement>(null);
+  const resumeError = error?.code === "RESUME_TOO_SHORT" && mode === "text";
+  const jobError = error?.code === "JD_TOO_SHORT";
+  useEffect(() => {
+    if (resumeError) resumeField.current?.focus();
+    if (jobError) jobField.current?.focus();
+  }, [error, resumeError, jobError]);
+
   const Toggle = expanded ? Minus : Plus;
   function submit() {
+    if (mode === "text" && text.trim().length < 40) {
+      return onError({
+        code: "RESUME_TOO_SHORT",
+        message: "Paste at least 40 characters of resume text.",
+      });
+    }
     if (job.trim() && job.trim().length < 20) {
       setExpanded(true);
       return onError({
@@ -121,6 +136,8 @@ export function CheckForm({
         ) : (
           <Textarea
             {...field}
+            ref={resumeField}
+            error={resumeError ? error.message : undefined}
             wrapperClassName="mt-4"
             label="Paste resume text"
             placeholder="Paste your resume here"
@@ -137,21 +154,25 @@ export function CheckForm({
         >
           <BriefcaseBusiness size={18} className="max-[365px]:hidden" aria-hidden />
           <strong>{job.trim() ? "Job description" : "Add job description"}</strong>
-          <span className="text-xs text-ink-muted sm:text-[13px]">
-            {job.trim() ? "Added" : "Optional"}
-          </span>
+          {(!job.trim() || !expanded) && (
+            <span className="text-xs text-ink-muted sm:text-[13px]">
+              {job.trim() ? "Added" : "Optional"}
+            </span>
+          )}
           <Toggle size={20} className="ml-auto" aria-hidden />
         </button>
         <div hidden={!expanded} id="job-field" className="pb-5">
           <Textarea
             {...field}
+            ref={jobField}
+            error={jobError ? error.message : undefined}
             aria-label="Paste target job description"
             placeholder="Paste the job requirements"
             value={job}
             onChange={(e) => update({ job: e.target.value })}
           />
         </div>
-        {error && (
+        {error && !resumeError && !(jobError && expanded) && (
           <div className="mb-4">
             <ScanAlert error={error} onPaste={() => update({ mode: "text" })} />
           </div>

@@ -29,6 +29,10 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--normal-bg": "var(--surface)",
           "--normal-text": "var(--ink)",
           "--normal-border": "var(--hairline)",
+          "--success-text": "var(--signal)",
+          "--info-text": "var(--accent-ink)",
+          "--warning-text": "var(--warn)",
+          "--error-text": "var(--danger)",
           "--border-radius": "var(--radius-lg)",
         } as React.CSSProperties
       }

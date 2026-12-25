@@ -52,6 +52,7 @@ test("keyboard selection stays visible when the command list wraps in landscape"
   await page.setViewportSize({ width: 640, height: 360 });
   await page.goto("/resume/phase8");
   await expect(page.getByRole("button", { name: "Version history" })).toBeVisible();
+  await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "false");
   await page.keyboard.press("Control+k");
   const dialog = page.getByRole("dialog");
   const search = dialog.getByRole("combobox");

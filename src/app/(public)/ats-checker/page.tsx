@@ -44,11 +44,7 @@ export default function AtsCheckerPage() {
 
   async function run(role?: RecommendedRole) {
     const source = draft.mode === "pdf" ? draft.file : draft.text;
-    if (!source || (typeof source === "string" && source.trim().length < 40))
-      return setError({
-        code: "RESUME_TOO_SHORT",
-        message: "Paste at least 40 characters of resume text.",
-      });
+    if (!source) return;
     trigger.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const success = await scan(source, draft.job, role);
@@ -77,7 +73,7 @@ export default function AtsCheckerPage() {
   );
   const filename = draft.mode === "text" ? "Pasted resume" : draft.file?.name;
   return (
-    <main ref={main} tabIndex={-1} className="checker focus:outline-none">
+    <main id="main-content" ref={main} tabIndex={-1} className="checker focus:outline-none">
       {busy && <ScanProgress preliminary={preliminary} onCancel={cancel} />}
       {!result ? (
         <CheckForm

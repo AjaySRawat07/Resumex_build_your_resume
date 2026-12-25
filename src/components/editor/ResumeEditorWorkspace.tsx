@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { FileText } from "lucide-react";
@@ -30,6 +30,7 @@ import {
 } from "@/lib/editor-history";
 import { analyzeLiveKeywords, type FixBulletTarget } from "@/lib/keyword-highlight";
 import { useGuestResumeStore } from "@/store/useGuestResumeStore";
+import { useClientReady } from "@/lib/use-client-ready";
 import {
   DEFAULT_RESUME_DESIGN,
   normalizeResumeDesign,
@@ -109,7 +110,7 @@ const taskClass =
 
 const ResumeIntelligence = dynamic(
   () => import("./ResumeIntelligence").then((m) => m.ResumeIntelligence),
-  { ssr: false, loading: () => <PanelLoadingFallback /> }
+  { loading: PanelLoadingFallback }
 );
 
 export function ResumeEditorWorkspace({
@@ -128,6 +129,7 @@ export function ResumeEditorWorkspace({
 }: ResumeEditorInitialProps) {
   const router = useRouter();
   const guestStoreHydrated = useGuestResumeStore((s) => s.isHydrated);
+  const clientReady = useClientReady();
 
   const [isHydrated, setIsHydrated] = useState(mode === "cloud");
   const [history, setHistory] = useState<HistoryState<ResumeSnapshot>>(() =>
@@ -241,9 +243,10 @@ export function ResumeEditorWorkspace({
   const applicable = review.data === data && review.jobDescription === jobDescription;
   const atsFeedback = applicable ? review.feedback : null;
   const atsScore = applicable ? review.score : null;
-  const [editTab, setEditTab] = useState<Exclude<EditorTabMode, "jd-match">>("profile");
+  // Defer the forms until the first edit, then preserve unfinished inputs across panels.
+  const [editTab, setEditTab] = useState<Exclude<EditorTabMode, "jd-match">>();
   const [matching, setMatching] = useState(true);
-  const activeTab = matching ? "jd-match" : editTab;
+  const activeTab = matching ? "jd-match" : editTab ?? "profile";
   const [saveError, setSaveError] = useState("");
   const [mobilePanel, setMobilePanel] = useState<"editor" | "ai-match" | "preview">("ai-match");
   const [expanded, setExpanded] = useState(false);
@@ -435,7 +438,7 @@ export function ResumeEditorWorkspace({
   );
 
   // Global keyboard shortcuts: Ctrl/Cmd+K (Command Palette), Ctrl/Cmd+Z (Undo), Ctrl/Cmd+Shift+Z / Ctrl+Y (Redo)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
         e.key === "Escape" &&
@@ -523,9 +526,7 @@ export function ResumeEditorWorkspace({
       setSaveStatus("local");
     } catch {
       setSaveStatus("error");
-      toast.error("Local save failed", {
-        description: "Browser storage may be full or restricted. Click Retry to save locally.",
-      });
+      setSaveError("Couldn’t save locally. Check your browser storage and retry.");
     }
   }, [mode, templateId, accentColor, designConfig, jobDescription, data]);
 
@@ -589,24 +590,10 @@ export function ResumeEditorWorkspace({
       } else {
         setSaveError(res.error || "Save failed. Please retry.");
         setSaveStatus("error");
-        toast.error("Auto-save failed", {
-          description: res.error || "Click Retry to save your latest changes.",
-          action: {
-            label: "Retry",
-            onClick: () => void persistCloudDraftRef.current(),
-          },
-        });
       }
     } catch {
       setSaveError("Connection lost. Retry when you’re back online.");
       setSaveStatus("error");
-      toast.error("Auto-save failed", {
-        description: "Network issue while saving. Click Retry to sync.",
-        action: {
-          label: "Retry",
-          onClick: () => void persistCloudDraftRef.current(),
-        },
-      });
     } finally {
       savingRef.current = false;
       // Changes made during a slow request must follow its new revision.
@@ -757,8 +744,8 @@ export function ResumeEditorWorkspace({
   return (
     <div
       className={cn(
-        "studio flex h-dvh min-h-0 flex-col bg-surface print:h-auto",
-        expanded && "max-lg:[&>header]:hidden"
+        "studio editor-workspace flex h-dvh min-h-0 flex-col bg-surface print:h-auto",
+        expanded && saveStatus !== "error" && "max-lg:[&>header]:hidden"
       )}
     >
       <EditorHeader
@@ -773,14 +760,17 @@ export function ResumeEditorWorkspace({
         copilot={openCopilot}
         commands={() => setCommandPaletteOpen(true)}
       />
-      <div className={cn("px-3 pt-2 sm:px-5 lg:hidden print:hidden", expanded && "hidden")}>
+      <nav
+        aria-label="Editor views"
+        className={cn("px-3 pt-2 sm:px-5 lg:hidden print:hidden", expanded && "hidden")}
+      >
         <SegmentPicker
           label="Editor panels"
           value={mobilePanel}
           onChange={(id) =>
             id === "preview"
               ? setMobilePanel(id)
-              : navigate(id === "editor" ? editTab : "jd-match")
+              : navigate(id === "editor" ? editTab ?? "profile" : "jd-match")
           }
           options={[
             { value: "editor", label: "Edit" },
@@ -788,8 +778,8 @@ export function ResumeEditorWorkspace({
             { value: "preview", label: "Preview" },
           ]}
         />
-      </div>
-      <EditorSplit expanded={expanded}>
+      </nav>
+      <EditorSplit expanded={expanded} ready={clientReady && isHydrated}>
         <AppSidebar active={activeTab} onSelect={navigate} />
         <section
           aria-label="Edit resume"
@@ -800,7 +790,7 @@ export function ResumeEditorWorkspace({
             activeTab === "jd-match" ? "hidden" : mobilePanel === "preview" && "hidden lg:block"
           )}
         >
-          <SectionPicker active={editTab} onSelect={navigate} />
+          {editTab && <SectionPicker active={editTab} onSelect={navigate} />}
           {editTab === "design" ? (
             <DesignControlsPanel
               designConfig={designConfig}
@@ -828,7 +818,7 @@ export function ResumeEditorWorkspace({
                 )
               }
             />
-          ) : (
+          ) : editTab && (
             <SectionForms
               mode={mode}
               activeSection={editTab}

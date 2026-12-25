@@ -58,7 +58,7 @@ export function PreviewTools({
       className="@container h-full min-h-0 gap-0 print:block print:h-auto"
     >
       <div
-        data-view={view}
+        data-compact={!expanded && view === "human" ? "" : undefined}
         className="preview-actions shrink-0 border-b border-hairline bg-surface print:hidden"
       >
         <div className="@container mx-auto flex max-w-[840px] items-center gap-2 px-2 @[440px]:gap-4 @[440px]:px-5">
@@ -67,7 +67,7 @@ export function PreviewTools({
               <TabsTrigger
                 key={id}
                 value={id}
-                className="min-h-12 flex-1 gap-2 border-b-[3px] px-1 text-sm font-bold hover:text-ink focus-visible:-outline-offset-4! focus-visible:ring-0 data-[state=active]:border-accent-ink data-[state=active]:font-bold data-[state=active]:text-accent-ink @[480px]:min-h-14"
+                className="min-h-12 flex-1 gap-2 border-b-[3px] px-1 text-sm font-bold whitespace-nowrap hover:text-ink focus-visible:-outline-offset-4! focus-visible:ring-0 data-[state=active]:border-accent-ink data-[state=active]:font-bold data-[state=active]:text-accent-ink @[480px]:min-h-14"
               >
                 <Icon className="hidden size-[18px] @[410px]:inline" aria-hidden />
                 {label}
@@ -143,13 +143,14 @@ function TemplatePicker({
           variant="outline"
           className="min-w-0 flex-1 justify-start px-3"
           aria-label={activeTemplate.name}
+          title={activeTemplate.name}
         >
           <span
             aria-hidden
             className="size-3.5 shrink-0 rounded-full ring-1 ring-ink/15"
             style={{ backgroundColor: accentColor }}
           />
-          <span className="truncate">{activeTemplate.name}</span>
+          <span className="truncate @max-[268px]:hidden">{activeTemplate.name}</span>
           <ChevronDown className="ml-auto h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
         </Button>
       </PopoverTrigger>

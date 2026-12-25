@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useClerkMounted } from "@/components/providers/AppProviders";
-import { ResumixLogoMark } from "@/components/layout/Brand";
+import { ResumixLogoMark, SkipLink } from "@/components/layout/Brand";
 import { Button } from "@/components/ui/button";
 import { ActionMenu, MenuAction } from "@/components/ui/action-menu";
 import { DownloadPdfButton } from "@/components/pdf/DownloadPdfButton";
@@ -56,6 +56,7 @@ export function EditorHeader({
   const { data, templateId, accentColor, designConfig } = draft;
   return (
     <header className="border-b border-hairline bg-surface print:hidden">
+      <SkipLink />
       <div className="flex h-16 items-center gap-1 px-2 sm:gap-3 sm:px-5 lg:h-[70px] lg:pl-10">
         <Link
           href={back}

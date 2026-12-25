@@ -2,28 +2,21 @@
 
 import { useMemo, useEffect, useRef, useState } from "react";
 import {
-  Check,
   History,
   ScanLine,
   ChartNoAxesCombined,
   PencilLine,
   ChevronDown,
   Plus,
-  RefreshCw,
-  RotateCcw,
   Sparkles,
-  Square,
-  Target,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { analyzeAtsMatchAction, type AtsAnalysisResult } from "@/actions/ai";
-import { streamAiText } from "@/lib/ai-stream-client";
 import type { FixBulletTarget } from "@/lib/keyword-highlight";
 import type { ResumeData } from "@/types/resume";
 import { GuestActionGate } from "@/components/editor/GuestActionGate";
-import { QuantifyItDialog } from "@/components/editor/QuantifyItDialog";
+import { RewriteActions } from "./RewriteActions";
 import { AiUsageMeter } from "@/components/shared/AiUsageMeter";
 import { ScanProgress, ScoreBreakdown } from "@/components/shared/ScanProgress";
 import { AiFeedback } from "@/components/shared/AiFeedback";
@@ -31,7 +24,6 @@ import { ScoreDial } from "@/components/shared/ScoreDial";
 import { Disclosure } from "@/components/ui/disclosure";
 import { rulesReport } from "@/lib/tailoring";
 import type { ReviewActions } from "./ResumeIntelligence";
-import { WordDiffView } from "@/components/shared/WordDiffView";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -69,27 +61,7 @@ export function JobDescriptionMatchPanel({
   const [analyzing, setAnalyzing] = useState(false);
   const [usageRefreshKey, setUsageRefreshKey] = useState(0);
 
-  // Streaming bullet rewrite + Accept/Reject/Undo state
-  const abortRef = useRef<AbortController | null>(null);
   const enhancerCardRef = useRef<HTMLDetailsElement | null>(null);
-  const [streaming, setStreaming] = useState(false);
-  const [streamError, setStreamError] = useState<string | null>(null);
-  const [streamedRewrite, setStreamedRewrite] = useState("");
-  const [streamedForTargetKey, setStreamedForTargetKey] = useState<string>("");
-  const [selectedTone, setSelectedTone] = useState<"impact" | "concise" | "leadership">(
-    "impact"
-  );
-  const [undoState, setUndoState] = useState<{
-    target: FixBulletTarget | null;
-    text: string;
-  } | null>(null);
-  const [quantifyOpen, setQuantifyOpen] = useState(false);
-
-  useEffect(() => {
-    return () => {
-      abortRef.current?.abort();
-    };
-  }, []);
 
   useEffect(() => {
     if (fixRequestNonce > 0 && enhancerCardRef.current) {
@@ -103,30 +75,12 @@ export function JobDescriptionMatchPanel({
 
   const rules = useMemo(() => rulesReport(data, jobDescription), [data, jobDescription]);
   const missingKeywords = atsFeedback?.missingKeywords ?? rules.missingKeywords;
-  const firstExp = data.experience[0];
-
-  const resolvedTargetBullet = (() => {
-    if (!selectedBulletTarget) {
-      return firstExp?.bullets?.[0]?.trim() || "";
-    }
-    if (selectedBulletTarget.section === "experience") {
-      const exp = data.experience.find((e) => e.id === selectedBulletTarget.itemId);
-      return (
-        exp?.bullets?.[selectedBulletTarget.bulletIndex]?.trim() ?? selectedBulletTarget.text
-      );
-    }
-    const proj = data.projects.find((p) => p.id === selectedBulletTarget.itemId);
-    return (
-      proj?.bullets?.[selectedBulletTarget.bulletIndex]?.trim() ?? selectedBulletTarget.text
-    );
-  })();
-
-  const activeTargetKey = selectedBulletTarget
-    ? `${selectedBulletTarget.section}:${selectedBulletTarget.itemId}:${selectedBulletTarget.bulletIndex}`
-    : "default:first-experience";
-  const beforeBullet = resolvedTargetBullet;
-  const visibleStreamedRewrite =
-    streamedForTargetKey === activeTargetKey ? streamedRewrite : "";
+  const target = selectedBulletTarget;
+  const entry = target
+    ? data[target.section].find((item) => item.id === target.itemId)
+    : data.experience[0];
+  const index = target?.bulletIndex ?? 0;
+  const beforeBullet = entry?.bullets[index]?.trim() ?? "";
 
   const handleRunAtsMatch = async () => {
     const jd = jobDescription.trim();
@@ -157,81 +111,6 @@ export function JobDescriptionMatchPanel({
     );
   };
 
-  const handleStreamBullet = async (toneOverride?: "impact" | "concise" | "leadership") => {
-    if (!beforeBullet) {
-      toast.error("Add an experience bullet first before rewriting.");
-      return;
-    }
-
-    const toneToUse = toneOverride ?? selectedTone;
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    setStreaming(true);
-    setStreamError(null);
-    setStreamedRewrite("");
-    setStreamedForTargetKey(activeTargetKey);
-
-    const result = await streamAiText(
-      {
-        feature: "bullet",
-        bullet: beforeBullet,
-        role:
-          selectedBulletTarget?.roleOrProject || data.personalInfo.role || "Software Engineer",
-        tone: toneToUse,
-        jobDescription: jobDescription || undefined,
-      },
-      {
-        signal: controller.signal,
-        onChunk: (accumulated) => {
-          setStreamedRewrite(accumulated.replace(/^[-•*]\s*/, ""));
-        },
-      }
-    );
-
-    setStreaming(false);
-    setUsageRefreshKey((k) => k + 1);
-
-    if (!result.ok) {
-      setStreamError(result.error);
-      toast.error("Bullet rewrite failed", { description: result.error });
-      return;
-    }
-
-    if (result.aborted) {
-      toast.info("Stopped streaming rewrite");
-    }
-  };
-
-  const handleStopStream = () => {
-    abortRef.current?.abort();
-  };
-
-  const handleAcceptRewrite = () => {
-    const clean = visibleStreamedRewrite.trim();
-    if (!clean) return;
-    setUndoState({ target: selectedBulletTarget, text: beforeBullet });
-    onApplyBulletRewrite(selectedBulletTarget, clean);
-    setStreamedRewrite("");
-    toast.success("Rewrite applied", {
-      description: "Use Undo anytime to restore the original bullet.",
-    });
-  };
-
-  const handleRejectRewrite = () => {
-    abortRef.current?.abort();
-    setStreamedRewrite("");
-    setStreamError(null);
-  };
-
-  const handleUndoRewrite = () => {
-    if (!undoState) return;
-    onApplyBulletRewrite(undoState.target, undoState.text);
-    setUndoState(null);
-    toast.info("Restored previous bullet");
-  };
-
   const check = (
     <Button
       variant={review ? "outline" : "default"}
@@ -245,7 +124,7 @@ export function JobDescriptionMatchPanel({
   return (
     <div className="mx-auto max-w-[640px]">
       <div className="mb-4 flex items-center justify-between gap-2">
-        <h1 className="text-2xl lg:text-[28px]">Job match</h1>
+        <h2 className="text-2xl lg:text-[28px]">Job match</h2>
         {review && (
           <Button variant="link" size="sm" className="px-0 sm:text-sm" onClick={review.history}>
             <History />
@@ -256,8 +135,8 @@ export function JobDescriptionMatchPanel({
       <div className="flex items-center gap-4 rounded-2xl bg-(--navy) p-4 text-white sm:gap-5 sm:p-6">
         <ScoreDial score={rules.score} compact />
         <div>
-          <h2 className="text-lg sm:text-xl">Resume score</h2>
-          <p className="mt-1 text-[13px] text-blue-100">Rules only · Out of 100</p>
+          <h3 className="text-lg sm:text-xl">Resume score</h3>
+          <p className="mt-1 text-[13px] text-blue-100">Rules-based · Out of 100</p>
           {review?.before !== undefined && review.before !== rules.score && (
             <p className="mt-1 text-sm font-bold text-(--highlight)">
               {rules.score > review.before ? "+" : ""}
@@ -306,7 +185,7 @@ export function JobDescriptionMatchPanel({
           <strong className="text-lg text-accent-ink">{atsFeedback.score}/100</strong>
         </div>
       )}
-      <div className="divide-y divide-hairline border-t border-hairline [&_summary]:px-0 [&_details>div]:px-0">
+      <div className="divide-y divide-hairline border-t border-hairline [&>details>summary]:px-0 [&>details>div]:px-0">
         <Disclosure title="Keywords" icon={ScanLine}>
           <div className="space-y-3">
             {!!rules.matchedKeywords.length && (
@@ -341,7 +220,7 @@ export function JobDescriptionMatchPanel({
           </div>
         </Disclosure>
         <Disclosure title="Score breakdown" icon={ChartNoAxesCombined}>
-          <div className="flex flex-wrap justify-between gap-2 text-xs font-bold">
+          <div className="mb-3 flex flex-wrap justify-between gap-2 text-xs font-bold">
             <span>Keywords {rules.keywordScore}%</span>
             <span>Impact {rules.impactScore}%</span>
             <span>Formatting {rules.formattingScore}%</span>
@@ -354,190 +233,37 @@ export function JobDescriptionMatchPanel({
             Rewrite a bullet
             <ChevronDown size={17} className="ml-auto group-open/bullet:rotate-180" />
           </summary>
-          <Card
-            elevation="1"
-            className={cn(selectedBulletTarget && "ring-2 ring-accent-ink/40")}
-          >
-            <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {undoState && (
-                  <Button variant="ghost" size="xs" onClick={handleUndoRewrite}>
-                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                    Undo
-                  </Button>
-                )}
-
-                {mode === "cloud" ? (
-                  streaming ? (
-                    <Button variant="destructive" size="xs" onClick={handleStopStream}>
-                      <Square className="h-3 w-3" aria-hidden="true" />
-                      Stop
-                    </Button>
-                  ) : (
-                    <>
-                      <Button
-                        variant="outline"
-                        size="xs"
-                        disabled={!beforeBullet}
-                        onClick={() => setQuantifyOpen(true)}
-                      >
-                        <Target className="h-3 w-3 text-accent-ink" aria-hidden="true" />
-                        Quantify-It
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="xs"
-                        disabled={!beforeBullet}
-                        onClick={() => void handleStreamBullet()}
-                        className="border-accent-ink/30 bg-accent-tint text-accent-ink hover:bg-accent-tint/80"
-                      >
-                        <Sparkles className="h-3 w-3" aria-hidden="true" />
-                        Stream rewrite
-                      </Button>
-                    </>
-                  )
-                ) : (
-                  <>
-                    <GuestActionGate>
-                      <Button variant="outline" size="xs">
-                        <Target className="h-3 w-3 text-accent-ink" aria-hidden="true" />
-                        Quantify-It
-                      </Button>
-                    </GuestActionGate>
-                    <GuestActionGate>
-                      <Button
-                        variant="outline"
-                        size="xs"
-                        className="border-accent-ink/30 bg-accent-tint text-accent-ink"
-                      >
-                        <Sparkles className="h-3 w-3" aria-hidden="true" />
-                        Sync to rewrite
-                      </Button>
-                    </GuestActionGate>
-                  </>
-                )}
-              </div>
-            </CardHeader>
-
-            <CardContent className="space-y-4 pt-4">
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-xs font-semibold text-ink">
-                    {selectedBulletTarget
-                      ? `Selected bullet (${selectedBulletTarget.roleOrProject} · #${selectedBulletTarget.bulletIndex + 1})`
-                      : "Current bullet"}
-                  </h3>
-                  {selectedBulletTarget && onClearSelectedBullet && (
-                    <button
-                      type="button"
-                      onClick={onClearSelectedBullet}
-                      className="min-h-11 cursor-pointer text-sm font-medium text-ink-muted hover:text-ink"
-                    >
-                      Reset target
-                    </button>
-                  )}
-                </div>
-                <p className="text-xs leading-relaxed text-ink-muted">
-                  {beforeBullet
-                    ? `• ${beforeBullet}`
-                    : "Add an experience bullet in the Experience tab to rewrite it with AI."}
-                </p>
-              </div>
-
-              <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-xs font-semibold text-ink">
-                    Writing tone
-                  </h3>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {(["impact", "concise", "leadership"] as const).map((tone) => (
-                      <button
-                        key={tone}
-                        type="button"
-                        disabled={streaming}
-                        aria-pressed={selectedTone === tone}
-                        onClick={() => {
-                          setSelectedTone(tone);
-                          if (mode === "cloud" && visibleStreamedRewrite) {
-                            void handleStreamBullet(tone);
-                          }
-                        }}
-                        className={cn(
-                          "min-h-11 cursor-pointer rounded-xl border px-2.5 py-1 text-xs font-medium capitalize transition-colors disabled:opacity-50",
-                          selectedTone === tone
-                            ? "border-accent-ink bg-accent-ink text-white dark:text-canvas"
-                            : "border-hairline bg-canvas text-ink-muted hover:text-ink"
-                        )}
-                      >
-                        {tone}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {streamError && (
-                  <div
-                    role="alert"
-                    className="flex items-center justify-between gap-2 rounded-md border border-danger/25 bg-danger-tint px-3 py-2 text-xs text-danger"
-                  >
-                    <span>{streamError}</span>
-                    <Button
-                      variant="outline"
-                      size="xs"
-                      onClick={() => void handleStreamBullet()}
-                    >
-                      <RefreshCw className="h-3 w-3" aria-hidden="true" />
-                      Retry
-                    </Button>
-                  </div>
-                )}
-
-                {visibleStreamedRewrite ? (
-                  <div className="space-y-2.5">
-                    <WordDiffView before={beforeBullet} after={visibleStreamedRewrite} />
-                    {streaming && (
-                      <p className="font-mono text-[11px] text-accent-ink">
-                        Writing your suggestion…
-                      </p>
-                    )}
-                  </div>
-                ) : (
-                  <div className="rounded-md border border-dashed border-hairline bg-canvas p-3.5 text-xs leading-relaxed text-ink-muted">
-                    No rewrite generated yet. Click{" "}
-                    <span className="font-semibold text-ink">
-                      {mode === "cloud" ? "Stream rewrite" : "Sync to rewrite"}
-                    </span>{" "}
-                    to stream a grounded XYZ rewrite (uses <code>[add metric]</code> instead of
-                    inventing numbers).
-                  </div>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                {visibleStreamedRewrite && !streaming && (
-                  <>
-                    <Button variant="ghost" size="sm" onClick={() => void handleStreamBullet()}>
-                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                      Retry
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={handleRejectRewrite}>
-                      <X className="h-3.5 w-3.5" aria-hidden="true" />
-                      Reject
-                    </Button>
-                  </>
-                )}
-                <Button
-                  variant="default"
-                  size="sm"
-                  onClick={handleAcceptRewrite}
-                  disabled={!visibleStreamedRewrite.trim() || streaming}
-                >
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  Apply
+          <div className="space-y-3 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm wrap-anywhere">
+                {target
+                  ? `Selected bullet (${target.roleOrProject} · #${index + 1})`
+                  : "Current bullet"}
+              </h3>
+              {target && onClearSelectedBullet && (
+                <Button variant="link" size="sm" onClick={onClearSelectedBullet}>
+                  Reset target
                 </Button>
-              </div>
-            </CardContent>
-          </Card>
+              )}
+            </div>
+            <p className="rounded-xl bg-canvas p-4 text-sm leading-relaxed wrap-anywhere">
+              {beforeBullet || "Add a bullet in Experience to get a rewrite."}
+            </p>
+            {beforeBullet && (
+              <RewriteActions
+                key={`${target?.section ?? "experience"}:${entry?.id}:${index}`}
+                mode={mode}
+                request={{
+                  feature: "bullet",
+                  bullet: beforeBullet,
+                  role: target?.roleOrProject || data.personalInfo.role || "Software Engineer",
+                  jobDescription: jobDescription || undefined,
+                }}
+                onApply={(text) => onApplyBulletRewrite(target, text)}
+                onUsage={() => setUsageRefreshKey((key) => key + 1)}
+              />
+            )}
+          </div>
         </details>
       </div>
       {mode === "cloud" && (
@@ -549,7 +275,7 @@ export function JobDescriptionMatchPanel({
       {atsFeedback?.fixes && atsFeedback.fixes.length > 0 && (
         <Card elevation="1">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Actionable ATS suggestions</CardTitle>
+            <CardTitle className="text-sm">Suggestions</CardTitle>
           </CardHeader>
           <CardContent>
             <ul className="space-y-2.5">
@@ -568,21 +294,6 @@ export function JobDescriptionMatchPanel({
           </CardContent>
         </Card>
       )}
-
-      <QuantifyItDialog
-        open={quantifyOpen}
-        onOpenChange={setQuantifyOpen}
-        originalBullet={beforeBullet}
-        role={
-          selectedBulletTarget?.roleOrProject || data.personalInfo.role || "Software Engineer"
-        }
-        jobDescription={jobDescription}
-        onApplyBullet={(newBullet) => {
-          setUndoState({ target: selectedBulletTarget, text: beforeBullet });
-          onApplyBulletRewrite(selectedBulletTarget, newBullet);
-          setUsageRefreshKey((k) => k + 1);
-        }}
-      />
     </div>
   );
 }

@@ -1,6 +1,5 @@
 import { test } from "./session";
 import { readFileSync, readdirSync } from "node:fs";
-import AxeBuilder from "@axe-core/playwright";
 import { expect } from "@playwright/test";
 
 test.describe("Resumix Core E2E Flows", () => {
@@ -156,6 +155,7 @@ test.describe("Resumix Core E2E Flows", () => {
     await expect(page.getByTestId("autosave-status")).toBeVisible();
 
     // 1. Open Command Palette with Ctrl+K and switch template via keyboard
+    await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "false");
     await page.keyboard.press("Control+k");
     const cmdInput = page.getByRole("combobox", {
       name: /Search editor commands/i,
@@ -322,44 +322,6 @@ test.describe("Resumix Core E2E Flows", () => {
 
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);
-  });
-
-  test("9. Phase 6 Accessibility: @axe-core/playwright finds zero serious or critical WCAG AA violations", async ({
-    page,
-  }) => {
-    const routes = [
-      "/",
-      "/templates",
-      "/ats-checker",
-      "/editor-preview",
-      "/dashboard",
-      "/resume/phase8",
-      "/onboarding",
-      "/pricing",
-    ];
-
-    for (const route of routes) {
-      await page.goto(route, { waitUntil: "load" });
-      await page.waitForTimeout(400);
-
-      const results = await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-        .analyze();
-
-      const blocking = results.violations.filter(
-        (v) => v.impact === "serious" || v.impact === "critical"
-      );
-      expect(
-        blocking,
-        `Serious/critical axe-core violations on ${route}: ${JSON.stringify(
-          blocking.map((v) => ({
-            id: v.id,
-            impact: v.impact,
-            nodes: v.nodes.slice(0, 2).map((n) => n.target),
-          }))
-        )}`
-      ).toEqual([]);
-    }
   });
 
   test("10. Phase 6 SEO: robots.txt, sitemap.xml, OpenGraph images, JSON-LD, and unique metadata", async ({

@@ -98,7 +98,7 @@ export function DashboardHubClient({
   return (
     <div className="studio min-h-screen bg-canvas">
       <Navbar controls={clerkMounted && <AccountSettings />} />
-      <main className="mx-auto w-[91%] max-w-[1110px] py-6 sm:py-11">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-[91%] max-w-[1110px] py-6 sm:py-11">
         <header className="mb-5 flex flex-wrap items-center justify-between gap-2 sm:mb-6">
           <h1 className="text-[26px] sm:text-[36px]">My resumes</h1>
           {master && (

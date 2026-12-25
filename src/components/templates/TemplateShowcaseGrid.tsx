@@ -3,9 +3,10 @@
 import { useRef } from "react";
 import { cn } from "cn";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, BadgeCheck, Expand } from "lucide-react";
+import { BadgeCheck, Expand } from "lucide-react";
 import { usePublicSession } from "@/components/layout/PublicSession";
 import { Button } from "@/components/ui/button";
+import { updateGallery } from "./gallery-url";
 import { getOnboardingRecommendation, useGuestResumeStore } from "@/store/useGuestResumeStore";
 import { PERSONA_SEEDS } from "@/types/resume";
 import { ATS_XRAY_MEASURED_PASS_IDS } from "./ats-xray-results";
@@ -28,17 +29,7 @@ const featured = [
 ].map(getTemplateFromRegistry);
 const backdrops = ["bg-[#d6e4ff]", "bg-[#f9e6ca]", "bg-[#e6e2fc]", "bg-[#c4e7df]"];
 
-// Keep shared links and back/forward navigation in sync without a server round trip.
-function updateGallery(changes: Record<string, string | null>) {
-  const url = new URL(window.location.href);
-  for (const [key, value] of Object.entries(changes)) {
-    if (value) url.searchParams.set(key, value);
-    else url.searchParams.delete(key);
-  }
-  window.history.replaceState(null, "", url);
-}
-
-export function TemplateShowcaseGrid({ home = false }: { home?: boolean }) {
+export function TemplateShowcaseGrid({ home }: { home?: "featured" | "all" }) {
   const router = useRouter();
   const params = useSearchParams();
   const trigger = useRef<HTMLButtonElement | null>(null);
@@ -47,7 +38,7 @@ export function TemplateShowcaseGrid({ home = false }: { home?: boolean }) {
   } = usePublicSession();
   const draft = useGuestResumeStore();
   const data = home ? PERSONA_SEEDS["fullstack-engineer"] : draft.resumeData;
-  const expanded = !home || params.has("category") || params.get("gallery") === "all";
+  const expanded = home !== "featured";
   const category =
     TEMPLATE_FILTER_CATEGORIES.find(
       (name) => name.toLowerCase() === params.get("category")?.toLowerCase()
@@ -76,30 +67,18 @@ export function TemplateShowcaseGrid({ home = false }: { home?: boolean }) {
 
   return (
     <div className="space-y-5">
-      {home && (
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-[22px] sm:text-[32px]">Choose a template</h2>
-          <Button
-            variant="link"
-            className="px-0"
-            onClick={() => updateGallery({ gallery: expanded ? null : "all", category: null })}
-            aria-expanded={expanded}
-          >
-            {expanded ? "Show less" : `See all ${TEMPLATE_REGISTRY.length}`} <ArrowRight />
-          </Button>
-        </div>
-      )}
       {recommended && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-accent-tint px-5 py-3">
           <div>
-            <p className="mb-1 text-xs font-bold text-accent-ink">Step 4 of 4</p>
-            Recommended for you · <strong>{recommended.name}</strong>
+            <p className="mb-1 text-xs font-bold text-accent-ink">Step 4 of 4 · Recommended for you</p>
+            <strong>{recommended.name}</strong>
           </div>
           <Button onClick={() => applyTemplate(recommended)}>Use recommended template</Button>
         </div>
       )}
       {expanded && (
         <GalleryFilters
+          count={templates.length}
           category={category}
           onCategory={(category) => updateGallery({ category })}
           accent={accent}
@@ -132,7 +111,7 @@ export function TemplateShowcaseGrid({ home = false }: { home?: boolean }) {
               type="button"
               aria-label={`Preview ${template.name}`}
               aria-haspopup="dialog"
-              className="mt-2 flex min-h-11 w-full items-center justify-between gap-1 text-left text-sm font-bold after:absolute after:inset-0 after:rounded-2xl after:transition-shadow hover:text-accent-ink hover:after:shadow-e2 focus-visible:after:ring-2 focus-visible:after:ring-accent-ink sm:text-base"
+              className="mt-2 flex min-h-11 w-full items-start justify-between gap-1 text-left text-sm font-bold after:absolute after:inset-0 after:rounded-2xl after:transition-shadow hover:text-accent-ink hover:after:shadow-e2 focus-visible:after:ring-2 focus-visible:after:ring-accent-ink sm:items-center sm:text-base"
               onClick={(event) => {
                 trigger.current = event.currentTarget;
                 updateGallery({ template: template.id });

@@ -11,6 +11,7 @@ const newsreader = Newsreader({
   weight: ["500", "600"],
   style: ["normal", "italic"],
   variable: "--font-newsreader",
+  preload: false,
   display: "swap",
 });
 
@@ -25,6 +26,7 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   weight: ["400", "500", "600"],
   variable: "--font-jetbrains-mono",
+  preload: false,
   display: "swap",
 });
 

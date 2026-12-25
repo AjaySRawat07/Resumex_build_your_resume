@@ -12,6 +12,17 @@ export function ResumixLogoMark() {
   );
 }
 
+export function SkipLink() {
+  return (
+    <a
+      href="#main-content"
+      className="fixed top-3 left-3 z-[60] -translate-y-20 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground shadow-e2 focus:translate-y-0 print:hidden"
+    >
+      Skip to main content
+    </a>
+  );
+}
+
 export function Brand() {
   return (
     <Link

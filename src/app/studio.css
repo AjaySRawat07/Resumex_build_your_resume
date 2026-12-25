@@ -48,6 +48,7 @@
   font-weight: 700;
   letter-spacing: -0.04em;
   line-height: 1.18;
+  text-wrap: balance;
 }
 .studio h3:where(:not(.a4-paper-sheet *)) {
   letter-spacing: -0.024em;
@@ -94,6 +95,32 @@
   outline: 3px solid var(--accent-ink);
   outline-offset: 2px;
 }
+.studio :is(.ui-button, [data-slot="input"], [data-slot="select"], [data-slot="textarea"]):focus-visible {
+  /* The outline already marks focus. Keep the component's elevation without a second ring. */
+  box-shadow: var(--tw-shadow);
+}
+.studio :is(input, textarea, select)[aria-invalid="true"]:focus-visible {
+  outline-color: var(--danger);
+}
+/* Leave room for the sticky navigation when jumping to anchors or tabbing back. */
+html:has(.site-header) {
+  scroll-padding-top: 72px;
+}
+@media (min-width: 640px) {
+  html:has(.site-header) {
+    scroll-padding-top: 84px;
+  }
+}
+#main-content:focus {
+  outline-offset: -3px;
+}
+.studio :is([role="tabpanel"], [role="region"][tabindex="0"]):focus-visible {
+  outline: 3px solid var(--accent-ink);
+  outline-offset: -3px;
+}
+.studio [data-panel] {
+  scroll-padding-block: 12px;
+}
 .studio button:disabled {
   cursor: default;
 }
@@ -115,6 +142,22 @@
 .studio .a4-paper-sheet {
   font-weight: 400;
   letter-spacing: normal;
+}
+
+@media (forced-colors: active) {
+  .studio :is([aria-pressed="true"], [aria-current], [aria-selected="true"]) {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+  .studio :focus-visible {
+    outline-color: Highlight;
+  }
+  .studio [data-slot="switch"] {
+    border-color: ButtonText;
+  }
+  .studio [data-slot="switch-thumb"] {
+    background: ButtonText;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
