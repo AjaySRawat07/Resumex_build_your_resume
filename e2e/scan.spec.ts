@@ -156,6 +156,76 @@ for (const [name, jd, status, code] of [
   });
 }
 
+test("accepts real-world PDF uploads with alternate browser MIME types, BOM preambles, and spec quirks", async ({
+  request,
+}) => {
+  const validPdf = readFileSync("e2e/fixtures/text.pdf");
+  const bomPdf = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), validPdf]);
+
+  function makeSyntheticPdf(objects: string[]) {
+    let out = "%PDF-1.4\n";
+    const offsets = [0];
+    for (let i = 0; i < objects.length; i++) {
+      offsets.push(Buffer.byteLength(out, "latin1"));
+      out += `${i + 1} 0 obj\n${objects[i]}\nendobj\n`;
+    }
+    const xrefPos = Buffer.byteLength(out, "latin1");
+    out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+    for (let i = 1; i <= objects.length; i++) {
+      out += String(offsets[i]).padStart(10, "0") + " 00000 n \n";
+    }
+    out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
+    return Buffer.from(out, "latin1");
+  }
+  const lines = [
+    "Ajay Kumar - Senior Frontend Engineer",
+    "Skills: React, Next.js, TypeScript, Tailwind CSS, Node.js, PostgreSQL, GraphQL",
+    "Built scalable web applications improving Core Web Vitals performance by 45 percent.",
+    "Collaborated with design and product teams to ship end-to-end features to 200k users.",
+  ]
+    .map((line, i) => `1 0 0 1 50 ${750 - i * 16} Tm (${line}) Tj`)
+    .join("\n");
+  const stream = (body: string) =>
+    `<< /Length ${Buffer.byteLength(body, "latin1")} >>\nstream\n${body}\nendstream`;
+  const noTfPdf = makeSyntheticPdf([
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    stream(`BT 1 0 0 1 50 770 Tm ( ) Tj /F1 10 Tf\n${lines}\nET`),
+  ]);
+
+  for (const [label, mimeType, buffer] of [
+    ["octet-stream", "application/octet-stream", validPdf],
+    ["x-pdf", "application/x-pdf", validPdf],
+    ["bom-prefixed", "application/pdf", bomPdf],
+    ["no-tf-quirk", "application/pdf", noTfPdf],
+  ] as const) {
+    const res = await request.post("/api/ai/parse-resume", {
+      multipart: {
+        file: { name: `${label}.pdf`, mimeType, buffer },
+        jobDescription: linkedin,
+      },
+    });
+    expect(res.status(), `expected 200 for ${label}`).toBe(200);
+    const body = await res.json();
+    expect(body.atsReport.overallScore).toBeGreaterThan(0);
+  }
+
+  const truncatedRes = await request.post("/api/ai/parse-resume", {
+    multipart: {
+      file: {
+        name: "truncated.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF-1.7\n1 0 obj\n<< /Type /Catalog"),
+      },
+      jobDescription: linkedin,
+    },
+  });
+  expect(truncatedRes.status()).toBe(422);
+  expect((await truncatedRes.json()).code).toBe("PDF_UNREADABLE");
+});
+
 test("reject cross-origin scans before processing", async ({ request }) => {
   const response = await request.post("/api/ai/parse-resume", {
     headers: { Origin: "https://other.example" },

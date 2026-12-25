@@ -9,7 +9,10 @@ type UploadProps = {
 };
 
 export function pdfError(file: File) {
-  if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf"))
+  if (
+    !file.type.toLowerCase().includes("pdf") &&
+    !file.name.toLowerCase().endsWith(".pdf")
+  )
     return "Only standard PDF (.pdf) files are accepted.";
   if (!file.size) return "This PDF is empty. Choose another file.";
   if (file.size > 5 * 1024 * 1024) return "Choose a PDF up to 5 MB.";
@@ -39,7 +42,7 @@ export function ResumeUpload({ file, onFile }: UploadProps) {
         hidden
         ref={input}
         aria-label="Upload PDF resume"
-        accept=".pdf,application/pdf"
+        accept=".pdf,application/pdf,application/x-pdf"
         onChange={(event) => {
           const next = event.target.files?.[0];
           if (next) onFile(next);

@@ -6,9 +6,17 @@ import { linkedin, resume } from "../../../../e2e/fixtures/jobs";
 const mockGenerate = jest.fn();
 const mockQuota = jest.fn();
 const mockAuth = jest.fn();
+const mockExtractPdf = jest.fn();
 jest.mock("@clerk/nextjs/server", () => ({
   auth: () => mockAuth(),
 }));
+jest.mock("../extract-pdf", () => {
+  const actual = jest.requireActual("../extract-pdf");
+  return {
+    ...actual,
+    extractPdf: (...args: unknown[]) => mockExtractPdf(...args),
+  };
+});
 jest.mock("../client", () => ({
   AI_MODEL: "mock",
   getGeminiClient: () => ({ models: { generateContent: mockGenerate } }),
@@ -45,6 +53,8 @@ beforeEach(() => {
   mockAuth.mockReset();
   mockAuth.mockResolvedValue({ userId: "fixture" });
   mockGenerate.mockReset();
+  mockExtractPdf.mockReset();
+  mockExtractPdf.mockResolvedValue({ text: resume });
   mockQuota.mockResolvedValue({ allowed: true });
   jest.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -169,4 +179,80 @@ test("anonymous guests get 2 free reviews and must log in on the 3rd attempt", a
   expect(j3.code).toBe("FREE_LIMIT_REACHED");
   expect(j3.error).toMatch(/2 free resume reviews/i);
   expect(j3.guestAllowance).toEqual({ limit: 2, used: 2, remaining: 0 });
+});
+
+test.each([
+  ["empty MIME", ""],
+  ["octet-stream", "application/octet-stream"],
+  ["x-pdf", "application/x-pdf"],
+  ["parameterized pdf", "application/pdf; charset=binary"],
+])("accepts valid PDF uploads with %s and BOM/preamble header offset", async (_label, mimeType) => {
+  mockGenerate.mockResolvedValue({ text: "" });
+  const bomPdf = Buffer.concat([
+    Buffer.from([0xef, 0xbb, 0xbf]),
+    Buffer.from("%PDF-1.7\nvalid-body"),
+  ]);
+  const body = new FormData();
+  body.set(
+    "file",
+    new File([bomPdf], "Ajay_Frontend_Dev_Resume.pdf", { type: mimeType })
+  );
+  body.set("jobDescription", linkedin);
+
+  const response = await POST(
+    new Request("http://localhost/api/ai/parse-resume", {
+      method: "POST",
+      body,
+    })
+  );
+  expect(response.status).toBe(200);
+  expect(mockExtractPdf).toHaveBeenCalledWith(expect.any(Buffer), 3);
+});
+
+test("rejects non-PDF MIME or missing %PDF- header with 400 PDF_CORRUPT and separates 422 PDF_UNREADABLE", async () => {
+  const plainBody = new FormData();
+  plainBody.set(
+    "file",
+    new File([Buffer.from("%PDF-1.7\nspoof")], "notes.txt", {
+      type: "text/plain",
+    })
+  );
+  const plainRes = await POST(
+    new Request("http://localhost/api/ai/parse-resume", {
+      method: "POST",
+      body: plainBody,
+    })
+  );
+  expect(plainRes.status).toBe(400);
+  expect((await plainRes.json()).code).toBe("PDF_CORRUPT");
+  expect(mockExtractPdf).not.toHaveBeenCalled();
+
+  const invalidErr = new Error("Invalid PDF structure.");
+  invalidErr.name = "InvalidPDFException";
+  mockExtractPdf.mockResolvedValueOnce({
+    code: "PDF_UNREADABLE",
+    cause: invalidErr,
+  });
+  const brokenBody = new FormData();
+  brokenBody.set(
+    "file",
+    new File([Buffer.from("%PDF-1.7\ntruncated")], "broken.pdf", {
+      type: "application/pdf",
+    })
+  );
+  const brokenRes = await POST(
+    new Request("http://localhost/api/ai/parse-resume", {
+      method: "POST",
+      body: brokenBody,
+    })
+  );
+  expect(brokenRes.status).toBe(422);
+  const brokenJson = await brokenRes.json();
+  expect(brokenJson.code).toBe("PDF_UNREADABLE");
+  const lastLog = JSON.parse(
+    (console.error as jest.Mock).mock.calls.at(-1)[0]
+  );
+  expect(lastLog.stage).toBe("pdf-extraction");
+  expect(lastLog.code).toBe("PDF_UNREADABLE");
+  expect(lastLog.kind).toBe("InvalidPDFException");
 });
