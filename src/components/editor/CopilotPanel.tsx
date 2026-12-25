@@ -352,7 +352,7 @@ export function CopilotPanel({
                     {isOutdated && (
                       <Badge
                         variant="warn"
-                        className="shrink-0 text-[10px]"
+                        className="shrink-0 text-xs"
                         title="Your resume changed after this proposal was created"
                       >
                         Outdated
@@ -464,13 +464,13 @@ export function CopilotPanel({
                                 {diff.title}
                               </span>
                               {opItem.status === "accepted" ? (
-                                <Badge variant="pass" className="text-[10px]">
+                                <Badge variant="pass" className="text-xs">
                                   Applied
                                 </Badge>
                               ) : opItem.status === "rejected" ? (
                                 <Badge
                                   variant="secondary"
-                                  className="text-[10px]"
+                                  className="text-xs"
                                 >
                                   Rejected
                                 </Badge>

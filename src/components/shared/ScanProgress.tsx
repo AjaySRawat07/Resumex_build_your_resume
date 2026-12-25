@@ -158,11 +158,11 @@ export function ScoreBreakdown({
         <span>Weighted score</span>
         <span>{deterministicScore}/100</span>
       </div>
-      <p className="my-3 text-xs leading-5 text-ink-muted">
+      <p className="my-3 text-[13px] leading-5 text-ink-muted">
         We add the weighted scores and round to the nearest point. This estimates resume quality
         and cannot predict a hiring decision.
       </p>
-      <p className="mb-2 text-xs leading-5 text-ink-muted">
+      <p className="mb-2 text-[13px] leading-5 text-ink-muted">
         Formatting combines sections (35%), readability (35%), contact details (15%) and length
         (15%). {semanticScore !== undefined && "Each summary metric includes 40% AI review."}
       </p>

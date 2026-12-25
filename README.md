@@ -51,7 +51,7 @@ flowchart LR
 
   subgraph Next["Next.js 16 App Router"]
     Proxy["src/proxy.ts (Clerk Auth)\n+ Enforcing HSTS & CSP"]
-    Routes["Server Actions (CRUD/AI)\n/api/ai/stream · /api/ai/copilot\n/api/ai/parse-resume · /api/health"]
+    Routes["Server Actions (CRUD/AI)\n/api/ai/stream · /api/ai/copilot\n/api/ai/parse-resume · /api/ai/profile-review\n/api/health"]
     Proxy --> Routes
   end
 
@@ -93,33 +93,6 @@ All numbers below are measured directly on this repository ([docs/BASELINE.md](d
 
 ---
 
-## Local Setup
-
-1. **Install dependencies:**
-   ```bash
-   npm install
-   ```
-
-2. **Create `.env` from `.env.example`:**
-   ```bash
-   cp -n .env.example .env
-   ```
-   Fill in your Supabase, Clerk, and Gemini keys (Upstash Redis is recommended for distributed rate limiting).
-
-3. **Generate Prisma client & sync schema:**
-   ```bash
-   npx prisma generate
-   npx prisma db push
-   ```
-
-4. **Run the development server:**
-   ```bash
-   npm run dev
-   ```
-   Visit `http://localhost:3000`.
-
----
-
 ## Environment Variables (`.env.example`)
 
 | Variable | Scope | Required | Purpose |
@@ -156,6 +129,14 @@ Both sides of the comparison use the same job description and the same rules-bas
 ### Database setup
 
 For a database with the existing Resume table, apply [the Phase 8 SQL](prisma/phase8.sql) once using the database owner before enabling cloud version saves. The script creates a table with row-level security and a cascading foreign key. The server database role needs access to the new table. Regenerate the Prisma client with `npx prisma generate` after installing dependencies. The browser tests use a separate in-memory PostgreSQL database and synthetic resumes.
+
+## Phase 9 · Social profile intelligence
+
+Signed-in users can review and refine their **LinkedIn** and **Naukri** profiles at `/profile-review` without social login, scraping, or external publishing. Drafts stay in page memory with separate state per platform.
+
+- **Reproducible scoring (`src/lib/profile-score.ts`):** Versioned 20-check (5 points each, 0–100) deterministic rules for LinkedIn and Naukri. Distinguishes skipped sections (unrated) from explicitly empty sections (0 points with a writing prompt), preserves exact punctuation in skills such as `C++`, `C#`, and `.NET`, and lets users confirm or correct subjective evidence matches.
+- **Optional grounded AI suggestions (`POST /api/ai/profile-review`):** Enforces Clerk authentication, origin checks, quota limits, and server-side ownership checks when an optional saved resume is selected for fact verification. Uses XML-fenced platform prompts (`src/server/ai/profile-review.ts`) and rejects unsupported employers, dates, seniority, skills, outcomes, or numbers.
+- **User-approved edits & copy updates:** Displays side-by-side `WordDiffView` comparisons with **Apply**, **Edit**, **Skip**, **Undo**, stale-suggestion invalidation, **Copy section** with a manual selection fallback, and platform-specific `AiFeedback`.
 
 ## Feedback, scoring and deletion
 

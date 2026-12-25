@@ -99,8 +99,10 @@ export function DesignShowcaseClient() {
       </Panel>
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel title="Typography">
-          <p className="text-3xl font-bold tracking-[-0.04em]">Plus Jakarta Sans</p>
+          <p className="text-3xl font-bold tracking-[-0.028em]">Plus Jakarta Sans</p>
           <p className="text-base text-ink-muted">Body text · 16px</p>
+          <p className="text-sm font-bold">Field labels · 14px</p>
+          <p className="text-[13px] leading-5 text-ink-muted">Helper text · 13px</p>
           <p className="font-mono text-sm">JetBrains Mono · 0123456789</p>
         </Panel>
         <Panel title="Shadows and corners">

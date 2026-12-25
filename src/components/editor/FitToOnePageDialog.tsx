@@ -441,7 +441,7 @@ export function FitToOnePageDialog({
                         <Badge
                           key={diff}
                           variant="outline"
-                          className="bg-surface text-[11px]"
+                          className="bg-surface text-xs"
                         >
                           {diff}
                         </Badge>
@@ -494,7 +494,7 @@ export function FitToOnePageDialog({
 
               {/* Compact Attempt Trail */}
               <div className="rounded-md border border-hairline bg-canvas p-3">
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">
                   PDF checks ({result.attempts.length}/{MAX_FIT_ATTEMPTS})
                 </p>
                 <ol className="space-y-1">
@@ -504,14 +504,14 @@ export function FitToOnePageDialog({
                       className="flex flex-wrap items-center justify-between gap-2 text-xs"
                     >
                       <span className="text-ink-muted">
-                        <span className="font-mono text-[11px] text-ink">
+                        <span className="font-mono text-xs text-ink">
                           #{rec.attempt}
                         </span>{" "}
                         {rec.label}
                       </span>
                       <span
                         className={cn(
-                          "font-mono text-[11px] font-semibold",
+                          "font-mono text-xs font-semibold",
                           rec.pageCount <= 1 ? "text-signal" : "text-warn"
                         )}
                       >
@@ -530,7 +530,7 @@ export function FitToOnePageDialog({
                       <h3 className="text-xs font-semibold text-ink">
                         Suggested bullets to trim (lowest JD value first)
                       </h3>
-                      <p className="text-[11px] text-ink-muted">
+                      <p className="text-xs text-ink-muted">
                         {hasJd
                           ? "Ranked against your target job description, metrics, recency, and line savings."
                           : "No job description pasted yet — ranked by quantification, phrasing, recency, and line length."}
@@ -573,7 +573,7 @@ export function FitToOnePageDialog({
                       <p className="text-xs font-medium text-ink">
                         No experience or project bullets available to trim.
                       </p>
-                      <p className="max-w-sm text-[11px] text-ink-muted">
+                      <p className="max-w-sm text-xs text-ink-muted">
                         Try shortening your Summary or hiding a secondary
                         section in Design &amp; layout.
                       </p>
@@ -618,7 +618,7 @@ export function FitToOnePageDialog({
                                   <span className="font-semibold text-ink">
                                     {item.entryTitle}
                                   </span>
-                                  <span className="font-mono text-[10px] text-ink-muted">
+                                  <span className="font-mono text-xs text-ink-muted">
                                     Saves ~{item.estimatedLinesSaved}{" "}
                                     {item.estimatedLinesSaved === 1
                                       ? "line"
@@ -633,7 +633,7 @@ export function FitToOnePageDialog({
                                     <Badge
                                       key={reason}
                                       variant="outline"
-                                      className="text-[10px]"
+                                      className="text-xs"
                                     >
                                       {reason}
                                     </Badge>
@@ -641,7 +641,7 @@ export function FitToOnePageDialog({
                                   {item.isLastBulletInEntry && (
                                     <Badge
                                       variant="warn"
-                                      className="text-[10px]"
+                                      className="text-xs"
                                     >
                                       Only bullet in entry
                                     </Badge>

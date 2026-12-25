@@ -1,6 +1,7 @@
 import * as React from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "cn";
+import { FieldLabel, FieldMessage, fieldMessageId } from "./field";
 
 export interface SelectOption {
   value: string;
@@ -30,10 +31,9 @@ function Select({
 }: SelectProps) {
   const autoId = React.useId();
   const selectId = id ?? autoId;
-  const hintId = hint ? `${selectId}-hint` : undefined;
-  const errorId = error ? `${selectId}-error` : undefined;
+  const messageId = fieldMessageId(selectId, error, hint);
   const describedBy =
-    [ariaDescribedBy, errorId, hintId].filter(Boolean).join(" ") || undefined;
+    [ariaDescribedBy, messageId].filter(Boolean).join(" ") || undefined;
 
   const selectEl = (
     <div className="relative">
@@ -70,23 +70,12 @@ function Select({
   return (
     <div className={cn("space-y-1.5", wrapperClassName)}>
       {label && (
-        <label
-          htmlFor={selectId}
-          className="block text-xs font-semibold text-ink"
-        >
+        <FieldLabel htmlFor={selectId} required={props.required}>
           {label}
-        </label>
+        </FieldLabel>
       )}
       {selectEl}
-      {error ? (
-        <p id={errorId} role="alert" className="text-xs font-medium text-danger">
-          {error}
-        </p>
-      ) : hint ? (
-        <p id={hintId} className="text-xs text-ink-muted">
-          {hint}
-        </p>
-      ) : null}
+      <FieldMessage id={messageId} error={error} hint={hint} />
     </div>
   );
 }

@@ -21,7 +21,7 @@ for (const [theme, width, height] of [["light", 1280, 800], ["dark", 320, 640]] 
     await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
     for (const path of [
       "/", "/templates", "/ats-checker", "/editor-preview", "/dashboard",
-      "/resume/phase8", "/onboarding", "/pricing", "/design", "/sign-up",
+      "/profile-review", "/resume/phase8", "/onboarding", "/pricing", "/design", "/sign-up",
     ]) {
       await page.goto(path);
       await expect(page.locator("html")).toHaveClass(new RegExp(`\\b${theme}\\b`));
@@ -53,6 +53,7 @@ test("system theme follows the device and keeps resume paper white", async ({ pa
     await expect(page.locator("html")).toHaveClass(new RegExp(`\\b${colorScheme}\\b`));
     await expect(sheet).toHaveCSS("background-color", "rgb(255, 255, 255)");
     await expect(sheet).toHaveCSS("color-scheme", "light");
+    await expect(sheet).toHaveCSS("word-spacing", /^(normal|0px)$/);
   }
 });
 
@@ -79,6 +80,10 @@ test("editing a section keeps the heading and announces keyboard sorting", async
   await page.goto("/editor-preview");
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Resume section", { exact: true }).selectOption("experience");
+  const companyLabel = page.locator("label").filter({ hasText: /^Company$/ }).first();
+  await expect(companyLabel).toHaveCSS("font-size", "14px");
+  await expect(companyLabel).toHaveCSS("font-weight", "700");
+  await expect(page.getByLabel("Company", { exact: true }).first()).toHaveCSS("font-size", "16px");
   const handle = page.getByRole("button", { name: "Drag to reorder role 1" });
   await expect(handle).toBeVisible();
   await checkView(page);
@@ -193,7 +198,7 @@ test("score details and additional suggestions open without repeating keyword ad
   );
   await page.getByRole("button", { name: "Scan resume" }).click();
   await page.getByText("How scoring works").click();
-  await expect(page.getByText("Weighted score")).toBeVisible();
+  await expect(page.getByText("Weighted score", { exact: true })).toBeVisible();
   const detail = page.getByText(/Share of job terms found/);
   await expect(detail).toBeHidden();
   await page.getByText("Target job and keywords").click();

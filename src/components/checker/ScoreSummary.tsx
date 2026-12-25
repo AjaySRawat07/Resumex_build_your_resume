@@ -23,7 +23,7 @@ export function ScoreSummary({ report }: { report: AtsReportState }) {
       <div className="space-y-4 p-5 sm:space-y-6 sm:p-7">
         {metrics.map(({ name, value }) => (
           <div key={name}>
-            <div className="grade-row flex justify-between text-sm font-semibold">
+            <div className="flex justify-between gap-2 text-sm font-semibold">
               <span>{name}</span>
               <strong className="tabular-nums">{value}%</strong>
             </div>

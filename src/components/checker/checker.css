@@ -46,10 +46,6 @@
   .checker:has(#scan-report) {
     padding-top: 24px;
   }
-  .checker #scan-report .grade-row {
-    font-size: 13px;
-    line-height: 1.4;
-  }
 }
 @media (min-width: 640px) and (max-height: 760px) {
   .checker {

@@ -27,7 +27,7 @@ export function Brand() {
   return (
     <Link
       href="/"
-      className="inline-flex min-h-11 items-center gap-2 justify-self-start rounded-md text-[22px] font-bold tracking-[-0.055em] sm:text-[25px]"
+      className="inline-flex min-h-11 items-center gap-2 justify-self-start rounded-md text-[22px] font-bold tracking-[-0.04em] sm:text-[25px]"
     >
       <ResumixLogoMark /> Resumix
     </Link>

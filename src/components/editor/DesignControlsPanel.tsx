@@ -142,7 +142,7 @@ export function DesignControlsPanel({
         <CardContent className="space-y-5 pt-4">
           {/* Font Pairing */}
           <fieldset className="space-y-2">
-            <legend className="text-xs font-semibold text-ink">
+            <legend className="text-sm font-bold text-ink">
               Font pairing
             </legend>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -167,7 +167,7 @@ export function DesignControlsPanel({
                     )}
                   >
                     <span className="text-xs font-semibold">{opt.label}</span>
-                    <span className="text-[11px] text-ink-muted">
+                    <span className="text-xs text-ink-muted">
                       {opt.hint}
                     </span>
                   </button>
@@ -179,7 +179,7 @@ export function DesignControlsPanel({
           {/* Font Size, Spacing & Margins */}
           <div className="grid grid-cols-1 gap-4">
             <fieldset className="space-y-2">
-              <legend className="text-xs font-semibold text-ink">
+              <legend className="text-sm font-bold text-ink">
                 Font size
               </legend>
               <div className="grid grid-cols-3 gap-1 rounded-md border border-hairline bg-canvas p-1">
@@ -208,7 +208,7 @@ export function DesignControlsPanel({
             </fieldset>
 
             <fieldset className="space-y-2">
-              <legend className="text-xs font-semibold text-ink">
+              <legend className="text-sm font-bold text-ink">
                 Spacing
               </legend>
               <div className="grid grid-cols-3 gap-1 rounded-md border border-hairline bg-canvas p-1">
@@ -237,7 +237,7 @@ export function DesignControlsPanel({
             </fieldset>
 
             <fieldset className="space-y-2">
-              <legend className="text-xs font-semibold text-ink">
+              <legend className="text-sm font-bold text-ink">
                 Page margins
               </legend>
               <div className="grid grid-cols-3 gap-1 rounded-md border border-hairline bg-canvas p-1">
@@ -268,7 +268,7 @@ export function DesignControlsPanel({
 
           {/* Accent Color */}
           <fieldset className="space-y-2.5 border-t border-hairline pt-4">
-            <legend className="text-xs font-semibold text-ink">
+            <legend className="text-sm font-bold text-ink">
               Accent ink
             </legend>
             <div className="flex flex-wrap items-center gap-y-2">
@@ -281,7 +281,7 @@ export function DesignControlsPanel({
                   onChange={(e) => onChangeAccent(e.target.value)}
                   className="h-4 w-5 cursor-pointer border-0 bg-transparent p-0"
                 />
-                <span className="font-mono text-[11px] uppercase text-ink-muted">
+                <span className="font-mono text-xs uppercase text-ink-muted">
                   {accentColor}
                 </span>
               </label>

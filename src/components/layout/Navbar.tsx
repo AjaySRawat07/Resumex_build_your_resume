@@ -9,6 +9,7 @@ import { CheckGuide } from "@/components/checker/CheckGuide";
 import {
   ArrowUpRight,
   CircleHelp,
+  ContactRound,
   LayoutDashboard,
   LayoutTemplate,
   Menu,
@@ -33,15 +34,20 @@ import { Brand, ResumixLogoMark, SkipLink } from "./Brand";
 const menuIcons: Record<string, typeof LayoutDashboard> = {
   "/dashboard": LayoutDashboard,
   "/ats-checker": ScanLine,
+  "/profile-review": ContactRound,
   "/#how-it-works": CircleHelp,
 };
+
+function isWorkspacePath(pathname: string) {
+  return pathname === "/dashboard" || pathname === "/profile-review";
+}
 
 function AccountLinks() {
   const { session } = usePublicSession();
   const clerk = useClerkMounted();
   const pathname = usePathname();
 
-  if (pathname === "/dashboard") return clerk ? <UserButton /> : null;
+  if (isWorkspacePath(pathname)) return clerk ? <UserButton /> : null;
   if (session.authenticated) {
     return (
       <>
@@ -76,7 +82,7 @@ function AccountLinks() {
 function Navigation({ mobile = false }) {
   const pathname = usePathname();
   const { session } = usePublicSession();
-  const workspace = pathname === "/dashboard";
+  const workspace = isWorkspacePath(pathname);
   const links = publicNavLinks(workspace || session.authenticated);
   if (workspace) {
     links.unshift({ href: "/dashboard", label: "My resumes" });
@@ -87,7 +93,11 @@ function Navigation({ mobile = false }) {
   return (
     <nav
       aria-label="Primary"
-      className={mobile ? "flex flex-col gap-1" : "hidden items-center gap-9 lg:flex"}
+      className={
+        mobile
+          ? "flex flex-col gap-1"
+          : "hidden items-center gap-6 lg:flex xl:gap-8"
+      }
     >
       {links.map(({ href, label }) => {
         const Icon = menuIcons[href] ?? LayoutTemplate;

@@ -1,0 +1,41 @@
+.profile-review-shell {
+  min-height: calc(100svh - 64px);
+  padding: 28px 0 64px;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--accent-ink) 4%, var(--canvas)),
+    var(--canvas) 65%
+  );
+}
+
+@media (min-width: 640px) {
+  .profile-review-shell {
+    min-height: calc(100svh - 76px);
+    padding: 40px 0 72px;
+  }
+}
+
+.profile-score-banner {
+  background: var(--navy);
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+}
+
+.profile-score-banner::before {
+  content: "";
+  position: absolute;
+  inset: -95% -55% -115% 18%;
+  background: repeating-radial-gradient(
+    ellipse at center,
+    transparent 0 8px,
+    #7395ff38 9px 10px
+  );
+  transform: rotate(-26deg);
+  mask-image: linear-gradient(90deg, transparent, black);
+  z-index: -1;
+}
+
+.profile-scroll-anchor {
+  scroll-margin-top: 84px;
+}
