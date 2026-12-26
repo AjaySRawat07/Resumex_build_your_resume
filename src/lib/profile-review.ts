@@ -173,6 +173,22 @@ export const selectableAiSections = [
   "preferences",
 ] as const;
 
+export const approvedEvidenceItemSchema = z.object({
+  sourceId: z.string().trim().min(1).max(64),
+  sourceLabel: z.string().trim().min(1).max(80),
+  section: z.enum([
+    "headline",
+    "about",
+    "skills",
+    "experience",
+    "preferences",
+    "resume",
+  ]),
+  text: z.string().trim().min(1).max(6_000),
+});
+
+export type ApprovedEvidenceItem = z.infer<typeof approvedEvidenceItemSchema>;
+
 export const profileReviewAiRequestSchema = z.object({
   draft: profileReviewInputSchema,
   selectedSections: z
@@ -180,6 +196,24 @@ export const profileReviewAiRequestSchema = z.object({
     .min(1, "Select at least one section for edit suggestions.")
     .max(5),
   draftFingerprint: z.string().trim().min(4).max(120).optional(),
+  /** Strict allowlist of supporting excerpts the user explicitly permitted. */
+  approvedEvidence: z.array(approvedEvidenceItemSchema).max(12).optional(),
+  /** Whether the user explicitly permitted sharing their selected saved resume for this request. */
+  includeResumeEvidence: z.boolean().optional().default(true),
+  /** Confirmed job criteria from Task B (optional). */
+  confirmedRequirements: z
+    .array(
+      z.object({
+        label: z.string().trim().min(1).max(100),
+        priority: z.enum(["required", "preferred", "context"]),
+        quote: z.string().trim().min(1).max(240),
+        alternatives: z.array(z.string().trim().min(1).max(80)).min(1).max(8),
+      })
+    )
+    .max(12)
+    .optional(),
+  /** Concise labels of failed rule checks (no numeric scores). */
+  failedChecks: z.array(z.string().trim().min(1).max(120)).max(20).optional(),
 });
 
 export type ProfileReviewAiRequest = z.infer<typeof profileReviewAiRequestSchema>;
@@ -192,6 +226,8 @@ export interface ProfileEditSuggestion {
   after: string;
   reason: string;
   evidence: string;
+  resolvedSourceId?: string;
+  resolvedSourceLabel?: string;
   missingFactPrompt?: string;
   source: "rule" | "ai";
   fingerprint: string;
@@ -201,6 +237,7 @@ export interface ProfileReviewAiResponse {
   suggestions: ProfileEditSuggestion[];
   rejectedCount: number;
   requestId: string;
+  promptVersion?: string;
   draftFingerprint?: string;
 }
 

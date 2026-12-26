@@ -9,6 +9,7 @@ import {
   aiProfileSuggestionsSchema,
   buildLinkedInProfilePrompt,
   buildNaukriProfilePrompt,
+  PROFILE_COACH_PROMPT_VERSION,
   PROFILE_REVIEW_RESPONSE_SCHEMA,
   verifyProfileSuggestions,
 } from "@/server/ai/profile-review";
@@ -21,7 +22,7 @@ import { resumeDataInputSchema, type ResumeData } from "@/types/resume";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MAX_BODY_BYTES = PROFILE_FIELD_LIMITS.totalRequestChars * 2 + 8_192;
+const MAX_BODY_BYTES = PROFILE_FIELD_LIMITS.totalRequestChars * 2 + 16_384;
 
 export async function POST(request: Request) {
   const requestId = randomUUID();
@@ -72,11 +73,19 @@ export async function POST(request: Request) {
       );
     }
 
-    const { draft, selectedSections, draftFingerprint } = parsed.data;
+    const {
+      draft,
+      selectedSections,
+      draftFingerprint,
+      approvedEvidence,
+      includeResumeEvidence,
+      confirmedRequirements,
+      failedChecks,
+    } = parsed.data;
 
     stage = "resume-ownership";
     let confirmedResume: ResumeData | null = null;
-    if (draft.selectedResumeId) {
+    if (draft.selectedResumeId && includeResumeEvidence !== false) {
       const record = await prisma.resume.findFirst({
         where: { id: draft.selectedResumeId, userId },
         select: { id: true, content: true },
@@ -107,18 +116,29 @@ export async function POST(request: Request) {
     }
 
     stage = "provider";
+    const promptParams = {
+      draft,
+      selectedSections,
+      approvedEvidence,
+      confirmedResume,
+      includeResumeEvidence,
+      confirmedRequirements,
+      failedChecks,
+    };
     const prompt =
       draft.platform === "linkedin"
-        ? buildLinkedInProfilePrompt({ draft, selectedSections, confirmedResume })
-        : buildNaukriProfilePrompt({ draft, selectedSections, confirmedResume });
+        ? buildLinkedInProfilePrompt(promptParams)
+        : buildNaukriProfilePrompt(promptParams);
 
     const aiResult = await runStructuredGeminiJson({
       userId,
       feature: `profile_review_${draft.platform}`,
       prompt,
+      systemTask: "profile_coach",
       responseSchema: PROFILE_REVIEW_RESPONSE_SCHEMA,
       zodSchema: aiProfileSuggestionsSchema,
       temperature: 0.2,
+      signal: request.signal,
     });
 
     if (!aiResult.ok) {
@@ -129,7 +149,9 @@ export async function POST(request: Request) {
     const verified = verifyProfileSuggestions({
       draft,
       selectedSections,
+      approvedEvidence,
       confirmedResume,
+      includeResumeEvidence,
       proposals: aiResult.data.suggestions,
     });
 
@@ -137,6 +159,7 @@ export async function POST(request: Request) {
       {
         suggestions: verified.suggestions,
         rejectedCount: verified.rejectedCount,
+        promptVersion: PROFILE_COACH_PROMPT_VERSION,
         requestId,
         draftFingerprint,
       },
