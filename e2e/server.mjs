@@ -59,7 +59,7 @@ for (const file of [
   "src/actions/ai.ts",
   "src/actions/versions.ts",
   "src/actions/feedback.ts",
-  ...["usage", "parse-resume", "stream", "copilot", "profile-review"].map(
+  ...["usage", "parse-resume", "stream", "copilot", "profile-review", "profile-snapshot", "profile-job"].map(
     (name) => "src/app/api/ai/" + name + "/route.ts"
   ),
 ]) {

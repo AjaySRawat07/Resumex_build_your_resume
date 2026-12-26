@@ -965,19 +965,63 @@ export function scoreProfile(
     const roleInAbout = aboutText ? textMentionsRole(aboutText, targetRole) : null;
 
     const focusSkipped =
-      aboutStatus === "skipped" &&
-      (headlineStatus === "skipped" || experienceStatus === "skipped");
+      aboutStatus === "skipped" ||
+      headlineStatus === "skipped" ||
+      experienceStatus === "skipped";
 
     if (focusSkipped) {
-      areas.push(
-        zeroArea("roleFocus", "preferences", labels.roleFocusArea, "skipped", [
-          { id: "li-focus-role-in-summary", label: "Target role appears in About" },
-          {
-            id: "li-focus-headline-skill-backed",
-            label: "Headline skill is backed by experience",
-          },
-        ])
-      );
+      const checks: ProfileCheckResult[] = [
+        aboutStatus === "skipped"
+          ? {
+              id: "li-focus-role-in-summary",
+              area: "roleFocus",
+              label: "Target role appears in About",
+              passed: false,
+              points: 0,
+              maxPoints: CHECK_POINTS,
+              reason: "About is skipped or unseen — not graded yet.",
+            }
+          : makeCheck({
+              id: "li-focus-role-in-summary",
+              area: "roleFocus",
+              label: "Target role appears in About",
+              passed: Boolean(roleInAbout),
+              matchedPhrase: roleInAbout ?? undefined,
+              reason: roleInAbout
+                ? `About reinforces "${roleInAbout}".`
+                : `Mention "${targetRole}" in your About section to reinforce role focus.`,
+            }),
+        headlineStatus === "skipped" || experienceStatus === "skipped"
+          ? {
+              id: "li-focus-headline-skill-backed",
+              area: "roleFocus",
+              label: "Headline skill is backed by experience",
+              passed: false,
+              points: 0,
+              maxPoints: CHECK_POINTS,
+              reason:
+                "Headline or Experience is skipped or unseen — not graded yet.",
+            }
+          : makeCheck({
+              id: "li-focus-headline-skill-backed",
+              area: "roleFocus",
+              label: "Headline skill is backed by experience",
+              passed: Boolean(headlineBackedSkill),
+              matchedPhrase: headlineBackedSkill ?? undefined,
+              reason: headlineBackedSkill
+                ? `Headline skill "${headlineBackedSkill}" is backed by experience/projects.`
+                : "Include a skill in your headline that is also demonstrated in your experience or projects.",
+            }),
+      ];
+      areas.push({
+        key: "roleFocus",
+        sectionKey: "headline",
+        label: labels.roleFocusArea,
+        status: "skipped",
+        earned: checks.reduce((s, c) => s + c.points, 0),
+        possible: 10,
+        checks,
+      });
     } else {
       const checks: ProfileCheckResult[] = [
         makeCheck({
@@ -1374,16 +1418,26 @@ export function scoreProfile(
             ? `Location preference: "${locationText}".`
             : "Add preferred cities or specify Remote / Hybrid.",
         }),
-        makeCheck({
-          id: "nk-pref-role-in-summary",
-          area: "roleFocus",
-          label: "Desired role reflected in summary",
-          passed: reflectedInSummary,
-          matchedPhrase: reflectedInSummary ? desiredRoleText : undefined,
-          reason: reflectedInSummary
-            ? `Profile summary reflects "${desiredRoleText}".`
-            : `Mention "${desiredRoleText || targetRole}" in your Profile summary.`,
-        }),
+        aboutStatus === "skipped"
+          ? {
+              id: "nk-pref-role-in-summary",
+              area: "roleFocus",
+              label: "Desired role reflected in summary",
+              passed: false,
+              points: 0,
+              maxPoints: CHECK_POINTS,
+              reason: "Profile summary is skipped or unseen — not graded yet.",
+            }
+          : makeCheck({
+              id: "nk-pref-role-in-summary",
+              area: "roleFocus",
+              label: "Desired role reflected in summary",
+              passed: reflectedInSummary,
+              matchedPhrase: reflectedInSummary ? desiredRoleText : undefined,
+              reason: reflectedInSummary
+                ? `Profile summary reflects "${desiredRoleText}".`
+                : `Mention "${desiredRoleText || targetRole}" in your Profile summary.`,
+            }),
       ];
       areas.push({
         key: "roleFocus",

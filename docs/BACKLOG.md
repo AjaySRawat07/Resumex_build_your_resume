@@ -8,11 +8,11 @@ Build your resume. Optimise your profile. Land more interviews.
 
 | Phase | Planned work |
 | --- | --- |
-| 9 · Social profile intelligence | Review LinkedIn and Naukri profiles, rate them and suggest corrections. |
+| 9 · Social profile intelligence | Start with a LinkedIn or Naukri profile link, confirm screenshots and review changes for a target job. |
 | 10 · Job search management | Track applications, recruiter outreach and follow-up reminders. |
 | 11 · Interview preparation | Run resume-based mock interviews with technical and HR questions and evaluate answers. |
 
-See the [Phase 9 implementation plan](PHASE_9_PROFILE_REVIEW.md) for the review flow, proposed scoring rules and release checks.
+See the [Phase 9 implementation plan](PHASE_9_PROFILE_REVIEW.md) and [AI prompts with example responses](PHASE_9_AI_PROMPTS.md).
 
 ## Observed During Phase 0
 - **Lighthouse Best Practices (`77/100`) — Clerk Dev Third-Party Cookie:** Clerk's development instance sets a third-party cookie on `localhost`, triggering Chrome DevTools `inspector-issues` and `third-party-cookies` deductions. In production, configuring a custom Clerk Frontend API subdomain (e.g. `clerk.<yourdomain>`) resolves third-party cookie warnings. Verify during Phase 6 & document in `docs/DEPLOY.md` (Phase 7).

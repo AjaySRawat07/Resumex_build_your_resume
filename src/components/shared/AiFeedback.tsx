@@ -116,7 +116,7 @@ export function AiFeedback({ area }: { area: Topic }) {
               onChange={(event) => setMessage(event.target.value)}
             />
             <p className="text-xs leading-relaxed text-ink-muted">
-              Only the topic and message are sent. Leave out personal details.
+              Sends topic and message only. Omit links, images and private info.
             </p>
             {error && (
               <div ref={errorRef}>

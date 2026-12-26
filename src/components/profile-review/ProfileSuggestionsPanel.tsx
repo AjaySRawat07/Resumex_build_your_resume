@@ -45,6 +45,8 @@ interface ProfileSuggestionsPanelProps {
   appliedMap: Record<string, AppliedEditRecord>;
   skippedIds: Record<string, boolean>;
   selectedAiSections: ProfileSectionKey[];
+  includeResumeEvidence: boolean;
+  onToggleResumeEvidence: (include: boolean) => void;
   onToggleAiSection: (section: ProfileSectionKey) => void;
   aiLoading: boolean;
   aiError: string | null;
@@ -63,6 +65,8 @@ export function ProfileSuggestionsPanel({
   appliedMap,
   skippedIds,
   selectedAiSections,
+  includeResumeEvidence,
+  onToggleResumeEvidence,
   onToggleAiSection,
   aiLoading,
   aiError,
@@ -303,10 +307,19 @@ export function ProfileSuggestionsPanel({
                         )}
 
                         {suggestion.evidence && (
-                          <p className="text-xs leading-5 text-ink-muted">
-                            <strong className="text-ink">Backed by:</strong>{" "}
-                            “{suggestion.evidence}”
-                          </p>
+                          <details className="rounded-lg border border-hairline bg-surface-subtle/50 px-3 py-1.5 text-xs text-ink-muted">
+                            <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 font-bold text-accent-ink">
+                              <span>View source</span>
+                              {suggestion.resolvedSourceLabel && (
+                                <span className="font-semibold text-ink-muted">
+                                  {suggestion.resolvedSourceLabel}
+                                </span>
+                              )}
+                            </summary>
+                            <p className="pb-2 leading-5 text-ink">
+                              “{suggestion.evidence}”
+                            </p>
+                          </details>
                         )}
 
                         {deltaPreview && (
@@ -455,6 +468,20 @@ export function ProfileSuggestionsPanel({
               </div>
             </fieldset>
 
+            {draft.selectedResumeId && (
+              <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-hairline bg-surface px-3 text-xs font-bold text-ink">
+                <input
+                  type="checkbox"
+                  checked={includeResumeEvidence}
+                  onChange={(e) => onToggleResumeEvidence(e.target.checked)}
+                  className="size-4 accent-accent-ink"
+                />
+                <span>
+                  Share selected saved resume as supporting evidence
+                </span>
+              </label>
+            )}
+
             <p className="flex items-start gap-2 text-xs leading-5 text-ink-muted">
               <ShieldCheck
                 size={16}
@@ -462,12 +489,17 @@ export function ProfileSuggestionsPanel({
                 aria-hidden
               />
               <span>
-                Only your target role, selected sections, confirmed experience
-                evidence
-                {draft.selectedResumeId ? ", selected saved resume" : ""}
-                {draft.jobDescription.trim() ? ", and optional job description" : ""}{" "}
-                are sent to Gemini (or OpenAI backup if configured). Your profile
-                is never saved or published, and the AI never sets your score.
+                Only your target role, selected sections, approved supporting
+                excerpts
+                {draft.selectedResumeId && includeResumeEvidence
+                  ? ", selected saved resume"
+                  : ""}
+                {draft.jobDescription.trim()
+                  ? `, and job description (${draft.jobDescription.trim().length.toLocaleString("en-US")} chars)`
+                  : ""}{" "}
+                are sent to Gemini (or OpenAI backup if configured). Profile
+                links and screenshots are never sent here, and the AI never sets
+                your score.
               </span>
             </p>
 

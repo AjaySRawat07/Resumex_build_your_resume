@@ -51,7 +51,7 @@ flowchart LR
 
   subgraph Next["Next.js 16 App Router"]
     Proxy["src/proxy.ts (Clerk Auth)\n+ Enforcing HSTS & CSP"]
-    Routes["Server Actions (CRUD/AI)\n/api/ai/stream · /api/ai/copilot\n/api/ai/parse-resume · /api/ai/profile-review\n/api/health"]
+    Routes["Server Actions (CRUD/AI)\n/api/ai/stream · /api/ai/copilot\n/api/ai/parse-resume · /api/ai/profile-snapshot\n/api/ai/profile-job · /api/ai/profile-review\n/api/health"]
     Proxy --> Routes
   end
 
@@ -132,11 +132,12 @@ For a database with the existing Resume table, apply [the Phase 8 SQL](prisma/ph
 
 ## Phase 9 · Social profile intelligence
 
-Signed-in users can review and refine their **LinkedIn** and **Naukri** profiles at `/profile-review` without social login, scraping, or external publishing. Drafts stay in page memory with separate state per platform.
+Signed-in users can review and refine their **LinkedIn** and **Naukri** profiles at `/profile-review` through a calm 3-step flow (**Check link → Confirm snapshot → Review & approve edits**) without social login, scraping, or external publishing. Drafts and screenshots stay strictly in page memory with separate state per platform.
 
-- **Reproducible scoring (`src/lib/profile-score.ts`):** Versioned 20-check (5 points each, 0–100) deterministic rules for LinkedIn and Naukri. Distinguishes skipped sections (unrated) from explicitly empty sections (0 points with a writing prompt), preserves exact punctuation in skills such as `C++`, `C#`, and `.NET`, and lets users confirm or correct subjective evidence matches.
-- **Optional grounded AI suggestions (`POST /api/ai/profile-review`):** Enforces Clerk authentication, origin checks, quota limits, and server-side ownership checks when an optional saved resume is selected for fact verification. Uses XML-fenced platform prompts (`src/server/ai/profile-review.ts`) and rejects unsupported employers, dates, seniority, skills, outcomes, or numbers.
-- **User-approved edits & copy updates:** Displays side-by-side `WordDiffView` comparisons with **Apply**, **Edit**, **Skip**, **Undo**, stale-suggestion invalidation, **Copy section** with a manual selection fallback, and platform-specific `AiFeedback`.
+- **Local link validation & provenance (`src/lib/profile-source.ts`):** Validates HTTPS member links locally (no AI quota), strips tracking parameters, rejects lookalike hosts and non-member LinkedIn paths, treats Naukri links as local references, deduplicates overlapping screenshots, and flags conflicting profile handles before merging.
+- **Consented screenshot transcription (`POST /api/ai/profile-snapshot`):** Validates PNG/JPEG/WebP magic bytes, 3 MB size cap, and decoded pixel limits server-side, reserves one quota allowance per bounded 5-image batch, and transcribes visible sections with Gemini image understanding without persisting images.
+- **Job requirements & reproducible scoring (`POST /api/ai/profile-job`, `src/lib/profile-score.ts`, `src/lib/profile-job.ts`):** Extracts up to 12 job criteria with exact contiguous quotes (supporting alternative groups such as `React or Vue` and ignoring negations/`learning X`), evaluates visible profile coverage separately from saved-resume suggestions, and computes the versioned 20-check (0–100) **Resumix profile score**.
+- **Grounded coaching & user control (`POST /api/ai/profile-review`):** Uses dedicated server-owned profile system instructions, enforces exact full-section equality and contiguous source-quote resolution (**View source**), rejects unsupported claims and placeholders, and lets users **Apply**, **Edit**, **Skip**, **Undo**, **Change target job**, and **Copy section** (with manual fallback).
 
 ## Feedback, scoring and deletion
 

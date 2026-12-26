@@ -2,7 +2,11 @@ import "server-only";
 
 import type { Schema } from "@google/genai";
 import type { z } from "zod";
-import { generateReply } from "./provider";
+import {
+  generateReply,
+  type AiSystemTask,
+  type InlineImagePart,
+} from "./provider";
 import { logAiUsage } from "@/server/ai/telemetry";
 
 const DEFAULT_TIMEOUT_MS = 20_000;
@@ -11,31 +15,38 @@ export interface RunStructuredJsonParams<T> {
   userId: string;
   feature: string;
   prompt: string;
+  inlineImage?: InlineImagePart;
+  systemTask?: AiSystemTask;
   responseSchema: Schema;
   zodSchema: z.ZodType<T>;
   temperature?: number;
   timeoutMs?: number;
+  signal?: AbortSignal;
 }
 
 export type RunStructuredJsonResult<T> =
   | { ok: true; data: T; latencyMs: number; tokens: number; repaired: boolean }
-  | { ok: false; error: string };
+  | { ok: false; error: string; status: "timeout" | "schema_error" | "error" };
 
 /**
  * Executes a structured JSON request with:
- * - Strict `systemInstruction` fencing
+ * - Server-owned `systemTask` instruction selection
+ * - Optional Gemini inline image part (for consented snapshot extraction)
  * - Per-provider deadlines
- * - Zod validation + 1 automatic repair retry on schema failure
- * - Non-blocking `AiUsageLog` telemetry (feature, latencyMs, tokens, status)
+ * - Zod validation + 1 bounded repair retry (without injecting raw diagnostics for profile tasks)
+ * - Non-blocking `AiUsageLog` telemetry (metadata only)
  */
 export async function runStructuredGeminiJson<T>({
   userId,
   feature,
   prompt,
+  inlineImage,
+  systemTask = "resume_default",
   responseSchema,
   zodSchema,
   temperature = 0.3,
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  signal,
 }: RunStructuredJsonParams<T>): Promise<RunStructuredJsonResult<T>> {
   const startedAt = Date.now();
   let totalTokens = 0;
@@ -44,9 +55,12 @@ export async function runStructuredGeminiJson<T>({
     const invokeOnce = async (contents: string) => {
       const response = await generateReply({
         contents,
+        inlineImage,
+        systemTask,
         schema: responseSchema,
         temperature,
         timeoutMs,
+        signal,
         acceptsJson: (value) => zodSchema.safeParse(value).success,
       });
       totalTokens += response.usageMetadata?.totalTokenCount ?? 0;
@@ -74,14 +88,21 @@ export async function runStructuredGeminiJson<T>({
       };
     }
 
-    // One bounded repair retry feeding exact Zod validation diagnostics back
-    const repairPrompt = [
-      prompt,
-      "",
-      "Your previous JSON output failed strict schema validation:",
-      firstAttempt.issueSummary,
-      "Return ONLY valid JSON matching the exact required schema.",
-    ].join("\n");
+    // One bounded repair retry. For profile tasks, never echo raw diagnostics or private values.
+    const repairPrompt =
+      systemTask === "resume_default"
+        ? [
+            prompt,
+            "",
+            "Your previous JSON output failed strict schema validation:",
+            firstAttempt.issueSummary,
+            "Return ONLY valid JSON matching the exact required schema.",
+          ].join("\n")
+        : [
+            prompt,
+            "",
+            "Your previous response did not conform to the required JSON schema. Return ONLY one valid JSON object matching the exact schema with no extra keys, prose, or Markdown.",
+          ].join("\n");
 
     const retryRaw = await invokeOnce(repairPrompt);
     const retryAttempt = parseAndValidate(retryRaw, zodSchema);
@@ -114,6 +135,7 @@ export async function runStructuredGeminiJson<T>({
 
     return {
       ok: false,
+      status: "schema_error",
       error: "AI response did not match the expected format. Please retry.",
     };
   } catch (err) {
@@ -131,6 +153,7 @@ export async function runStructuredGeminiJson<T>({
 
     return {
       ok: false,
+      status: isTimeout ? "timeout" : "error",
       error: isTimeout
         ? "AI request timed out. Please retry."
         : "AI service could not complete this request right now. Please try again shortly.",
